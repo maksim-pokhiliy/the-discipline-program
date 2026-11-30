@@ -870,3 +870,19 @@ The fix pass changes nothing the PR body says, so the body stays. The one visibl
 **Read for it.** `monobank.ua/plata-by-mono`, the acquiring brandbook (folded into `monobank-notes.md` for the 2.1 checkout button), three API reference pages (`invoice/create`, `wallet/payment`, `invoice/payment-direct`), and the plan, D-3, D-12, SB-4, SB-5 and SB-39.
 
 **Next.** Nothing runs; 0.4f and 0.4g wait for the designer. When Denys reports monobank's answer on tokenization, SB-112 records it.
+
+## 2026-11-30 — Design round 2: the October storefront prototype found; the brief for its final pass and the offer page (claude)
+
+**What came in.** The owner asked for a designer brief he carries to claude.ai himself, and for the artifacts the designer works with («у него есть доступ ко всем, он разберётся»).
+
+**Found.** The canvas «The Discipline Program» (`4QF74pZgh1pZiSfw13U4Po`, last edited 2026-10-19, moved from Claude Design to claude.ai on 2026-11-25) holds an interactive `Storefront UK` prototype (frames 320 to 1440, English and Ukrainian, toggles for a photo-less card, a card falling back to English and the lead form's result; the drawer, the dialog, the lead form, the 404 and error pages) and three Cyrillic type studies: A Oswald + Source Sans 3 (the one the prototype uses), B Sofia Sans Extra Condensed + Sofia Sans, C Fira Sans Extra Condensed + Fira Sans. The first October brief was drawn; the board kept saying the steps wait for the designer, and the planner never read it. Nothing exists for the offer page. The two untitled Design System artifacts of 2026-11-11 hold no project files.
+
+**The brief.** `design-0.4-marketing-round-2.md` (the owner carries a copy from his desktop) replaces the two October briefs. Part A is the storefront's final pass against what shipped since: the switch is built from a language's code and name only ("UA" cannot be derived from `uk`), and none shows while one language is enabled, as on production today; the font pick replaces Barlow in the shared theme, so it is checked on a dense platform screen too (SB-50); the footer keeps "Created in Ukraine." in every language (SB-97) and gains the offer link; the card decides the photo's ratios and minimum size (D-23 left them to it); the Ukrainian copy is mapped field by field onto the `site` sections and the grid labels, against production's English. Part B is the offer page: the three sections as the admin stores them (plain-text bodies), copying a value, a contents list, two dialog lines (a reference now, the acceptance line the 2.1 checkout reuses), and the empty states, since production's offer sections are `{}` today. Artifacts named: the design system (`VwXhudhz2kyoCSuA7bD1bQ`), the canvas, and Athlete's Workout (`HTjHVGAgGfrdFVnHeu1VNv`) for the font check.
+
+**The planner's calls in the brief, open to the designer.** With one enabled language the switch is not shown; switching the language on the English-only blog leads to that language's home page; the product photo is decorative beside its title; an edition date on the offer would be a date the coach sets, not the last save.
+
+**Found on the way.** SB-114: the program grid's four labels are not CMS text on production and would stay English on `/uk`.
+
+**Read for it.** The canvas's pages and the design system's README through the Artifact tool; production, read-only: `marketing_page_sections` for `site`, `offer`, `storefront` and `home:storefront`, and `marketing_locales` (English only).
+
+**Next.** Nothing runs. When the owner signals, the planner reads the canvas with the Artifact tool, distils `design-0.4.md` and writes the 0.4f prompt.

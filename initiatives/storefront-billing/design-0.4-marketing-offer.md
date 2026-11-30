@@ -1,5 +1,7 @@
 # Design round 0.4 — MARKETING: the Offer and requisites page (carry SECOND)
 
+> Superseded on 2026-11-30 by `design-0.4-marketing-round-2.md` (part B). This brief was never drawn. Kept for the record.
+
 ## Context
 
 The Discipline Program is a CrossFit coaching product whose public marketing site
