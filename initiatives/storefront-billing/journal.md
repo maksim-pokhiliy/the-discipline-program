@@ -856,3 +856,17 @@ The fix pass changes nothing the PR body says, so the body stays. The one visibl
 - one delivery PR, the docs through their own PRs, and a browser gate passed on the first walk.
 
 **Next.** Nothing runs. 0.4f and 0.4g wait for the marketing prototypes from Claude Design. On production the coach adds Ukrainian on the Languages page before he translates a product; the photos are his to upload.
+
+## 2026-11-30 — Denys's acquiring is connected; the real merchant is checked at 4.2 (claude)
+
+**What came in.** On 2026-11-24 Denys sent the owner two screenshots of his monobank business cabinet and monobank's promotion text; the owner forwarded them on 2026-11-30 («Что отвечаем?»). The cabinet shows the internet acquiring connected: the online instrument «TDP — Online», an acquiring account, and the integration dialog (create a token, use the API, name the button by the brandbook). The promotion gives new clients who connect from 1 November to 31 December 0% commission for the first 30 days; the page does not say when the 30 days start.
+
+**The call.** The planner recommended taking the token now for an early probe of D-3 (b) on the real merchant (a 1-UAH charge that saves the owner's card, one merchant-initiated charge, both refunded): the plan otherwise first runs such a charge there at the first renewal of a live athlete. The owner chose the test token until 4.2 and, at 4.2 before the announcement, a 1-UAH tariff with a one-day period and auto-renewal bought on his own account and watched for two days. Recorded as a D-3 amendment; the check's prerequisites are SB-113, and SB-5 is scheduled to 4.2.
+
+**A correction the same day.** In chat the planner had said monobank gates only direct card payment. The API reference pages, read afterwards, say card tokenization itself is off by default and enabled through customer care (`saveCardData`: «Токенізація недоступна за замовчуванням»), while `wallet/payment` states no gate. The owner was told, and the reply to Denys gained a request to have tokenization enabled now, with a ready text for the bank (SB-112).
+
+**The reply.** Drafted in Russian as separate messages: the acquiring is connected and plata by mono is the same thing; no token yet; the owner checks payments on his own account before the launch; the promotion changes nothing; ask monobank to enable tokenization; the offer page still needs the address and the contacts (SB-4).
+
+**Read for it.** `monobank.ua/plata-by-mono`, the acquiring brandbook (folded into `monobank-notes.md` for the 2.1 checkout button), three API reference pages (`invoice/create`, `wallet/payment`, `invoice/payment-direct`), and the plan, D-3, D-12, SB-4, SB-5 and SB-39.
+
+**Next.** Nothing runs; 0.4f and 0.4g wait for the designer. When Denys reports monobank's answer on tokenization, SB-112 records it.

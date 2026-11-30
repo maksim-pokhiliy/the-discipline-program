@@ -49,12 +49,25 @@ Tool: `initiatives/storefront-billing/spike/mono-spike.mjs` (no dependencies; to
 
 - 1.3% on Ukrainian cards, 2% on foreign cards (POS / tap-to-phone: 1.3% on foreign too). «Наступного дня переказуємо гроші на бізнес-рахунок.»
 - Foreign cards ARE accepted — "mono = Ukraine only" is false at the rail level; the limit is the product's language/marketing. Invoice currency other than 980 for a FOP terminal: unconfirmed (SB-2).
+- Promotion (read 2026-11-30 on `monobank.ua/plata-by-mono`): «Для нових клієнтів» · «Тільки з 1 листопада по 31 грудня» · «Підключайте Інтернет-еквайринг, QR-еквайринг або Посилання на оплату з 1 листопада по 31 грудня і отримайте 0% комісії на перші 30 днів». The page does not say when the 30 days start and links no promotion terms; nothing in the plan moves for it.
 
 ## Connecting a FOP
 
 - «Для підключення обовʼязково потрібно бути зареєстрованим як ФОП чи відкриту юрособу і мати відкритий рахунок ФОП чи юрособи у mono.» Then business cabinet → «Додати інструмент» → еквайринг; two mandatory stages (business info: activity, site, socials → instruments); «Зазвичай це займає до 10 хвилин».
 - Internet-acquiring site checklist (verbatim): «Є українська версія сайту · Є інформація про компанію — наприклад, розділ "Про нас" або оферта · Є контакти, чат або форма для зв'язку · Товари мають фото, опис і ціну.» → D-12, plan 0.4.
 - Denys's state 2026-09-23: FOP registered, NO mono business account. Chain: open the FOP account in the mono app (via Дія) → apply for internet acquiring → merchant token appears in the business cabinet (SB-5).
+- Denys's state 2026-11-24 (his cabinet screenshots, forwarded by the owner on 2026-11-30): the FOP account and internet acquiring are connected. «Онлайн оплата» lists the instrument «TDP — Online» with an acquiring account, and «Налаштуйте прийом платежів» opens «Налаштування інтеграції на сайт»: «Створіть токен · Використовуйте API для інтеграції нашого еквайрингу · Назвіть кнопку на сайті згідно нашого брендбуку», plus ready prompts for AI platforms. plata by mono is mono's name for this internet acquiring. The token is created at 4.2 (SB-5, the owner's call of 2026-11-30).
+
+## A real merchant's defaults (docs read 2026-11-30)
+
+- **Card tokenization is off by default.** `saveCardData` on `invoice/create` (and on `invoice/payment-direct`): «Токенізація недоступна за замовчуванням» · «Для підключення функції, зверніться, будь ласка, в службу турботи monobank.» The test merchant had it on, so the 0.2 spike could not see the gate. Without it no `cardToken` comes back and D-3 (b) has nothing to charge: Denys asks customer care to enable it (SB-112).
+- `wallet/payment` states no gate: its only access line is the `X-Token` source, and `initiationKind: merchant` reads «платіж з ініціативи мерчанта, наприклад, регулярний платіж — коли клієнт не бере участі у підтвердженні платежу». That a real merchant may charge a token unprompted is first proved by the owner's check at 4.2 (SB-113).
+- `successUrl` / `failUrl`: «Редірект недоступний за замовчуванням», enabled the same way. The seam sends `redirectUrl` only (`packages/api-server/src/infrastructure/payment/monobank-adapter.ts`), which carries no such note.
+- `invoice/payment-direct` needs «активного PCI DSS сертифіката», and `invoice/sync-payment` is granted through support. Neither is our path.
+
+## Brandbook: the 2.1 checkout button (read 2026-11-30)
+
+`monobank.ua/knowledge-base/acquiring/online/brandbook` recommends; it does not require («Рекомендуємо такі варіанти», «Для кращої конверсії»). With mono as the only acquirer: «Тоді логотипи не знадобляться. Достатньо додати лише назву кнопки у таких варіантах:». The variants are images (with the Apple Pay and Google Pay logos, «або ж уточнювати текстово», «без додаткових уточнень»), so the 2.1 planner reads them in a browser. With several acquirers the plata by mono logo is needed. Its advice: «Акцентуйте на методі оплати, а не назві» and «Уточнюйте можливість оплати Apple Pay, Google Pay». No colour, size or placement rules. The API docs' own-button scheme names its button «Сплатити через mono» (`methods/monopay/docs--about-button`, a deep link into the app through `withAppUrl`), which is not our redirect to `pageUrl`.
 
 ## РРО / fiscalization
 
@@ -77,3 +90,5 @@ Tool: `initiatives/storefront-billing/spike/mono-spike.mjs` (no dependencies; to
 ## Sources
 
 mono acquiring KB: `monobank.ua/knowledge-base/acquiring/index`, `/signup` · API docs: `monobank.ua/api-docs/acquiring` (methods/subscription/_, extras/tokens/_, dev/webhooks/verify, dev/test/docs--testing) · old Redoc spec (no subscription section): `api.monobank.ua/docs/acquiring.html` · Forbes 2023-09-22 on mono's ПРРО · Checkbox / ДтКт / 7eminar articles on art. 9 p. 14 · Apple: `developer.apple.com/app-store/review/guidelines/` (3.1.1, 3.1.3), `/app-store/subscriptions/` (rates, grace 3/16/28 d, 60-day retry), App Store Connect help (durations).
+
+Read 2026-11-30: `monobank.ua/plata-by-mono` (the promotion) · `/knowledge-base/acquiring/online/brandbook` · `/api-docs/acquiring/extras/tokens/post--api--merchant--invoice--create` and `/post--api--merchant--wallet--payment` · `/api-docs/acquiring/methods/ia/post--api--merchant--invoice--payment-direct` · `/api-docs/acquiring/methods/monopay/docs--about-button`.
