@@ -886,3 +886,7 @@ The fix pass changes nothing the PR body says, so the body stays. The one visibl
 **Read for it.** The canvas's pages and the design system's README through the Artifact tool; production, read-only: `marketing_page_sections` for `site`, `offer`, `storefront` and `home:storefront`, and `marketing_locales` (English only).
 
 **Next.** Nothing runs. When the owner signals, the planner reads the canvas with the Artifact tool, distils `design-0.4.md` and writes the 0.4f prompt.
+
+## 2026-11-30 — Session close: the offer's terms text has no author (claude)
+
+Production's `offer:terms` is empty, the round-2 brief draws the page with placeholders, and D-3 puts the recurring-charge consent in the offer, so the text has to be live in both languages before the 4.2 announcement. Nobody owns it: SB-4 covers only the requisites. Recorded as SB-115 for the owner; the planner's offer to draft a template for Denys to edit stands unanswered. The four calls the round-2 brief makes on its own (no switch with one language, the blog's switch leads home, a decorative photo, a coach-set edition date) drew no objection. The owner resumes on Wednesday 2026-12-02.
