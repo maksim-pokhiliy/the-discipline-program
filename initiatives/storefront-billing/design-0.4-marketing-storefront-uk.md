@@ -1,5 +1,7 @@
 # Design round 0.4 — MARKETING: the Ukrainian storefront, the language switch and the fonts (carry FIRST)
 
+> Superseded on 2026-11-30 by `design-0.4-marketing-round-2.md`. This brief was drawn in October in the canvas «The Discipline Program»; round 2 asks for its final pass. Kept for the record.
+
 ## Context
 
 The Discipline Program is a CrossFit coaching product. Its public marketing site
