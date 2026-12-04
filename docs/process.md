@@ -40,14 +40,14 @@ The team is ALWAYS the same trio: **tech lead** (Claude, the planning session) �
 2. **Corpus.** The tech lead writes the corpus — HOW the item will be executed through an executor: approach, scope cut, constraints, risks — into the initiative docs. **Written in plain prose for the owner: no finding IDs, no jargon, self-contained — readable without opening any other doc** (technical anchors live in the prompt, not the corpus). The owner reads it; discussion if needed. No prompt before the corpus is read.
 3. **Prompt.** The tech lead writes the executor prompt (a self-contained `/feature`/`/fix` brief, checked into the initiative dir). The owner transports it to the executor session. **The prompt is INPUT to the executor's skill — evidence, ratified constraints, scope boundaries, acceptance. It must NEVER override, forbid, or replace the skill's own pipeline stages, gates, task tracking, or artifacts: every skill runs by its original instructions.** Prior recon is framed as "verify, then use — a head start for the investigation", never as "do not re-derive". (Ratified 2026-07-27 after an executor, given a plan-shaped prompt, skipped the pipeline and worked bare-handed.)
 4. **Gate A.** The executor's Gate A comes back to the tech lead via the owner. Verdict ok / not-ok; a not-ok produces a feedback prompt the owner carries back to the SAME executor. Loop until ok.
-5. **PR.** The executor drives to a pull request. The owner brings the PR to the tech lead; the tech lead reviews the **git diff** (never the self-report).
+5. **PR.** The executor drives to a committed local branch and hands it over. It pushes and opens the pull request on the owner's go-ahead (shared rules 1.11): his own words that name the push or the PR, or his «даю» to the question «даёшь добро на пуш и ПР?». The owner brings the PR to the tech lead; the tech lead reviews the **git diff** (never the self-report).
 6. **Browser pass.** If anything is user-visible, the tech lead writes a SHORT browser-test scenario (a flat checklist); the owner runs it.
 7. **Merge.** Only after BOTH oks — tech lead (diff) AND owner (browser/product) — the PR merges. Then the close-out promotion as usual.
 
 Role duties, spelled out:
 
 - **Tech lead** (planning session): triage/research, corpora, executor prompts, Gate-A verdicts + feedback prompts, PR diff review, browser scenarios, queue order, board upkeep.
-- **Executor** (fresh session): executes ONE prompt to a PR; never self-expands scope; out-of-scope findings go to `deferred.md` as notes.
+- **Executor** (fresh session): executes ONE prompt to a committed branch, and to a PR on the owner's go-ahead; never self-expands scope; out-of-scope findings go to `deferred.md` as notes.
 - **Owner** (Maksim): reads corpora, ratifies decisions, transports prompts/gates/PRs between sessions, runs browser scenarios, merges.
 
 _(Supersedes the D-7 orchestrator/runner naming — same trio, now with the explicit corpus stage and the two-ok merge gate.)_
