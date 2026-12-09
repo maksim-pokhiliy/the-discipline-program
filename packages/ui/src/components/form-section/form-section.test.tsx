@@ -1,6 +1,9 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { theme } from "@repo/mui";
+
+import { fontFamilyList } from "../../test/font-family-list";
 import { render } from "../../test/render";
 
 import { FormSection } from "./form-section";
@@ -25,6 +28,19 @@ describe("FormSection", () => {
     const label = screen.getByText("Time cap");
 
     expect(window.getComputedStyle(label).textTransform).toBe("uppercase");
+  });
+
+  it("renders the label in the theme's base family", () => {
+    render(
+      <FormSection label="Time cap">
+        <span>body</span>
+      </FormSection>,
+    );
+    const label = screen.getByText("Time cap");
+
+    expect(fontFamilyList(window.getComputedStyle(label).fontFamily)).toEqual(
+      fontFamilyList(theme.typography.fontFamily),
+    );
   });
 
   it("renders the helper em-dash-prefixed when provided", () => {
