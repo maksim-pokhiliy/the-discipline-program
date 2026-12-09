@@ -42,6 +42,7 @@ const FORMER_FAMILY_SITES: readonly string[] = [
 ];
 
 const NEXT_FONT_GOOGLE = "next/font/google";
+const PRELOADED_SUBSETS: readonly string[] = ["latin", "cyrillic"];
 const GENERIC_FONT_FAMILY = "sans-serif";
 const FIXTURE_FAMILY = "Acme Grotesk";
 const FIXTURE_ONE_WORD_FAMILY = "Acme";
@@ -169,6 +170,16 @@ describe("font swap surface", () => {
 
         expect(options).toBeDefined();
         expect(quotedList(options ?? "", "weight")).toEqual(weights);
+      },
+    );
+
+    it.each(FONT_ROLES)(
+      "preloads exactly the latin and cyrillic subsets of the $role family",
+      ({ family }) => {
+        const options = loaderCallOptions(loader, loaderIdentifier(family));
+
+        expect(options).toBeDefined();
+        expect(quotedList(options ?? "", "subsets")).toEqual(PRELOADED_SUBSETS);
       },
     );
   });
