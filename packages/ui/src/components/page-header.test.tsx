@@ -7,6 +7,7 @@ import { PageHeader } from "./page-header";
 
 const CLIPPED_TITLE_LINE_HEIGHT = "1.2";
 const INPUT_SCOPED_SELECTOR_SUFFIX = " .MuiInputBase-input";
+const LINE_HEIGHT_PROPERTY = "line-height";
 
 const lineHeightsScopedToInput = (input: HTMLElement): readonly string[] =>
   Array.from(document.styleSheets)
@@ -17,7 +18,7 @@ const lineHeightsScopedToInput = (input: HTMLElement): readonly string[] =>
         rule.selectorText.endsWith(INPUT_SCOPED_SELECTOR_SUFFIX) &&
         input.matches(rule.selectorText),
     )
-    .map((rule) => rule.style.lineHeight)
+    .map((rule) => rule.style.getPropertyValue(LINE_HEIGHT_PROPERTY))
     .filter((lineHeight) => lineHeight !== "");
 
 describe("PageHeader", () => {
