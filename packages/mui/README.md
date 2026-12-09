@@ -30,7 +30,7 @@ A pairing swap edits these three files, and no other source file names a face:
 - `src/fonts/font-stacks.ts` — the two family names the stacks are built from.
 - `apps/storybook/.storybook/preview-head.html` — the Google Fonts link and the two CSS variables.
 
-The display line heights in `src/theme/typography.ts` come from the faces' metrics, so a new pairing may need them re-measured. Two rules hold whatever the pairing: no display variant goes below line height 1.1, and the page titles that clip (`noWrap`), in `PageHeader` and the admin header, stay at 1.2.
+The display line heights in `src/theme/typography.ts` come from the faces' metrics, so a new pairing may need them re-measured. Two rules hold whatever the pairing: no display variant goes below line height 1.1, and the page titles that clip stay at 1.2 (the `noWrap` titles of `PageHeader` and the admin header, and `PageHeader`'s editable title input).
 
 `packages/ui/src/__tests__/font-swap-surface.test.ts` guards the swap. It takes the two family names from `src/fonts/font-stacks.ts` and checks that:
 
