@@ -890,3 +890,15 @@ The fix pass changes nothing the PR body says, so the body stays. The one visibl
 ## 2026-11-30 — Session close: the offer's terms text has no author (claude)
 
 Production's `offer:terms` is empty, the round-2 brief draws the page with placeholders, and D-3 puts the recurring-charge consent in the offer, so the text has to be live in both languages before the 4.2 announcement. Nobody owns it: SB-4 covers only the requisites. Recorded as SB-115 for the owner; the planner's offer to draft a template for Denys to edit stands unanswered. The four calls the round-2 brief makes on its own (no switch with one language, the blog's switch leads home, a decorative photo, a coach-set edition date) drew no objection. The owner resumes on Wednesday 2026-12-02.
+
+## 2026-12-09 — Design round 2 received; the offer-terms template for Denys (claude)
+
+**What came in.** The designer's handoff for round 2 (canvas «The Discipline Program» at `1796820831-cdb9`): every brief item A1 to A6 and B1 to B6 is drawn or answered. Changed after the owner's answers to the designer: the language switch is one header button at every width, with a globe icon button beside the menu button on phones; FAQ in the Ukrainian menu is «Часті питання»; the offer's text is the coach's to edit. Pairing C (Fira Sans Extra Condensed + Fira Sans) is in the canvas; the owner dislikes it and will pick another with the designer, and it blocks nothing. The handoff is kept verbatim as `design-0.4.md`, with the rulings above it.
+
+**The owner's rulings.** No switch with one language enabled; the product photo is decorative; the offer's edition date is a field the coach sets with a date picker, any date. The planner took the date as optional (the owner's «если понадобится»): the edition line renders only while it is set. The owner asked what «the blog's switch leads home» means; the answer: only the blog has no Ukrainian page, so switching there lands on `/uk`, and every other page keeps the page and its query. It stays as designed unless his answer changes it.
+
+**The offer's terms (SB-115).** The owner: «пишем шаблон и отдаём Дену». The planner drafted twelve terms blocks in English and Ukrainian from the ratified billing (D-5, D-6, D-11, D-13, D-15, SB-16) and a Russian step-by-step for the admin (create Ukrainian on Languages and leave it disabled, enter English first, then translate the same rows); the template is `offer-terms-template.md`, the message went to the owner's desktop. Denys checks it, ideally with an accountant, and enters it; the refund block is flagged as the one to check.
+
+**Verified for it.** The canvas version through the artifacts tools; the admin's labels in code (Offer Terms, Section Title, Add Terms Block, Heading, Body, Update Section, Translate on a language row; a new language is created disabled); production, read-only: only `en` exists and every `offer` section but `seo` is `{}`; the marketing app has no `/offer` route yet, so entering the text publishes nothing.
+
+**Next.** 0.4f on the owner's word, from `design-0.4.md` part A.
