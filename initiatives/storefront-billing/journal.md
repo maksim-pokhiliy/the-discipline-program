@@ -933,3 +933,22 @@ Production's `offer:terms` is empty, the round-2 brief draws the page with place
 - **G7.** The two story descriptions and the READMEs stop naming a face; the mui README gains a short section on changing the pairing.
 
 **For the owner's look.** A swap of the hryvnia sign on a first load with an empty cache (it is not preloaded under G1); the platform's coach name field and a schema card's title with Ukrainian typed in; the full-screen marketing hero in a short window, where the taller line box may cut the button.
+
+## 2026-12-09 — P0.4f1: the executor's run and round one (claude)
+
+**The branch.** `feat/storefront-billing-fonts-cyrillic` at `c815778d0`: 17 commits on `main@5298a8d7f`, 25 files, +628/−55, clean, nothing pushed, no pull request (checked: no remote head, no PR, no process alive, no initiative file or attribution line on the branch).
+
+**Roster (the Opus `step-executor`, 19 `pipeline-worker` spawns, no Codex).** Research ×1, design and plan ×1, performance baseline ×1, implement ×3, review-flow lenses ×3 (correctness, security, quality), refuters ×3, breaker ×1 (ran), fix pass ×1, test ×1, docs ×1. The flow's own synthesis and the final battery ran in the orchestrator, as the skills prescribe.
+
+**What the proof measured (the marketing build at the final HEAD against `main`).** Preloads per route: 16 files / 199,092 B against 16 / 199,468 B, so G1 keeps the first load where it was. Emitted font bytes: 712,600 B in 56 files against 237,092 B in 24, the rest loaded on demand. Cyrillic U+0400–04FF: 256/256 by range, 240/256 by glyph, all 66 Ukrainian letters; on `main` 0. The hryvnia sign resolves from the `latin-ext` file of both faces, with the glyph, and is not preloaded (about 32 KB a weight); on `main` the range covers it and the glyph is missing, which is why the range check alone could not be the gate.
+
+**Round one (deep, at `92198b50e`).** 51 candidates from the three lenses and 7 from the breaker before any cap, 15 findings after dedup, no cap applied, so no hidden tail; 1 refuted as a correctness defect (RF-10, kept as a wording nit). No runtime defect: every finding is about what the new tests and the README claimed against what they checked.
+
+- Fixed in the one fix pass: RF-1 (the guard checked containment, not exact sets, and left `preload` and `display` unpinned), RF-2 (the README overstated the guard and the swap surface), RF-3 (the floor test accepted a line height with a unit), RF-4 (the scan read the git index, not the working tree), RF-5 (nothing pinned the error page's stack), RF-7, RF-8a, RF-10, RF-13, RF-15 (nothing pinned that the three re-pointed components read the base stack).
+- Carried forward: RF-9 → SB-118.
+- Deferred: RF-8b, RF-14 and the `fontVariables` note → SB-119.
+- Dropped, with the flow's reasons: RF-6 (the editable-title test rebuilds the cascade by hand and ignores selector specificity: an accepted limit of jsdom, and the title is on the owner's checklist); RF-11 (commit bodies that overstated, local history under a squash merge); RF-12 (a `matchMedia` stub repeated in two apps, the neighbouring idiom); the breaker's weights point (a weight change is a design change that should edit the test).
+
+**Deviations of the run, kept.** Fence: the theme tests in the `ui` project (G3) with one more of the same kind for the ToggleButton override; a test beside the global error page; a small test-support parser for font-family lists, used by four tests; four stale lines of the Storybook README corrected in a commit of their own. Law: the editable-title test reads the input's CSS rules instead of the computed style, on the measurement that jsdom reports `1.4375em` there with and without the fix. All of them go to the round-two reviewer to confirm or refute.
+
+**New user-facing strings.** None.
