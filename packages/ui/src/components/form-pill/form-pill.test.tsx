@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { theme } from "@repo/mui";
 
+import { fontFamilyList } from "../../test/font-family-list";
 import { render } from "../../test/render";
 
 import { FormPill } from "./form-pill";
@@ -68,6 +69,21 @@ describe("FormPill", () => {
     }
 
     expect(window.getComputedStyle(chip).textTransform).toBe("uppercase");
+  });
+
+  it("renders the chip in the theme's base family", () => {
+    const { container } = render(<FormPill text="compound" />);
+    const chip = container.querySelector(".MuiChip-root");
+
+    expect(chip).not.toBeNull();
+
+    if (chip === null) {
+      return;
+    }
+
+    expect(fontFamilyList(window.getComputedStyle(chip).fontFamily)).toEqual(
+      fontFamilyList(theme.typography.fontFamily),
+    );
   });
 
   it("renders the label inside the standard MuiChip-label slot for scoped sx targeting", () => {

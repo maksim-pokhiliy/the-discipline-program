@@ -5,6 +5,22 @@ import { render } from "../test/render";
 
 import { PageHeader } from "./page-header";
 
+const CLIPPED_TITLE_LINE_HEIGHT = "1.2";
+const INPUT_SCOPED_SELECTOR_SUFFIX = " .MuiInputBase-input";
+const LINE_HEIGHT_PROPERTY = "line-height";
+
+const lineHeightsScopedToInput = (input: HTMLElement): readonly string[] =>
+  Array.from(document.styleSheets)
+    .flatMap((sheet) => Array.from(sheet.cssRules))
+    .filter((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule)
+    .filter(
+      (rule) =>
+        rule.selectorText.endsWith(INPUT_SCOPED_SELECTOR_SUFFIX) &&
+        input.matches(rule.selectorText),
+    )
+    .map((rule) => rule.style.getPropertyValue(LINE_HEIGHT_PROPERTY))
+    .filter((lineHeight) => lineHeight !== "");
+
 describe("PageHeader", () => {
   describe("chrome", () => {
     it("renders a Card chrome surface with the outlined variant", () => {
@@ -89,6 +105,14 @@ describe("PageHeader", () => {
       );
 
       expect(screen.getByTestId("header-action")).toBeInTheDocument();
+    });
+
+    it(`sets the clipped title at line height ${CLIPPED_TITLE_LINE_HEIGHT}`, () => {
+      render(<PageHeader title="Plan A" />);
+      const titleStyle = window.getComputedStyle(screen.getByRole("heading", { level: 1 }));
+
+      expect(titleStyle.whiteSpace).toBe("nowrap");
+      expect(titleStyle.lineHeight).toBe(CLIPPED_TITLE_LINE_HEIGHT);
     });
   });
 
@@ -236,6 +260,15 @@ describe("PageHeader", () => {
 
       expect(onTitleCommit).toHaveBeenCalledTimes(1);
       expect(onTitleCommit).toHaveBeenCalledWith("User draft");
+    });
+
+    it(`sets the clipped title input at line height ${CLIPPED_TITLE_LINE_HEIGHT}`, () => {
+      render(<PageHeader editable title="Plan A" onTitleCommit={vi.fn()} />);
+      const titleInputLineHeights = lineHeightsScopedToInput(
+        screen.getByRole("textbox", { name: "Title" }),
+      );
+
+      expect(titleInputLineHeights.at(-1)).toBe(CLIPPED_TITLE_LINE_HEIGHT);
     });
   });
 });
