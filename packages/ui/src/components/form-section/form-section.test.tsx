@@ -43,6 +43,16 @@ describe("FormSection", () => {
     );
   });
 
+  it("renders the label in the theme's secondary text color", () => {
+    render(
+      <FormSection label="Time cap">
+        <span>body</span>
+      </FormSection>,
+    );
+
+    expect(screen.getByText("Time cap")).toHaveStyle({ color: theme.palette.text.secondary });
+  });
+
   it("renders the helper em-dash-prefixed when provided", () => {
     render(
       <FormSection label="Block notes" helper="coaching cues, intent">
