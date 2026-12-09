@@ -7,6 +7,8 @@ import { usePathname } from "next/navigation";
 import { LAYOUT, type AdminNavigationConfig } from "@repo/shared";
 import { isActiveHref } from "@repo/ui";
 
+const CLIPPED_TITLE_LINE_HEIGHT = 1.2;
+
 type AdminHeaderProps = {
   onMenuClick: () => void;
   navigation: AdminNavigationConfig;
@@ -57,7 +59,7 @@ export const AdminHeader = ({ onMenuClick, navigation }: AdminHeaderProps) => {
           <MenuIcon />
         </IconButton>
 
-        <Typography variant="h3" noWrap>
+        <Typography variant="h3" noWrap sx={{ lineHeight: CLIPPED_TITLE_LINE_HEIGHT }}>
           {pageTitle}
         </Typography>
       </Toolbar>
