@@ -8,6 +8,8 @@ import Link from "next/link";
 
 import { InlineEditText } from "./inline-edit-text";
 
+const CLIPPED_TITLE_LINE_HEIGHT = 1.2;
+
 export type PageHeaderProps = {
   title: string;
   backHref?: string;
@@ -58,7 +60,12 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
                 }}
               />
             ) : (
-              <Typography variant="h1" component="h1" noWrap sx={{ flex: 1, minWidth: 0 }}>
+              <Typography
+                variant="h1"
+                component="h1"
+                noWrap
+                sx={{ flex: 1, minWidth: 0, lineHeight: CLIPPED_TITLE_LINE_HEIGHT }}
+              >
                 {title}
               </Typography>
             )}

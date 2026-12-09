@@ -5,6 +5,8 @@ import { render } from "../test/render";
 
 import { PageHeader } from "./page-header";
 
+const CLIPPED_TITLE_LINE_HEIGHT = "1.2";
+
 describe("PageHeader", () => {
   describe("chrome", () => {
     it("renders a Card chrome surface with the outlined variant", () => {
@@ -89,6 +91,14 @@ describe("PageHeader", () => {
       );
 
       expect(screen.getByTestId("header-action")).toBeInTheDocument();
+    });
+
+    it(`sets the clipped title at line height ${CLIPPED_TITLE_LINE_HEIGHT}`, () => {
+      render(<PageHeader title="Plan A" />);
+      const titleStyle = window.getComputedStyle(screen.getByRole("heading", { level: 1 }));
+
+      expect(titleStyle.whiteSpace).toBe("nowrap");
+      expect(titleStyle.lineHeight).toBe(CLIPPED_TITLE_LINE_HEIGHT);
     });
   });
 
