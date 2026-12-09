@@ -21,7 +21,7 @@ What it does not send out: the merge of 0.4f1's delivery pull request. The owner
 
 **The proof (the step prompt's acceptance gate), on the planner's own marketing build.** Preloads per route: 16 files, 199,092 bytes (`main`: 16 files, 199,468 bytes). Emitted font files: 56, 712,600 bytes (`main`: 24, 237,092 bytes); the extra files load on demand by `unicode-range`. Є, І, Ї, Й, Д, Щ, Ґ and ґ resolve in the preloaded Cyrillic file of both families; the hryvnia sign resolves in the `latin-ext` file, which is not preloaded.
 
-**The checklist (the owner's, on the pull request's previews; Storybook in his own terminal).**
+**The checklist (the owner's, on the local stack, in his own terminal).**
 
 - [ ] Marketing home at 390 px and at 1280 px: headings and body text are in the new pairing, heading lines do not touch.
 - [ ] Marketing home in a short window (about 1280 by 640): the hero heading fits and its lines do not collide.
@@ -36,10 +36,12 @@ What it does not send out: the merge of 0.4f1's delivery pull request. The owner
 - [ ] A first load with an empty cache (a private window) of a page that shows a price in UAH: the hryvnia sign may flash in a fallback face before the web font arrives; acceptable or not.
 - [ ] Storybook (`pnpm --filter storybook dev`, port 4713): Typography, PageHeader with an editable title, TextField.
 
-**The stack.** No local stack is prepared: the look is on the Vercel previews of the pull request (the development host the owner named), which read the dev database. Storybook has no preview and is his to start.
+**The stack.** Local, since the pull request gets no Vercel preview (below). The main tree stands on the step branch at `1ababa89b`; the local Postgres container is up on 5432 with every migration applied; it holds `dev-admin` and `dev-coach` (the passwords are in `docs/runbooks/local-stack.md`), the demo athlete and the owner's three test products, one of which the planner switched to a UAH price for the hryvnia item. The dev servers are his to start: `pnpm dev` from the root serves marketing on 4710, the platform on 4711, the admin on 4712 and Storybook on 4713. No smoke request was made, since no server is started for him. The local admin's Blob token writes to the production store: no image uploads during the look. Before the step, the tree stood on `main`.
+
+**No preview exists (found at the publication).** The three Vercel projects have had no Git link since 2026-11-30: the activity log shows the repository disconnected from the dashboard that day, the last deployment of each project is production at `d05267e63` (2026-11-26), and no preview has been built since August. So a push builds nothing on Vercel, and a merge into `main` deploys nothing either until the link is restored or a deployment is made by hand. The contour had read "the development host" as the Vercel preview of the branch; that host does not exist today, and what the owner means by it is his to say.
 
 **What stays unproven.** Rendering on Windows, macOS and Firefox (every measurement was Chromium on Linux); the hero variant in a browser.
 
-**What goes out now, on the go-ahead above.** The step branch at `1ababa89b` and its delivery pull request against `main`, opened as a draft and not merged; this record, the board and the journal entry as a docs pull request, merged when its checks pass.
+**What goes out now, on the go-ahead above.** The step branch at `1ababa89b` and its delivery pull request against `main`, opened as a draft and not merged (while `main` deploys nowhere by itself, the merge still waits for the final pairing: the next deployment of `main` would carry the font to production); this record, the board and the journal entry as a docs pull request, merged when its checks pass.
 
 **What went out (2026-12-09).** `feat/storefront-billing-fonts-cyrillic` pushed at `1ababa89b`; the delivery pull request is #490 (https://github.com/maksim-pokhiliy/the-discipline-program/pull/490), a draft, every checklist item unticked. The go-ahead is used for this push and this pull request; a later push into #490 is asked for again, and its merge is the owner's word after the final pairing is picked.
