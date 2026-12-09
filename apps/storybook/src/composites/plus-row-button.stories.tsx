@@ -5,8 +5,8 @@ import { PlusRowButton } from "@repo/ui";
 import { StoryPage, StorySection } from "../story-layout";
 
 const COMPONENT_DESCRIPTION = [
-  "Dashed-outlined add-row button matching prototype `.plus-row` visual, with a literal `+` icon-circle and uppercase label.",
-  "Composite-encapsulated styled Button — variant outlined, color inherit, Barlow 11pt 700 0.08em uppercase, dividerStrong border, primary-on-hover.",
+  "Add-row button: a tiny text button whose label starts with a literal `+ `.",
+  "Composite-encapsulated Button — size tiny, variant text, aligned flex-start; the theme's tiny text variant sets it at 10px 700 0.08em uppercase in text.secondary, primary on hover.",
   "Introduced in C7 for the Plan Editor add-session / add-block / add-schema actions.",
 ].join(" ");
 
