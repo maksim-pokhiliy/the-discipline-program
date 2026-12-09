@@ -41,3 +41,5 @@ What it does not send out: the merge of 0.4f1's delivery pull request. The owner
 **What stays unproven.** Rendering on Windows, macOS and Firefox (every measurement was Chromium on Linux); the hero variant in a browser.
 
 **What goes out now, on the go-ahead above.** The step branch at `1ababa89b` and its delivery pull request against `main`, opened as a draft and not merged; this record, the board and the journal entry as a docs pull request, merged when its checks pass.
+
+**What went out (2026-12-09).** `feat/storefront-billing-fonts-cyrillic` pushed at `1ababa89b`; the delivery pull request is #490 (https://github.com/maksim-pokhiliy/the-discipline-program/pull/490), a draft, every checklist item unticked. The go-ahead is used for this push and this pull request; a later push into #490 is asked for again, and its merge is the owner's word after the final pairing is picked.
