@@ -56,6 +56,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
                   "& .MuiInputBase-input": {
                     overflow: "hidden",
                     textOverflow: "ellipsis",
+                    lineHeight: CLIPPED_TITLE_LINE_HEIGHT,
                   },
                 }}
               />
