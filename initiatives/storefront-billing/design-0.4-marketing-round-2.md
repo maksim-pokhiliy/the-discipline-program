@@ -1,5 +1,7 @@
 # The Discipline Program — marketing design, round 2
 
+> Answered by the designer's handoff on 2026-12-09: the design source is now `design-0.4.md`.
+
 The Ukrainian storefront, final pass, and the new Offer page. Brief of 30 November 2026.
 
 ## Start here
