@@ -17,13 +17,13 @@ No app-level `.env.local`. Storybook does not boot the apps' env validators; it 
 ```
 .storybook/
   main.ts               Storybook config (framework: @storybook/nextjs-vite)
-  preview.tsx           Decorators (theme provider, query client wrapper)
+  preview.tsx           Decorator (theme provider + CssBaseline)
   preview-head.html     Font setup (the theme's two families via Google Fonts)
 src/
-  story-layout.tsx      Shared <StoryLayout /> wrapper for stories
+  story-layout.tsx      Shared <StoryPage /> and <StorySection /> wrappers for stories
+  composites/           Stories for @repo/ui composites
   data-display/         Stories for data-display primitives
-  edit-session/         Stories for edit-session primitives
-  feedback/             Stories for feedback components (snackbars, dialogs)
+  feedback/             Stories for feedback components (alerts, dialogs, progress)
   inputs/               Stories for inputs (forms, selects, chips)
   navigation/           Stories for navigation primitives
   surfaces/             Stories for surface primitives (cards, sheets)
