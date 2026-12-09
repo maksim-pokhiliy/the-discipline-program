@@ -7,10 +7,10 @@ The design source for steps 0.4f and 0.4g. It is the designer's round-2 handoff 
 - **No switch with one language enabled:** accepted by the owner.
 - **The product photo is decorative** (`<img alt="">` beside the title): accepted by the owner.
 - **The edition date** (`offer:hero.effectiveDate`): a date the coach picks freely in the admin with a date picker, never the last save (owner: «дадим ему поле с пикером даты, пусть ставит любую»). It is optional, since the owner framed it as «если понадобится»: the hero's edition line renders only while a date is set, and the page's live rule does not depend on it. This answers the handoff's question whether the date is required.
-- **The blog's switch leads to the chosen language's home page:** the owner asked what it means on 2026-12-09; it stays as designed unless his answer changes it. Every page that exists in both languages keeps the page and its query on switching; the blog exists only in English (`/uk/blog` is not a route), so there is no same page to land on.
+- **The blog's switch leads to the chosen language's home page:** kept as designed (owner 2026-12-09: «по блогу сейчас оставляем как есть»), revisited after the payments roadmap (SB-116). Every page that exists in both languages keeps the page and its query on switching; the blog exists only in English (`/uk/blog` is not a route), so there is no same page to land on.
 - **The dialog line on the home page's programs preview:** planner's lean for the 0.4g spec: `home:storefront` gets the same two fields, as it already duplicates the four grid labels, so each section keeps bringing its own labels when it falls back to English. Settled in the 0.4g spec.
 - **The font pairing is provisional:** build with pairing C (Fira Sans Extra Condensed + Fira Sans) and keep the later swap to the files the handoff lists; the owner picks a replacement with the designer, and it blocks nothing.
-- **The offer's text (SB-115):** the coach writes and edits it in the admin. The planner drafted a template for him to check and enter (`offer-terms-template.md`, owner 2026-12-09: «пишем шаблон и отдаём Дену»); the canvas's terms stay sample text.
+- **The offer's text (SB-115):** the coach owns and edits it in the admin. The planner drafted a template (`offer-terms-template.md`) and seeds it into `offer:terms` on dev and production before 0.4g is delivered there (owner 2026-12-09); the canvas's terms stay sample text.
 
 ---
 

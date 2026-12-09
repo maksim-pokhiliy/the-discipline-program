@@ -902,3 +902,9 @@ Production's `offer:terms` is empty, the round-2 brief draws the page with place
 **Verified for it.** The canvas version through the artifacts tools; the admin's labels in code (Offer Terms, Section Title, Add Terms Block, Heading, Body, Update Section, Translate on a language row; a new language is created disabled); production, read-only: only `en` exists and every `offer` section but `seo` is `{}`; the marketing app has no `/offer` route yet, so entering the text publishes nothing.
 
 **Next.** 0.4f on the owner's word, from `design-0.4.md` part A.
+
+## 2026-12-09 — The owner's answers: the template is seeded, the blog waits, 0.4f is go (claude)
+
+- **The offer's terms (SB-115).** Owner: «шаблон просто засидим в базу перед доставкой в девелопмент и продакшен, сообщение Дену просто дай мне в чат в самом конце - уже после релиза 0.4f, а лучше прямо перед релизом 0.4g». The planner seeds `offer-terms-template.md` into `offer:terms` on dev and production before 0.4g is delivered there (a production write the owner asked for), and hands him the message for Denys, rewritten as "check and edit", right before the 0.4g release. The draft message on his desktop was removed as superseded.
+- **The blog's switch (SB-116).** Owner: «по блогу сейчас оставляем как есть, мы вернёмся к этому когда полностью выполним роадмап по подключению платежей».
+- **0.4f.** Owner, for this step only: «добро на пуши, создание пулл реквестов и мержи даю наперёд для всего 0.4f шага. пулл реквесты которые не требуют моего гейта - мержи по готовности, требующие моего гейта - открывай и давай мне чек-лист». It covers 0.4f's pushes, pull requests and merges, this docs pull request included; it is not a standing permission beyond the step.
