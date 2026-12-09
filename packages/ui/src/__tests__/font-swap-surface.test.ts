@@ -13,6 +13,8 @@ import {
   FONT_STACK_DISPLAY,
 } from "@repo/mui/font-stacks";
 
+import { fontFamilyList } from "../test/font-family-list";
+
 const LOADER_PATH = "packages/mui/src/fonts/index.ts";
 const FONT_STACKS_PATH = "packages/mui/src/fonts/font-stacks.ts";
 const STORYBOOK_HEAD_PATH = "apps/storybook/.storybook/preview-head.html";
@@ -50,7 +52,10 @@ const FIXTURE_ONE_WORD_FAMILY = "Acme";
 const QUOTED_ITEM = /["']([^"']*)["']/g;
 const NAMED_IMPORTS = /^\{([^}]*)\}$/;
 const HTML_COMMENT = /<!--[\s\S]*?-->/g;
-const GOOGLE_FONTS_STYLESHEET = /https:\/\/fonts\.googleapis\.com\/css2?\?[^"'\s<>)]+/g;
+const STYLE_ELEMENT = /<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi;
+const CSS_COMMENT = /\/\*[\s\S]*?(?:\*\/|$)/g;
+const GOOGLE_FONTS_STYLESHEET = /(?:https?:)?\/\/fonts\.googleapis\.com\/css2?\?[^"'\s<>)]+/gi;
+const STYLESHEET_URL_BASE = "https://localhost/";
 const GOOGLE_FONTS_WEIGHTED_FAMILY = /^([^:]+):wght@(\d+(?:;\d+)*)$/;
 
 type FontRole = {
@@ -118,6 +123,9 @@ const nextFontImports = (source: string): readonly string[] =>
     ),
   ].flatMap((match) => importedNames(match[1] ?? ""));
 
+const loaderCallCount = (source: string, identifier: string): number =>
+  [...source.matchAll(new RegExp(`(?<![\\w$])${escapeRegExp(identifier)}\\s*\\(`, "g"))].length;
+
 const loaderCallOptions = (source: string, identifier: string): string | undefined =>
   new RegExp(`(?<![\\w$])${escapeRegExp(identifier)}\\(\\{([\\s\\S]*?)\\}\\)`).exec(source)?.[1];
 
@@ -135,9 +143,17 @@ const quotedList = (options: string, key: string): readonly string[] => {
 
 const withoutHtmlComments = (html: string): string => html.replace(HTML_COMMENT, "");
 
+const styleTextWithoutComments = (html: string): string =>
+  [...html.matchAll(STYLE_ELEMENT)].map(([, css = ""]) => css.replace(CSS_COMMENT, "")).join("\n");
+
+const customPropertyValues = (css: string, property: string): readonly string[] =>
+  [...css.matchAll(new RegExp(`(?<![\\w-])${escapeRegExp(property)}\\s*:([^;}]*)`, "g"))].map(
+    ([, value = ""]) => value,
+  );
+
 const googleFontsStylesheets = (html: string): readonly URL[] =>
   [...html.matchAll(GOOGLE_FONTS_STYLESHEET)].map(
-    ([href]) => new URL(href.replaceAll("&amp;", "&")),
+    ([href]) => new URL(href.replaceAll("&amp;", "&"), STYLESHEET_URL_BASE),
   );
 
 const parseGoogleFontsFamily = (parameter: string): GoogleFontsFamily => {
@@ -192,6 +208,10 @@ describe("font swap surface", () => {
       expect([...nextFontImports(loader)].sort()).toEqual(
         FONT_ROLES.map(({ family }) => loaderIdentifier(family)).sort(),
       );
+    });
+
+    it.each(FONT_ROLES)("calls the $role family's loader exactly once", ({ family }) => {
+      expect(loaderCallCount(loader, loaderIdentifier(family))).toBe(1);
     });
 
     it.each(FONT_ROLES)(
@@ -264,6 +284,7 @@ describe("font swap surface", () => {
 
   describe("Storybook's head", () => {
     const head = withoutHtmlComments(readRepositoryFile(STORYBOOK_HEAD_PATH));
+    const style = styleTextWithoutComments(head);
     const stylesheets = googleFontsStylesheets(head);
     const families = stylesheets.flatMap((stylesheet) =>
       stylesheet.searchParams.getAll("family").map(parseGoogleFontsFamily),
@@ -291,11 +312,12 @@ describe("font swap surface", () => {
       );
     });
 
-    it.each(FONT_ROLES)("binds $variable to the $role family", ({ family, variable }) => {
-      expect(head).toMatch(
-        new RegExp(`${escapeRegExp(variable)}:\\s*["']${escapeRegExp(family)}["']`),
-      );
-    });
+    it.each(FONT_ROLES)(
+      "declares $variable exactly once, bound to the $role family",
+      ({ family, variable }) => {
+        expect(customPropertyValues(style, variable).map(fontFamilyList)).toEqual([[family]]);
+      },
+    );
   });
 
   describe("the repository", () => {
