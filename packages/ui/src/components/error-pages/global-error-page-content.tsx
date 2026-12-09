@@ -31,6 +31,7 @@ const STYLES = {
     color: "#fff",
     border: "none",
     borderRadius: "4px",
+    fontFamily: "inherit",
     fontSize: "0.875rem",
     fontWeight: 600,
     cursor: "pointer",
