@@ -952,3 +952,22 @@ Production's `offer:terms` is empty, the round-2 brief draws the page with place
 **Deviations of the run, kept.** Fence: the theme tests in the `ui` project (G3) with one more of the same kind for the ToggleButton override; a test beside the global error page; a small test-support parser for font-family lists, used by four tests; four stale lines of the Storybook README corrected in a commit of their own. Law: the editable-title test reads the input's CSS rules instead of the computed style, on the measurement that jsdom reports `1.4375em` there with and without the fix. All of them go to the round-two reviewer to confirm or refute.
 
 **New user-facing strings.** None.
+
+## 2026-12-09 — P0.4f1: round two, the independent review (claude)
+
+**Roster (a fresh Opus `step-reviewer`, `/review-flow` at standard on the local diff at `c815778d0`).** One combined lens, three refuters, one breaker (ran, 78 mutant runs and browser probes on the built apps and Storybook), none inline. No security lens was split out: the diff crosses no trust boundary.
+
+**Counts.** 21 candidates from the lens before triage, 6 reported, no cap; 3 breakages from the breaker; 7 new findings after dedup (RF-16 to RF-22) and new evidence for RF-9. 1 sub-claim refuted. No hidden tail.
+
+**What it confirmed.** All six half swaps of the pairing fail the guard and a full three-file swap passes. In Chromium, on the real built pages of the three apps and Storybook, body text, display headings, Ukrainian letters and the hryvnia sign render in the pairing; the browser computes 1.1 for h1 to h4 and 1.2 for the three clipped titles. No consumer of `@repo/mui` or `@repo/ui` breaks. Round one's ten fixes are real on the final HEAD.
+
+**Buckets.**
+
+- Fix-now, sent to the original executor for the one pass: RF-16 (the editable-title test fails under the ui package's own test script, which loads an older jsdom than the root runner: `pnpm --filter @repo/ui test` was red on a correct tree); RF-17 (the error page's button does not inherit the body's family and renders in a system face); RF-19 (three blind spots of the guard: a second call of a loader, the Storybook head's variable binding checked for presence only, protocol-relative and `http:` font links unseen); RF-20 (two README sentences that said more than the guard checks).
+- Carried forward: RF-18 → SB-120 (1.2 still clips a sub-pixel strip in Chromium on Linux); RF-9's new evidence → SB-118.
+- Deferred: RF-22 → SB-121 (the server-rendered 500 page is Next's own).
+- Dropped: RF-21 (gaps in the Storybook README's layout block on lines the step did not change; the fence deviation there should not grow).
+
+**The executor's deviations, the reviewer's verdict.** All four fence deviations confirmed. The law deviation (the editable-title test reads the input's CSS rules) holds on the root runner only: on the package's jsdom the computed style would have told the fix apart, and the test as written fails there, which is RF-16. Acceptable once RF-16 is fixed.
+
+**Not measured by anyone.** Firefox, macOS and Windows rendering; the hero variant in a browser (nothing static renders it).
