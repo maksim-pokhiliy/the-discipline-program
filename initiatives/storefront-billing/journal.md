@@ -971,3 +971,11 @@ Production's `offer:terms` is empty, the round-2 brief draws the page with place
 **The executor's deviations, the reviewer's verdict.** All four fence deviations confirmed. The law deviation (the editable-title test reads the input's CSS rules) holds on the root runner only: on the package's jsdom the computed style would have told the fix apart, and the test as written fails there, which is RF-16. Acceptable once RF-16 is fixed.
 
 **Not measured by anyone.** Firefox, macOS and Windows rendering; the hero variant in a browser (nothing static renders it).
+
+## 2026-12-09 — P0.4f1: the fix pass, the planner's verification and the handoff (claude)
+
+**Round two's fix pass.** The original executor, resumed, applied RF-16, RF-17, RF-19 and RF-20 in four commits (`af2c48a16`, `ff3ac943f`, `9296fe5e9`, `1ababa89b`) through one fix agent, each fix shown red under its mutant (eight mutants, files restored and verified by hash). The editable-title test is now green and its removal mutant red on both runners: the root one (jsdom 29.0.2) and the ui package's own script (jsdom 26.1.0). One law deviation, accepted: the retry button's test pins the inline declaration, since neither jsdom gives a button a font of its own and a computed comparison would stay green without the fix.
+
+**Verification.** The planner re-ran the whole battery and the four builds at `1ababa89b` and the coverage proof on its own marketing build; the figures are in `step-0.4f1-gate.md`. The fix pass changed five files, all named by the set.
+
+**The handoff.** Recorded in `step-0.4f1-gate.md` with the twelve-item checklist. The delivery pull request is opened as a draft on the go-ahead quoted there and stays unmerged until the final pairing is picked. A docs commit made in a scratch worktree without installed dependencies skipped the pre-commit formatter and turned `Format check` red on #489; the file was formatted with the main tree's prettier and pushed, and docs written in a scratch worktree are formatted that way before the commit from now on.
