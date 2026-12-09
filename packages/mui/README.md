@@ -24,7 +24,7 @@ src/
 
 ## Changing the font pairing
 
-A pairing swap edits these three files, and no other source file names a face:
+A pairing swap edits these three files, and no other source file names either family of the pairing:
 
 - `src/fonts/index.ts` — the two `next/font/google` loaders (family, weights, subsets).
 - `src/fonts/font-stacks.ts` — the two family names the stacks are built from.
@@ -34,10 +34,10 @@ The display line heights in `src/theme/typography.ts` come from the faces' metri
 
 `packages/ui/src/__tests__/font-swap-surface.test.ts` guards the swap. It takes the two family names from `src/fonts/font-stacks.ts` and checks that:
 
-- the loader imports exactly the two families' loaders from `next/font/google`, binds them to `--font-base` and `--font-display`, loads each in the weights the test holds for its role, preloads exactly the `latin` and `cyrillic` subsets, sets `display: "swap"` and leaves preloading on;
+- the loader imports exactly the two families' loaders from `next/font/google`, calls each exactly once, binds them to `--font-base` and `--font-display`, loads each in the weights the test holds for its role, preloads exactly the `latin` and `cyrillic` subsets, sets `display: "swap"` and leaves preloading on;
 - the two theme stacks start with their variable, name their family and end in `sans-serif`; the standalone stack starts with the base family, has no variable and ends in `sans-serif`;
-- Storybook's head, with its HTML comments set aside, loads exactly the two families from Google Fonts, each in its role's weights, asks for `display=swap`, and binds the two variables to the two families;
-- among the working tree's source files (tracked, or untracked and not ignored by git, with the extensions the test lists, outside `initiatives/`), the three files above name both families and no other file names either. A family counts as named when its words appear in any case, joined by a space, `_`, `+` or `-`, and not run into a neighbouring letter.
+- Storybook's head, with its HTML comments set aside, has Google Fonts stylesheet URLs (written with `https:`, `http:` or no scheme) that together ask for exactly the two families, each in its role's weights, and that each ask for `display=swap`; its `<style>` text, with its CSS comments set aside, declares each of the two variables exactly once, bound to its family;
+- among the working tree's source files (tracked, or untracked and not ignored by git, with the extensions the test lists, outside `initiatives/`), the three files above name both families and no other file names either. A family counts as named when its words appear in any case, joined by whitespace, `_`, `+` or `-`, and not run into a neighbouring ASCII letter.
 
 The loader's `subsets` list chooses which font files are preloaded, not which characters are covered: `next/font` emits every subset Google serves for the family, and the browser loads the others on demand through each face's `unicode-range`.
 
