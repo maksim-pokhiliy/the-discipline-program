@@ -2,6 +2,8 @@ import { type CSSProperties } from "react";
 
 import { type Theme, type ThemeOptions } from "@mui/material";
 
+import { FONT_STACK_BASE, FONT_STACK_DISPLAY } from "../fonts/font-stacks";
+
 declare module "@mui/material/styles" {
   interface TypographyVariants {
     hero: CSSProperties;
@@ -18,17 +20,14 @@ declare module "@mui/material/Typography" {
   }
 }
 
-const FONT_BASE = 'var(--font-base), "Barlow", sans-serif';
-const FONT_DISPLAY = 'var(--font-display), "Barlow Condensed", sans-serif';
-
 export const typography = (baseTheme: Theme): NonNullable<ThemeOptions["typography"]> => {
   const pxToRem = baseTheme.typography.pxToRem;
 
   return {
-    fontFamily: FONT_BASE,
+    fontFamily: FONT_STACK_BASE,
 
     hero: {
-      fontFamily: FONT_DISPLAY,
+      fontFamily: FONT_STACK_DISPLAY,
       fontWeight: 800,
       fontSize: "clamp(40px, 5.5vw, 68px)",
       lineHeight: 0.95,
@@ -37,7 +36,7 @@ export const typography = (baseTheme: Theme): NonNullable<ThemeOptions["typograp
     },
 
     h1: {
-      fontFamily: FONT_DISPLAY,
+      fontFamily: FONT_STACK_DISPLAY,
       fontWeight: 700,
       fontSize: pxToRem(36),
       lineHeight: 1,
@@ -46,7 +45,7 @@ export const typography = (baseTheme: Theme): NonNullable<ThemeOptions["typograp
     },
 
     h2: {
-      fontFamily: FONT_DISPLAY,
+      fontFamily: FONT_STACK_DISPLAY,
       fontWeight: 700,
       fontSize: pxToRem(28),
       lineHeight: 1,
@@ -55,7 +54,7 @@ export const typography = (baseTheme: Theme): NonNullable<ThemeOptions["typograp
     },
 
     h3: {
-      fontFamily: FONT_DISPLAY,
+      fontFamily: FONT_STACK_DISPLAY,
       fontWeight: 700,
       fontSize: pxToRem(22),
       lineHeight: 1,
@@ -64,7 +63,7 @@ export const typography = (baseTheme: Theme): NonNullable<ThemeOptions["typograp
     },
 
     h4: {
-      fontFamily: FONT_DISPLAY,
+      fontFamily: FONT_STACK_DISPLAY,
       fontWeight: 700,
       fontSize: pxToRem(18),
       lineHeight: 1.1,
@@ -73,7 +72,7 @@ export const typography = (baseTheme: Theme): NonNullable<ThemeOptions["typograp
     },
 
     h5: {
-      fontFamily: FONT_DISPLAY,
+      fontFamily: FONT_STACK_DISPLAY,
       fontWeight: 700,
       fontSize: pxToRem(16),
       lineHeight: 1.2,
@@ -82,7 +81,7 @@ export const typography = (baseTheme: Theme): NonNullable<ThemeOptions["typograp
     },
 
     h6: {
-      fontFamily: FONT_DISPLAY,
+      fontFamily: FONT_STACK_DISPLAY,
       fontWeight: 700,
       fontSize: pxToRem(14),
       lineHeight: 1.2,
@@ -91,35 +90,35 @@ export const typography = (baseTheme: Theme): NonNullable<ThemeOptions["typograp
     },
 
     body1: {
-      fontFamily: FONT_BASE,
+      fontFamily: FONT_STACK_BASE,
       fontWeight: 400,
       fontSize: pxToRem(14),
       lineHeight: 1.5,
     },
 
     body2: {
-      fontFamily: FONT_BASE,
+      fontFamily: FONT_STACK_BASE,
       fontWeight: 400,
       fontSize: pxToRem(13),
       lineHeight: 1.5,
     },
 
     subtitle1: {
-      fontFamily: FONT_BASE,
+      fontFamily: FONT_STACK_BASE,
       fontWeight: 500,
       fontSize: pxToRem(12.5),
       lineHeight: 1.4,
     },
 
     subtitle2: {
-      fontFamily: FONT_BASE,
+      fontFamily: FONT_STACK_BASE,
       fontWeight: 500,
       fontSize: pxToRem(12),
       lineHeight: 1.4,
     },
 
     caption: {
-      fontFamily: FONT_BASE,
+      fontFamily: FONT_STACK_BASE,
       fontWeight: 400,
       fontSize: pxToRem(11),
       lineHeight: 1.4,
@@ -127,7 +126,7 @@ export const typography = (baseTheme: Theme): NonNullable<ThemeOptions["typograp
     },
 
     overline: {
-      fontFamily: FONT_BASE,
+      fontFamily: FONT_STACK_BASE,
       fontWeight: 700,
       fontSize: pxToRem(10),
       lineHeight: 1,
@@ -136,7 +135,7 @@ export const typography = (baseTheme: Theme): NonNullable<ThemeOptions["typograp
     },
 
     button: {
-      fontFamily: FONT_BASE,
+      fontFamily: FONT_STACK_BASE,
       fontWeight: 500,
       fontSize: pxToRem(13),
       lineHeight: 1.75,

@@ -2,12 +2,14 @@
 
 import type { CSSProperties } from "react";
 
+import { FONT_STACK_BASE_STANDALONE } from "@repo/mui/font-stacks";
+
 const STYLES = {
   body: {
     margin: 0,
     backgroundColor: "#191919",
     color: "rgba(255, 255, 255, 0.87)",
-    fontFamily: '"Barlow", sans-serif',
+    fontFamily: FONT_STACK_BASE_STANDALONE,
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
