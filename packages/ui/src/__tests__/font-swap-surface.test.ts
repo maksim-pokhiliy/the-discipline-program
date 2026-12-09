@@ -51,8 +51,7 @@ const FIXTURE_FAMILY = "Acme Grotesk";
 const FIXTURE_ONE_WORD_FAMILY = "Acme";
 const QUOTED_ITEM = /["']([^"']*)["']/g;
 const NAMED_IMPORTS = /^\{([^}]*)\}$/;
-const HTML_COMMENT = /<!--[\s\S]*?-->/g;
-const STYLE_ELEMENT = /<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi;
+const HTML_DOCUMENT = "text/html";
 const CSS_COMMENT = /\/\*[\s\S]*?(?:\*\/|$)/g;
 const GOOGLE_FONTS_STYLESHEET = /(?:https?:)?\/\/fonts\.googleapis\.com\/css2?\?[^"'\s<>)]+/gi;
 const STYLESHEET_URL_BASE = "https://localhost/";
@@ -141,19 +140,25 @@ const quotedList = (options: string, key: string): readonly string[] => {
   return [...(list ?? "").matchAll(QUOTED_ITEM)].map((match) => match[1] ?? "");
 };
 
-const withoutHtmlComments = (html: string): string => html.replace(HTML_COMMENT, "");
+const parseHtmlDocument = (html: string): Document =>
+  new DOMParser().parseFromString(html, HTML_DOCUMENT);
 
-const styleTextWithoutComments = (html: string): string =>
-  [...html.matchAll(STYLE_ELEMENT)].map(([, css = ""]) => css.replace(CSS_COMMENT, "")).join("\n");
+const styleTextWithoutComments = (head: Document): string =>
+  [...head.querySelectorAll("style")]
+    .map(({ textContent }) => (textContent ?? "").replace(CSS_COMMENT, ""))
+    .join("\n");
+
+const linkHrefs = (head: Document): readonly string[] =>
+  [...head.querySelectorAll("link[href]")].map((link) => link.getAttribute("href") ?? "");
 
 const customPropertyValues = (css: string, property: string): readonly string[] =>
   [...css.matchAll(new RegExp(`(?<![\\w-])${escapeRegExp(property)}\\s*:([^;}]*)`, "g"))].map(
     ([, value = ""]) => value,
   );
 
-const googleFontsStylesheets = (html: string): readonly URL[] =>
-  [...html.matchAll(GOOGLE_FONTS_STYLESHEET)].map(
-    ([href]) => new URL(href.replaceAll("&amp;", "&"), STYLESHEET_URL_BASE),
+const googleFontsStylesheets = (sources: readonly string[]): readonly URL[] =>
+  sources.flatMap((source) =>
+    [...source.matchAll(GOOGLE_FONTS_STYLESHEET)].map(([url]) => new URL(url, STYLESHEET_URL_BASE)),
   );
 
 const parseGoogleFontsFamily = (parameter: string): GoogleFontsFamily => {
@@ -283,9 +288,9 @@ describe("font swap surface", () => {
   });
 
   describe("Storybook's head", () => {
-    const head = withoutHtmlComments(readRepositoryFile(STORYBOOK_HEAD_PATH));
+    const head = parseHtmlDocument(readRepositoryFile(STORYBOOK_HEAD_PATH));
     const style = styleTextWithoutComments(head);
-    const stylesheets = googleFontsStylesheets(head);
+    const stylesheets = googleFontsStylesheets([...linkHrefs(head), style]);
     const families = stylesheets.flatMap((stylesheet) =>
       stylesheet.searchParams.getAll("family").map(parseGoogleFontsFamily),
     );
