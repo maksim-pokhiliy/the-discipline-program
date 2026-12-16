@@ -5,6 +5,11 @@ import { parseGoogleFontsFamily } from "./google-fonts-family";
 const family = "Acme Grotesk";
 
 describe("parseGoogleFontsFamily", () => {
+  it("rejects a missing family with or without axes", () => {
+    expect(parseGoogleFontsFamily(":wght@400")).toBeUndefined();
+    expect(parseGoogleFontsFamily("")).toBeUndefined();
+  });
+
   it("reads a family with no axes", () => {
     expect(parseGoogleFontsFamily(family)).toEqual({ family, tuples: [] });
   });

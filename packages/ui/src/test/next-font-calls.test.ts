@@ -99,6 +99,17 @@ describe("nextFontCalls", () => {
     expect(nextFontCalls(source)).toEqual([]);
   });
 
+  it("ignores loader initializers with type-only import clauses or specifiers", () => {
+    const source = [
+      `import type acmeLocal from "${LOCAL}";`,
+      `import { type Acme_Grotesk } from "${GOOGLE}";`,
+      "const localFace = acmeLocal({});",
+      "const googleFace = Acme_Grotesk({});",
+    ].join("\n");
+
+    expect(nextFontCalls(source)).toEqual([]);
+  });
+
   it("reports a call outside a variable initializer with no binding", () => {
     expect(nextFontCalls(withLocal("function nested() { return acmeLocal(); }"))).toStrictEqual([
       {

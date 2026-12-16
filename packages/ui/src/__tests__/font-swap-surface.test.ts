@@ -1,5 +1,5 @@
-import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { dirname, extname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -60,13 +60,37 @@ const BASE_VARIABLE = "--font-base";
 const DISPLAY_VARIABLE = "--font-display";
 const BASE_OPTION_KEYS = ["display", "subsets", "variable"];
 const BASE_WEIGHTS = ["300", "400", "500", "600", "700"];
-const DISPLAY_COMPOSITION_ORDER = ["cyrillic", "cyrillic-ext", "latin-ext", "vietnamese", "latin"];
+const DISPLAY_COMPOSITION_ORDER = [
+  "cyrillic",
+  "cyrillic-ext",
+  "latin-ext",
+  "vietnamese",
+  "latin",
+] as const;
+const DISPLAY_REQUIRED_OPTIONS = [
+  "declarations",
+  "display",
+  "preload",
+  "src",
+  "variable",
+  "weight",
+];
+const ADJUST_FONT_FALLBACK_OPTION = "adjustFontFallback";
+const FALLBACK_OPTION = "fallback";
 const DISPLAY_PRELOADED_SUBSETS = ["latin", "cyrillic", "cyrillic-ext"];
 const DISPLAY_WEIGHT_RANGE = { lowest: "600", highest: "800" };
 const STORYBOOK_WEIGHT_RANGE = `${DISPLAY_WEIGHT_RANGE.lowest}..${DISPLAY_WEIGHT_RANGE.highest}`;
 const DISPLAY_WIDTH = "50";
 const DISPLAY_FILE_EXTENSION = ".woff2";
 const DISPLAY_LICENCE = "OFL.txt";
+const DISPLAY_SHA256 = {
+  latin: "1c069293c03919eb2ae6869c8eff44f93a99a22964161abcd170b8a6f082a028",
+  cyrillic: "94f0be591cc80e287be5ef3073e2134bc51441b34921d69790e959810f3f95e6",
+  "latin-ext": "7dc4001cfc1e3aa1c1d9b6ed3d2f00f131994997e66eb2e43a1fa97cabed59a2",
+  "cyrillic-ext": "b73c02e1850002eec0b755f6a089515f3e96d7b858eab418020bc4ebd0cf7fdf",
+  vietnamese: "169810a758c12207ba73e69c57db2b0dc1e23577be73be913b95103786666aa7",
+  [DISPLAY_LICENCE]: "458d52d8460dc5cb0f6b84cdd7285ef84dbded64183516d156e9bc15cb6c1349",
+};
 const UNICODE_RANGE_PROP = "unicode-range";
 const FONT_FAMILY_PROP = "font-family";
 const BASE_PRELOADED_SUBSETS: readonly string[] = ["latin", "cyrillic"];
@@ -127,7 +151,7 @@ const loaderIdentifier = (family: string): string => family.replaceAll(" ", "_")
 
 const withoutCssComments = (css: string): string => css.replace(CSS_COMMENT, "");
 
-const displayCallSubset = (src: LiteralValue | undefined): string | undefined =>
+const displayCallSubset = (src: LiteralValue | undefined) =>
   typeof src === "string"
     ? DISPLAY_COMPOSITION_ORDER.find((subset) =>
         src.endsWith(`-${subset}${DISPLAY_FILE_EXTENSION}`),
@@ -274,17 +298,27 @@ describe("font swap surface", () => {
       for (const { options } of displayCalls) {
         const src = options.src;
 
-        assert(typeof src === "string" && !posix.isAbsolute(src));
+        const subset = displayCallSubset(src);
+
+        if (typeof src !== "string" || posix.isAbsolute(src) || !subset) {
+          throw new Error("Expected a relative path to a display subset file");
+        }
 
         const path = repositoryPath(src);
 
         expect(path.startsWith(`${posix.dirname(LOADER_PATH)}/`)).toBe(true);
-        for (const file of [path, posix.join(posix.dirname(path), DISPLAY_LICENCE)]) {
+        for (const [file, expectedHash] of [
+          [path, DISPLAY_SHA256[subset]],
+          [posix.join(posix.dirname(path), DISPLAY_LICENCE), DISPLAY_SHA256[DISPLAY_LICENCE]],
+        ] as const) {
           expect(trackedFiles.has(file), file).toBe(true);
           expect(
             statSync(join(REPOSITORY_ROOT, file), { throwIfNoEntry: false })?.isFile(),
             file,
           ).toBe(true);
+          const bytes = readFileSync(join(REPOSITORY_ROOT, file));
+
+          expect(createHash("sha256").update(bytes).digest("hex"), file).toBe(expectedHash);
         }
       }
     });
@@ -348,7 +382,20 @@ describe("font swap surface", () => {
 
     it("omits explicit fallback families from every display call", () => {
       for (const { optionKeys } of displayCalls) {
-        expect(optionKeys).not.toContain("fallback");
+        expect(optionKeys).not.toContain(FALLBACK_OPTION);
+      }
+    });
+
+    it("allows only the required display options and an optional literal false fallback adjustment", () => {
+      for (const { optionKeys, options } of displayCalls) {
+        const expected = [...DISPLAY_REQUIRED_OPTIONS];
+
+        if (optionKeys.includes(ADJUST_FONT_FALLBACK_OPTION)) {
+          expected.push(ADJUST_FONT_FALLBACK_OPTION);
+          expect(options[ADJUST_FONT_FALLBACK_OPTION]).toBe(false);
+        }
+
+        expect([...optionKeys].sort()).toEqual(expected.sort());
       }
     });
   });
@@ -409,20 +456,17 @@ describe("font swap surface", () => {
     it.each(FONT_ROLES)(
       "starts the $role stack with $variable and names the $role family",
       ({ family, variable, stack }) => {
-        expect(stack).toMatch(new RegExp(`^var\\(${escapeRegExp(variable)}\\)`));
+        expect(fontFamilyList(stack)).toEqual([`var(${variable})`, family, GENERIC_FONT_FAMILY]);
         expect(stack).toContain(`"${family}"`);
-        expect(stack).toMatch(new RegExp(`${escapeRegExp(GENERIC_FONT_FAMILY)}$`));
       },
     );
 
     it("names the base family without a CSS variable in the standalone stack", () => {
-      expect(FONT_STACK_BASE_STANDALONE).not.toContain("var(");
-      expect(FONT_STACK_BASE_STANDALONE).toMatch(
-        new RegExp(`^"${escapeRegExp(FONT_FAMILY_BASE)}"`),
-      );
-      expect(FONT_STACK_BASE_STANDALONE).toMatch(
-        new RegExp(`${escapeRegExp(GENERIC_FONT_FAMILY)}$`),
-      );
+      expect(fontFamilyList(FONT_STACK_BASE_STANDALONE)).toEqual([
+        FONT_FAMILY_BASE,
+        GENERIC_FONT_FAMILY,
+      ]);
+      expect(FONT_STACK_BASE_STANDALONE).toContain(`"${FONT_FAMILY_BASE}"`);
     });
   });
 
