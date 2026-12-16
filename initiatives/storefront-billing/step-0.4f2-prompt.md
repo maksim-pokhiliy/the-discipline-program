@@ -42,23 +42,25 @@ Not yours: the offer page, its footer link and the dialog's offer line; the prod
 prices and periods per language (`narrowSymbol`); the `hreflang` link tags and the sitemap
 per language; the A5 card and dialog changes (all 0.4g). The preview of a disabled language,
 any change to what is cached or revalidated, the revalidation route's hardening (0.4f3). The
-fonts (0.4f1, on its own unmerged branch: this branch is cut from `main` and renders
-Ukrainian in a system face, which is expected here). A `/uk/blog`: the blog stays English.
+fonts (0.4f1, on its own branch: if it has merged when you start, `main` carries Inter and
+Science Gothic; if it has not, this branch renders Ukrainian in a system face, which is
+expected here. The header's numbers in R6 are Inter's either way). A `/uk/blog`: the blog
+stays English.
 
 ## Read before planning
 
-- `initiatives/storefront-billing/design-0.4-marketing-round-3.md`, Part 2 (the three strings
-  of R9 and what was decided without a string).
-- `initiatives/storefront-billing/design-0.4.md`: "Rulings on the handoff" at the top; A1,
-  A3, A6; "Schema changes the steps need"; the copy tables Menu, Footer, Programs and the
-  program dialog (the four existing labels only), Lead form, Error pages; "How this maps
-  onto 0.4f and 0.4g". It is the design source. The canvas itself is not yours to open.
+- `initiatives/storefront-billing/design-0.4.md`: "Rulings on the handoff" and "Round 3"
+  at the top; A1 (with its round-3 notes), A3, A6; "Schema changes the steps need"; the
+  copy tables Menu, Footer, Programs and the program dialog (the four existing labels
+  only), Lead form, Error pages, Contact page form; "How this maps onto 0.4f and 0.4g";
+  in the round-3 handoff at the end, Part 1 (d) and Part 2. It is the design source. The
+  canvas itself is not yours to open.
 - `initiatives/storefront-billing/decisions.md`: D-21 and D-24 whole.
 - `docs/adr/0045-cms-managed-localization.md`, `docs/adr/0046-chrome-and-seo-as-cms-sections.md`,
   `docs/adr/0010-*` (the pages read the CMS over HTTP loopback).
 - `initiatives/storefront-billing/deferred.md` rows SB-25, SB-59, SB-65, SB-67, SB-68, SB-73,
-  SB-89, SB-90, SB-92, SB-97, SB-114, and for what is NOT yours SB-53, SB-57, SB-69, SB-85,
-  SB-106, SB-116.
+  SB-89, SB-90, SB-92, SB-97, SB-114, SB-122, and for what is NOT yours SB-53, SB-57, SB-69,
+  SB-85, SB-106, SB-116.
 - `apps/marketing/**` whole (about 3,500 lines): the routes, `src/proxy.ts`, the layout
   components, `src/lib/seo/**`, `src/lib/api/**`, the modules and the shared UI components.
 - `packages/api-server/src/endpoints/cms/pages/{public,page-sections,section-translation}.ts`,
@@ -102,7 +104,8 @@ Ukrainian in a system face, which is expected here). A `/uk/blog`: the blog stay
   product from its live translation or in English with no mark.
 - **The chrome is code.** `src/lib/config/navigation.ts` holds the six header links with
   English text and an empty `footerLinks`; `header/navigation.tsx` has
-  `aria-label="Marketing"`; `header/drawer.tsx` has "Open menu" and "Close menu";
+  `aria-label="Marketing"`; `header/nav-link-button.tsx` gives every nav link 32 px of side
+  padding (`px: 4`) at every width (read 2026-12-16); `header/drawer.tsx` has "Open menu" and "Close menu";
   `footer/index.tsx` builds "© {year} {siteName}. All rights reserved. Created in Ukraine."
   and takes `tagline` and `subcopy` from `SEO_CONFIG`; `ui/lead-form-modal.tsx` holds its
   English strings as literals ("Get started", "Name", "Send", "Sending…" and the rest); `not-found.tsx` and `error.tsx` render `@repo/ui/error-pages` components
@@ -137,7 +140,7 @@ Ukrainian in a system face, which is expected here). A `/uk/blog`: the blog stay
 - **The rate limiter** keys by client IP, so a server-side fetch of a public route spends
   the bucket of the server's own address (SB-68).
 
-## Rulings this step is built on (planner 2026-12-09; the owner accepted the contour the same day; R9 amended 2026-12-16)
+## Rulings this step is built on (planner 2026-12-09; the owner accepted the contour the same day; R6, R9 and the tests amended 2026-12-16 after design round 3)
 
 - **R1 — the URL is the language.** English keeps every URL it has today, byte for byte;
   another enabled language lives under `/{code}/…` for the home, storefront, about, contact
@@ -170,13 +173,17 @@ Ukrainian in a system face, which is expected here). A `/uk/blog`: the blog stay
   them). A page in English carries no such attribute anywhere.
 - **R6 — the switch is A1, whole.** Built from the enabled languages, their typed names the
   only visible text; no switch with one language; one button in the header at every width
-  (from 900 px the pill with the globe, the name from 1200 px and a chevron; below 900 px a
-  globe icon button left of the menu button). The 1200 px is one named constant: it comes
-  from Fira's metrics, and the final pairing's value replaces it at the plan gate when the
-  designer's answer is in `design-0.4.md` by then, with the font swap otherwise (SB-122); a disclosure with real links, `aria-expanded`,
+  (from 900 px the pill with the globe, the name from 1280 px and a chevron; below 900 px a
+  globe icon button left of the menu button). The header's numbers are the designer's,
+  measured with Inter and the Ukrainian menu (`design-0.4.md`, the round-3 handoff, Part 1
+  (d)): the nav links get 16 px of side padding from 900 px and 32 px from 1200 px (today
+  `nav-link-button.tsx` has 32 px at every width); the button without the name is 72 px
+  wide; the name never wraps and is cut with an ellipsis at 104 px, the list and the
+  accessible name carrying it whole. Each width is one named constant. A disclosure with real links, `aria-expanded`,
   `aria-controls`, `aria-current="true"` and a check on the current language, closed by
   Escape, an outside click and the opening of the drawer; `lang` and `hreflang` on each link;
-  the accessible name from `languageSwitchLabel` as A1 gives it. Switching keeps the page and
+  the accessible name from `languageSwitchLabel` as A1 gives it, switching at 1280 px with
+  the visible name. Switching keeps the page and
   its query; from a blog page it leads to the chosen language's home page (owner, SB-116).
 - **R7 — the footer is A3 without the offer link.** "© {year} {siteName}. {rightsLabel}
   {originLabel}", the origin statement in its own non-wrapping span and never absent, the
@@ -189,11 +196,20 @@ Ukrainian in a system face, which is expected here). A `/uk/blog`: the blog stay
   year and the site name stay in code. `global-error.tsx` stays English (ADR-0046). The
   shared components keep working for the admin and the platform unchanged.
 - **R9 — no English text written in code reaches a visitor of `/uk`.** New strings:
-  `originLabel`, and the three of the round-3 design brief
-  (`design-0.4-marketing-round-3.md`, Part 2): the loading label of `loading.tsx` and the
-  contact page form's two required-field messages. Plan them with the brief's proposed text;
-  the designer's final text, and whether the loading words stay visible, reach `design-0.4.md`
-  before the plan gate is ruled. Where the three fields live is yours to propose at the gate.
+  `originLabel`, and the three of design round 3, final and placed by the designer
+  (`design-0.4.md`, "Round 3" and the copy tables): `site:navigation.loadingLabel`
+  ("Loading…"), `contact:form.nameRequiredMessage` ("Name is required") and
+  `contact:form.messageRequiredMessage` ("Message is required"). If a schema of today cannot
+  hold a field where the designer put it, say so at the gate with your placement. The
+  loading state of `loading.tsx` loses its visible words: the 20 px spinner alone, in a
+  status region named by the loading label, the spinner decorative and still turning under
+  `prefers-reduced-motion`. A required field of the contact page form left empty shows its
+  line under the field, as the lead form does. The message field of both forms shows a
+  counter in its helper line from 1,800 characters ("1 950 / 2 000": the count and the
+  limit, digits only, grouped for the page's language by `Intl.NumberFormat`); it needs no
+  string. A paste longer than the limit is cut by the field at 2,000 characters and the
+  counter then stands at the limit ("2 000 / 2 000"): that full counter is the design's only
+  sign of the cut, as the canvas prototype has it, and no message is added for it.
   Decided with no new string: the X button of the program dialog and of the lead form is
   named by the section's `modalDismissLabel` (the shared `BaseModal` takes the name as a prop
   and keeps its default for the admin and the platform); a form whose request fails shows its
@@ -301,7 +317,11 @@ rules (`marketing-only-cms-backend`; `@repo/ui` imports no contracts).
   with two; `lang="en"` on a fallen-back section and absent on an English page; the origin
   statement present when the stored footer lacks the field; the seed run twice changes
   nothing the second time and never overwrites a stored word; a contact page form in `uk`
-  with its required fields empty and its request failed shows no English text.
+  with its required fields empty and its request failed shows no English text; the loading
+  state has no visible text and a status region named by the section's label; the message
+  counter is absent at 1,799 characters and present at 1,800, in the page's grouping; a
+  paste of 2,001 characters leaves 2,000 in the field with the counter at the limit, in
+  both forms.
 - The branch's file list holds no file under `initiatives/`, no `CLAUDE.md`, no
   `.feature-dev/`.
 - Propose in your final report the owner's hand checklist (where, then what to see; about
