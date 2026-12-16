@@ -13,6 +13,7 @@ export type NextFontCall = {
   readonly module: string;
   readonly imported: string;
   readonly binding: string | undefined;
+  readonly isModuleConst: boolean;
   readonly optionKeys: readonly string[];
   readonly options: LiteralObject;
 };
@@ -105,13 +106,10 @@ const loaderImport = (
 
   if (
     clause.isTypeOnly ||
+    (ts.isImportSpecifier(binding) && binding.isTypeOnly) ||
     !ts.isStringLiteral(specifier) ||
     !specifier.text.startsWith("next/font/")
   ) {
-    return undefined;
-  }
-
-  if (ts.isImportSpecifier(binding) && binding.isTypeOnly) {
     return undefined;
   }
 
@@ -178,6 +176,11 @@ const literalValue = (node: ts.Expression): LiteralValue | undefined => {
   return undefined;
 };
 
+const isModuleVariableList = (list: ts.Node): list is ts.VariableDeclarationList =>
+  ts.isVariableDeclarationList(list) &&
+  ts.isVariableStatement(list.parent) &&
+  ts.isSourceFile(list.parent.parent);
+
 export const nextFontCalls = (source: string): readonly NextFontCall[] => {
   const file = parseSource(source);
   const checker = sourceChecker(file);
@@ -190,6 +193,13 @@ export const nextFontCalls = (source: string): readonly NextFontCall[] => {
     }
 
     const parent = call.parent;
+    const binding =
+      ts.isVariableDeclaration(parent) &&
+      parent.initializer === call &&
+      ts.isIdentifier(parent.name)
+        ? parent.name.text
+        : undefined;
+    const list = parent.parent;
     const argument = call.arguments[0];
     const properties =
       argument && ts.isObjectLiteralExpression(argument) ? argument.properties : [];
@@ -197,12 +207,11 @@ export const nextFontCalls = (source: string): readonly NextFontCall[] => {
     return [
       {
         ...loader,
-        binding:
-          ts.isVariableDeclaration(parent) &&
-          parent.initializer === call &&
-          ts.isIdentifier(parent.name)
-            ? parent.name.text
-            : undefined,
+        binding,
+        isModuleConst:
+          binding !== undefined &&
+          isModuleVariableList(list) &&
+          (list.flags & ts.NodeFlags.BlockScoped) === ts.NodeFlags.Const,
         optionKeys: properties.map(optionKey),
         options: Object.fromEntries(
           properties.map(literalEntry).filter((entry) => entry !== undefined),
@@ -251,10 +260,21 @@ export const joinedClassNames = (
   source: string,
   binding: string,
 ): readonly MemberReference[] | undefined => {
-  const declaration = matchingNodes(parseSource(source), ts.isVariableDeclaration).find(
-    ({ name }) => ts.isIdentifier(name) && name.text === binding,
-  );
-  const template = declaration?.initializer;
+  const file = parseSource(source);
+  const checker = sourceChecker(file);
+  const module = checker.getSymbolAtLocation(file);
+  const exported =
+    module && checker.getExportsOfModule(module).find((entry) => entry.name === binding);
+  const specifier = exported?.declarations?.find(ts.isExportSpecifier);
+  const declaration =
+    specifier && !ts.isTypeOnlyExportDeclaration(specifier)
+      ? checker.getExportSpecifierLocalTargetSymbol(specifier)?.valueDeclaration
+      : exported?.valueDeclaration;
+  const template =
+    declaration &&
+    ts.isVariableDeclaration(declaration) &&
+    isModuleVariableList(declaration.parent) &&
+    declaration.initializer;
 
   if (!template || !ts.isTemplateExpression(template) || template.head.text !== "") {
     return undefined;

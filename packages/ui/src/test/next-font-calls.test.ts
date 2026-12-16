@@ -65,10 +65,18 @@ describe("nextFontCalls", () => {
         module: GOOGLE,
         imported: "Acme_Grotesk",
         binding: "acmeText",
+        isModuleConst: true,
         optionKeys: [],
         options: {},
       },
-      { module: LOCAL, imported: "default", binding: "acmeLatin", optionKeys: [], options: {} },
+      {
+        module: LOCAL,
+        imported: "default",
+        binding: "acmeLatin",
+        isModuleConst: true,
+        optionKeys: [],
+        options: {},
+      },
     ]);
   });
 
@@ -91,10 +99,31 @@ describe("nextFontCalls", () => {
     expect(nextFontCalls(source)).toEqual([]);
   });
 
-  it("reports a call that initializes no const with no binding", () => {
+  it("reports a call outside a variable initializer with no binding", () => {
     expect(nextFontCalls(withLocal("function nested() { return acmeLocal(); }"))).toStrictEqual([
-      { module: LOCAL, imported: "default", binding: undefined, optionKeys: [], options: {} },
+      {
+        module: LOCAL,
+        imported: "default",
+        binding: undefined,
+        isModuleConst: false,
+        optionKeys: [],
+        options: {},
+      },
     ]);
+  });
+
+  it.each([
+    "let face = acmeLocal({});",
+    "var face = acmeLocal({});",
+    "function nested() { const face = acmeLocal({}); }",
+    "{ const face = acmeLocal({}); }",
+    "for (const face = acmeLocal({});;) {}",
+    "await using face = acmeLocal({});",
+  ])("preserves the binding when %s does not declare a module-level const", (source) => {
+    expect(nextFontCalls(withLocal(source))[0]).toMatchObject({
+      binding: "face",
+      isModuleConst: false,
+    });
   });
 
   it("lists every option key in source order, a spread included", () => {
@@ -171,6 +200,26 @@ describe("joinedClassNames", () => {
       { object: "acmeText", property: "variable" },
       { object: "acmeLatin", property: "className" },
     ]);
+  });
+
+  it("reads the named export even when a nested declaration with that name precedes it", () => {
+    const shadow = "function nested() { const classes = `${other.variable}`; }";
+    const exported = "const selected = `${acmeText.variable}`; export { selected as classes };";
+
+    expect(joinedClassNames([shadow, exported].join("\n"), "classes")).toEqual([
+      { object: "acmeText", property: "variable" },
+    ]);
+    expect(
+      joinedClassNames([shadow, 'export const classes = "";'].join("\n"), "classes"),
+    ).toBeUndefined();
+  });
+
+  it.each([
+    "const classes = `${acmeText.variable}`;",
+    "const classes = `${acmeText.variable}`; export type { classes };",
+    "namespace nested { export const classes = `${acmeText.variable}`; }",
+  ])("requires a top-level value export in %s", (source) => {
+    expect(joinedClassNames(source, "classes")).toBeUndefined();
   });
 
   it("rejects a template with anything but single spaces between its members", () => {

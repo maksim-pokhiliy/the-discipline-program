@@ -37,7 +37,7 @@ cyrillic → cyrillic-ext → latin-ext → vietnamese → latin
 
 Keep `cyrillic-ext` ahead of `latin-ext` so the hryvnia sign (₴, U+20B4) comes from a preloaded file. Putting `latin-ext` ahead of `vietnamese` matches Google's precedence where their ranges overlap. Keep `latin` last because its variable also contains the sole display fallback, Arial adjusted to match the Latin file's metrics. Putting it earlier would let Arial take glyphs covered by a later web face.
 
-With this order, ı, Œ, œ and † (U+0131, U+0152, U+0153, U+2020) and the combining marks U+0304, U+0308 and U+0329 resolve from `latin-ext`, which can trigger a download even though the preloaded Latin range also includes them.
+The `latin` and `latin-ext` ranges both include ı (U+0131), Œ (U+0152), œ (U+0153), † (U+2020) and the combining marks U+0304, U+0308 and U+0329. Any of these characters can trigger a `latin-ext` download because that face comes first. Its file supplies the dagger and the three combining marks. It lacks glyphs for ı, Œ and œ, so the browser takes those from the preloaded `latin` file.
 
 In the apps the variables select the web families that Next generates for each call. The quoted `"Science Gothic"` in the display stack matches Storybook's Google Fonts faces or a locally installed copy. Storybook binds `--font-display` directly to that name.
 

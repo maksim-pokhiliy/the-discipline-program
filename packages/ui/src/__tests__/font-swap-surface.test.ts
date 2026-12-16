@@ -63,6 +63,7 @@ const BASE_WEIGHTS = ["300", "400", "500", "600", "700"];
 const DISPLAY_COMPOSITION_ORDER = ["cyrillic", "cyrillic-ext", "latin-ext", "vietnamese", "latin"];
 const DISPLAY_PRELOADED_SUBSETS = ["latin", "cyrillic", "cyrillic-ext"];
 const DISPLAY_WEIGHT_RANGE = { lowest: "600", highest: "800" };
+const STORYBOOK_WEIGHT_RANGE = `${DISPLAY_WEIGHT_RANGE.lowest}..${DISPLAY_WEIGHT_RANGE.highest}`;
 const DISPLAY_WIDTH = "50";
 const DISPLAY_FILE_EXTENSION = ".woff2";
 const DISPLAY_LICENCE = "OFL.txt";
@@ -103,7 +104,7 @@ const FONT_ROLES: readonly FontRole[] = [
     googleFontsTuples: [
       {
         wdth: DISPLAY_WIDTH,
-        wght: `${DISPLAY_WEIGHT_RANGE.lowest}..${DISPLAY_WEIGHT_RANGE.highest}`,
+        wght: STORYBOOK_WEIGHT_RANGE,
       },
     ],
   },
@@ -152,10 +153,10 @@ const customPropertyValues = (css: string, property: string): readonly string[] 
     ([, value = ""]) => value,
   );
 
-const googleFontsStylesheets = (sources: readonly string[]): readonly URL[] =>
-  sources.flatMap((source) =>
-    [...source.matchAll(GOOGLE_FONTS_STYLESHEET)].map(([url]) => new URL(url, STYLESHEET_URL_BASE)),
-  );
+const googleFontsStylesheets = (hrefs: readonly string[], css: string): readonly string[] => [
+  ...hrefs.filter((href) => href.match(GOOGLE_FONTS_STYLESHEET)),
+  ...[...css.matchAll(GOOGLE_FONTS_STYLESHEET)].map(([url]) => url),
+];
 
 const readRepositoryFile = (path: string): string =>
   readFileSync(join(REPOSITORY_ROOT, path), "utf8");
@@ -220,6 +221,7 @@ describe("font swap surface", () => {
     it("calls the base family's loader exactly once, as a variable initializer", () => {
       expect(baseCalls.map(({ imported }) => imported)).toEqual([baseIdentifier]);
       expect(baseCall?.binding).toBeDefined();
+      expect(baseCall?.isModuleConst).toBe(true);
     });
 
     it(`loads the base family into ${BASE_VARIABLE}`, () => {
@@ -257,10 +259,18 @@ describe("font swap surface", () => {
       );
       for (const call of displayCalls) {
         expect(call.binding).toBeDefined();
+        expect(call.isModuleConst).toBe(true);
       }
     });
 
     it("keeps every display file and its licence in the repository", () => {
+      const trackedFiles = new Set(
+        execFileSync("git", ["ls-files", "-z", "--", posix.dirname(LOADER_PATH)], {
+          cwd: REPOSITORY_ROOT,
+          encoding: "utf8",
+        }).split("\0"),
+      );
+
       for (const { options } of displayCalls) {
         const src = options.src;
 
@@ -270,6 +280,7 @@ describe("font swap surface", () => {
 
         expect(path.startsWith(`${posix.dirname(LOADER_PATH)}/`)).toBe(true);
         for (const file of [path, posix.join(posix.dirname(path), DISPLAY_LICENCE)]) {
+          expect(trackedFiles.has(file), file).toBe(true);
           expect(
             statSync(join(REPOSITORY_ROOT, file), { throwIfNoEntry: false })?.isFile(),
             file,
@@ -334,6 +345,12 @@ describe("font swap surface", () => {
     it("keeps the adjusted fallback on exactly one display call and turns it off on the others", () => {
       expect(fallbackCalls).toHaveLength(1);
     });
+
+    it("omits explicit fallback families from every display call", () => {
+      for (const { optionKeys } of displayCalls) {
+        expect(optionKeys).not.toContain("fallback");
+      }
+    });
   });
 
   describe("the display family's composition", () => {
@@ -343,9 +360,14 @@ describe("font swap surface", () => {
     const entries = fontFamilyList(values[0]);
 
     it(`declares ${DISPLAY_VARIABLE} exactly once, in the composition module's one class`, () => {
+      const properties = rule?.[2]
+        ?.split(";")
+        .filter((declaration) => declaration.trim())
+        .map((declaration) => declaration.split(":", 1)[0]?.trim());
+
       expect(rule).not.toBeNull();
       expect(values).toHaveLength(1);
-      expect(customPropertyValues(rule?.[2] ?? "", DISPLAY_VARIABLE)).toEqual(values);
+      expect(properties).toEqual([DISPLAY_VARIABLE]);
     });
 
     it(`composes ${DISPLAY_VARIABLE} from the display calls' variables in the ruled order`, () => {
@@ -407,10 +429,23 @@ describe("font swap surface", () => {
   describe("Storybook's head", () => {
     const head = parseHtmlDocument(readRepositoryFile(STORYBOOK_HEAD_PATH));
     const style = styleTextWithoutComments(head);
-    const stylesheets = googleFontsStylesheets([...linkHrefs(head), style]);
+    const requests = googleFontsStylesheets(linkHrefs(head), style);
+    const stylesheets = requests.map((url) => new URL(url, STYLESHEET_URL_BASE));
     const families = stylesheets.flatMap((stylesheet) =>
       stylesheet.searchParams.getAll("family").map(parseGoogleFontsFamily),
     );
+
+    it("uses the exact Google Fonts stylesheet request for the pairing", () => {
+      const baseFamily = FONT_FAMILY_BASE.replaceAll(" ", "+");
+      const displayFamily = FONT_FAMILY_DISPLAY.replaceAll(" ", "+");
+      const query = [
+        `family=${baseFamily}:wght@${BASE_WEIGHTS.join(";")}`,
+        `family=${displayFamily}:wdth,wght@${DISPLAY_WIDTH},${STORYBOOK_WEIGHT_RANGE}`,
+        `display=${FONT_DISPLAY_SWAP}`,
+      ].join("&");
+
+      expect(requests).toEqual([`https://fonts.googleapis.com/css2?${query}`]);
+    });
 
     it("loads exactly the pairing's two families from Google Fonts", () => {
       expect(families.map((entry) => entry?.family).sort()).toEqual(
