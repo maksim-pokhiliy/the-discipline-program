@@ -6,7 +6,7 @@ import { StoryPage, StorySection } from "../story-layout";
 
 const COMPONENT_DESCRIPTION = [
   "Tiny accent-orange pill marking the non-atomic exercise form on a schema row (compound, cyclical, sandwich, or alternative, placeholder ref).",
-  "Composite-encapsulated styled raw Chip — height 16px, paddingX 6px, fully rounded, Barlow regular 9.5pt 700 0.06em uppercase, kind.load color at 18% alpha background.",
+  "Composite-encapsulated styled raw Chip — height 18px, paddingX 6px, fully rounded, the theme's base family at 9.5pt 700 0.06em uppercase, kind.load color on a kind.load background at 18% alpha.",
   "Introduced in C6 for the Plan Editor SchemaRowCard.",
 ].join(" ");
 

@@ -2,7 +2,6 @@ import { type Components, type Theme } from "@mui/material/styles";
 
 import { focusRingSubtle } from "../focus";
 
-const SEG_FONT_FAMILY = "var(--font-base), Barlow, sans-serif";
 const SEG_FONT_SIZE_PX = 11;
 const SEG_FONT_SIZE_SM_PX = 10.5;
 const SEG_FONT_WEIGHT = 600;
@@ -17,7 +16,7 @@ const SEG_CHILD_MARGIN = 0;
 export const MuiToggleButton: NonNullable<Components<Theme>["MuiToggleButton"]> = {
   styleOverrides: {
     root: ({ theme }) => ({
-      fontFamily: SEG_FONT_FAMILY,
+      fontFamily: theme.typography.fontFamily,
       fontSize: theme.typography.pxToRem(SEG_FONT_SIZE_PX),
       fontWeight: SEG_FONT_WEIGHT,
       letterSpacing: SEG_LETTER_SPACING,
