@@ -917,3 +917,101 @@ Production's `offer:terms` is empty, the round-2 brief draws the page with place
 - **The run.** Full mode, every agent on Opus (owner: «сегодня все агенты запускай Opus, у Кодекса до завтра нет лимита»), stock concurrency («идем в stock режиме»). His go-ahead for the three parts: «деление принял, добро на пуши и мержи на все три части», on top of the earlier one for 0.4f; the gate record quotes both.
 - **Measured for the fonts prompt.** The installed `next` (16.2.6) lists both Fira families with weights 100 to 900 and the subsets `latin`, `latin-ext`, `cyrillic`, `cyrillic-ext`. Barlow is named in five source files beside the loader, in Storybook's `preview-head.html`, in two story descriptions and two READMEs. The only display headings that clip are `page-header.tsx:61` (h1) and `admin-header.tsx:60` (h3); the two h5 that clip in the platform already sit at 1.2.
 - **A red check on the contour's docs pull request (#487), with its mechanism.** `Tests` failed on one admin test, `page-save-lifecycle.test.tsx` → "retains a reordered and edited list after PATCH fails and retries the complete body": it timed out at 16.06 s against the admin project's 15 s. The same test takes 12.5 s in the last green run on `main` (run 48314879906, suite 671 s); the failed run's suite took 783 s, so the runner was about 17% slower and the test crossed its limit. The pull request changes Markdown only. Recorded as SB-117; the check was run again by the push that added this note.
+
+## 2026-12-09 — P0.4f1: the plan gate (claude)
+
+**Roster.** The Opus `step-executor`; research and design-with-plan each one `pipeline-worker` agent, none inline. The artifacts (`.feature-dev/1796827804/`) carry declarations and a diagram, no change as code. Nothing in the gate was the owner's: no product, money, contract or scope item.
+
+**Rulings (planner).**
+
+- **G1, the preload set (amends R1 of the step prompt and the handoff).** The loader preloads `latin` and `cyrillic`, not four subsets. The executor found, and the planner verified at source (`loader.js:102` and `find-font-files-in-css.js` of the installed `next` 16.2.6; Google's CSS for Fira Sans), that `subsets` only marks the preloaded files, that every subset is emitted and served by `unicode-range`, and that the hryvnia sign is covered by `latin-ext` as well as `cyrillic-ext`. The designer's reason for `cyrillic-ext` does not hold, and four subsets would double the preloads on every route of the three apps.
+- **G2, the proof.** `unicode-range` plus a glyph check, with `main`'s build as the negative control: the range check alone already passes on Barlow, which has no hryvnia glyph. The final report carries the emitted files and bytes per subset, the preloads per route against `main`, and the file the sign resolves from.
+- **G3.** The theme tests live in `packages/ui/src/__tests__/` (the `ui` project): `packages/mui` has no test project, and adding one needs the root config and the lockfile, both fenced.
+- **G4.** The swap-surface rule is a vitest test scoped to the pairing's two families; the system stacks of the email package and the brand icon are not its subject.
+- **G5.** The family names live in a new leaf `packages/mui/src/fonts/font-stacks.ts`, exported as `@repo/mui/font-stacks`; the theme imports it, three components read `theme.typography.fontFamily`, and the global error page, which renders outside every provider, takes a stack without the variable. Its hex colours stay: it cannot reach the palette.
+- **G6.** The 1.2 line height extends to the editable `PageHeader` title (same file, same clipping). Three platform inputs with the same shape stay untouched and go to the owner's look.
+- **G7.** The two story descriptions and the READMEs stop naming a face; the mui README gains a short section on changing the pairing.
+
+**For the owner's look.** A swap of the hryvnia sign on a first load with an empty cache (it is not preloaded under G1); the platform's coach name field and a schema card's title with Ukrainian typed in; the full-screen marketing hero in a short window, where the taller line box may cut the button.
+
+## 2026-12-09 — P0.4f1: the executor's run and round one (claude)
+
+**The branch.** `feat/storefront-billing-fonts-cyrillic` at `c815778d0`: 17 commits on `main@5298a8d7f`, 25 files, +628/−55, clean, nothing pushed, no pull request (checked: no remote head, no PR, no process alive, no initiative file or attribution line on the branch).
+
+**Roster (the Opus `step-executor`, 19 `pipeline-worker` spawns, no Codex).** Research ×1, design and plan ×1, performance baseline ×1, implement ×3, review-flow lenses ×3 (correctness, security, quality), refuters ×3, breaker ×1 (ran), fix pass ×1, test ×1, docs ×1. The flow's own synthesis and the final battery ran in the orchestrator, as the skills prescribe.
+
+**What the proof measured (the marketing build at the final HEAD against `main`).** Preloads per route: 16 files / 199,092 B against 16 / 199,468 B, so G1 keeps the first load where it was. Emitted font bytes: 712,600 B in 56 files against 237,092 B in 24, the rest loaded on demand. Cyrillic U+0400–04FF: 256/256 by range, 240/256 by glyph, all 66 Ukrainian letters; on `main` 0. The hryvnia sign resolves from the `latin-ext` file of both faces, with the glyph, and is not preloaded (about 32 KB a weight); on `main` the range covers it and the glyph is missing, which is why the range check alone could not be the gate.
+
+**Round one (deep, at `92198b50e`).** 51 candidates from the three lenses and 7 from the breaker before any cap, 15 findings after dedup, no cap applied, so no hidden tail; 1 refuted as a correctness defect (RF-10, kept as a wording nit). No runtime defect: every finding is about what the new tests and the README claimed against what they checked.
+
+- Fixed in the one fix pass: RF-1 (the guard checked containment, not exact sets, and left `preload` and `display` unpinned), RF-2 (the README overstated the guard and the swap surface), RF-3 (the floor test accepted a line height with a unit), RF-4 (the scan read the git index, not the working tree), RF-5 (nothing pinned the error page's stack), RF-7, RF-8a, RF-10, RF-13, RF-15 (nothing pinned that the three re-pointed components read the base stack).
+- Carried forward: RF-9 → SB-118.
+- Deferred: RF-8b, RF-14 and the `fontVariables` note → SB-119.
+- Dropped, with the flow's reasons: RF-6 (the editable-title test rebuilds the cascade by hand and ignores selector specificity: an accepted limit of jsdom, and the title is on the owner's checklist); RF-11 (commit bodies that overstated, local history under a squash merge); RF-12 (a `matchMedia` stub repeated in two apps, the neighbouring idiom); the breaker's weights point (a weight change is a design change that should edit the test).
+
+**Deviations of the run, kept.** Fence: the theme tests in the `ui` project (G3) with one more of the same kind for the ToggleButton override; a test beside the global error page; a small test-support parser for font-family lists, used by four tests; four stale lines of the Storybook README corrected in a commit of their own. Law: the editable-title test reads the input's CSS rules instead of the computed style, on the measurement that jsdom reports `1.4375em` there with and without the fix. All of them go to the round-two reviewer to confirm or refute.
+
+**New user-facing strings.** None.
+
+## 2026-12-09 — P0.4f1: round two, the independent review (claude)
+
+**Roster (a fresh Opus `step-reviewer`, `/review-flow` at standard on the local diff at `c815778d0`).** One combined lens, three refuters, one breaker (ran, 78 mutant runs and browser probes on the built apps and Storybook), none inline. No security lens was split out: the diff crosses no trust boundary.
+
+**Counts.** 21 candidates from the lens before triage, 6 reported, no cap; 3 breakages from the breaker; 7 new findings after dedup (RF-16 to RF-22) and new evidence for RF-9. 1 sub-claim refuted. No hidden tail.
+
+**What it confirmed.** All six half swaps of the pairing fail the guard and a full three-file swap passes. In Chromium, on the real built pages of the three apps and Storybook, body text, display headings, Ukrainian letters and the hryvnia sign render in the pairing; the browser computes 1.1 for h1 to h4 and 1.2 for the three clipped titles. No consumer of `@repo/mui` or `@repo/ui` breaks. Round one's ten fixes are real on the final HEAD.
+
+**Buckets.**
+
+- Fix-now, sent to the original executor for the one pass: RF-16 (the editable-title test fails under the ui package's own test script, which loads an older jsdom than the root runner: `pnpm --filter @repo/ui test` was red on a correct tree); RF-17 (the error page's button does not inherit the body's family and renders in a system face); RF-19 (three blind spots of the guard: a second call of a loader, the Storybook head's variable binding checked for presence only, protocol-relative and `http:` font links unseen); RF-20 (two README sentences that said more than the guard checks).
+- Carried forward: RF-18 → SB-120 (1.2 still clips a sub-pixel strip in Chromium on Linux); RF-9's new evidence → SB-118.
+- Deferred: RF-22 → SB-121 (the server-rendered 500 page is Next's own).
+- Dropped: RF-21 (gaps in the Storybook README's layout block on lines the step did not change; the fence deviation there should not grow).
+
+**The executor's deviations, the reviewer's verdict.** All four fence deviations confirmed. The law deviation (the editable-title test reads the input's CSS rules) holds on the root runner only: on the package's jsdom the computed style would have told the fix apart, and the test as written fails there, which is RF-16. Acceptable once RF-16 is fixed.
+
+**Not measured by anyone.** Firefox, macOS and Windows rendering; the hero variant in a browser (nothing static renders it).
+
+## 2026-12-09 — P0.4f1: the fix pass, the planner's verification and the handoff (claude)
+
+**Round two's fix pass.** The original executor, resumed, applied RF-16, RF-17, RF-19 and RF-20 in four commits (`af2c48a16`, `ff3ac943f`, `9296fe5e9`, `1ababa89b`) through one fix agent, each fix shown red under its mutant (eight mutants, files restored and verified by hash). The editable-title test is now green and its removal mutant red on both runners: the root one (jsdom 29.0.2) and the ui package's own script (jsdom 26.1.0). One law deviation, accepted: the retry button's test pins the inline declaration, since neither jsdom gives a button a font of its own and a computed comparison would stay green without the fix.
+
+**Verification.** The planner re-ran the whole battery and the four builds at `1ababa89b` and the coverage proof on its own marketing build; the figures are in `step-0.4f1-gate.md`. The fix pass changed five files, all named by the set.
+
+**The handoff.** Recorded in `step-0.4f1-gate.md` with the twelve-item checklist. The delivery pull request is opened as a draft on the go-ahead quoted there and stays unmerged until the final pairing is picked. A docs commit made in a scratch worktree without installed dependencies skipped the pre-commit formatter and turned `Format check` red on #489; the file was formatted with the main tree's prettier and pushed, and docs written in a scratch worktree are formatted that way before the commit from now on.
+
+## 2026-12-09 — P0.4f1 published as a draft; Vercel builds nothing from the repository (claude)
+
+- **Published.** `feat/storefront-billing-fonts-cyrillic` pushed at `1ababa89b`; the delivery pull request #490 is a draft.
+- **No preview came.** The planner looked for the preview's address and found none. Read from Vercel: the three projects have no Git link; the marketing project's activity log has "disconnected GitHub repository" on 2026-11-30 10:32Z, from the dashboard; the last deployment of each project is production at `d05267e63` (2026-11-26); GitHub's deployment list has no preview since 2026-08-07. The contour of this morning took "the development host" for the Vercel preview of a branch from the runbooks, without checking that one would be built: it would not.
+- **What follows.** The owner's look moved to the local stack, which the planner prepared (the gate record has the state and the command). A merge into `main` no longer reaches production by itself, so the docs merges of today deployed nothing, and the delivery of 0.4f2 and 0.4g to "dev and production" has no route until the owner names one. The fonts pull request stays unmerged as he ruled: the next deployment of `main` would carry it.
+
+## 2026-12-09 — P0.4f1: the CodeQL alert fixed locally; the 0.4f2 prompt written (claude)
+
+- **CI on #490.** Every check green except CodeQL: `js/incomplete-multi-character-sanitization` (high) on the regular expression that removed HTML comments from Storybook's head in the swap guard, a line round two's fix pass added. Not exploitable (the input is a repository file); fixed, not dismissed.
+- **The fix** (the original executor, one `pipeline-worker` for the change and the probes, the battery its own): the guard parses the head with `DOMParser`; links are read by `href` whatever their `rel`, and the style text is scanned for URLs as well, both kept by a measured mutant (a preload link swapped to a stylesheet on load, an `@import`). CodeQL's usual advice, removal repeated until stable, was measured and refused: it would erase a live rule after a malformed comment and turn a red case green. Thirteen mutants on both runners: twelve red, one a known limit (a comment opener inside a quoted CSS string, added to SB-119); one of them was a false green of the old strip. Commits `40dc3b1e5` and `7a70acce9`.
+- **Planner verification at `7a70acce9`:** the diff read whole, ui 330 on both runners, format and boundaries clean, the pre-push cone 32 of 32, one mutant by hand red and restored. Not pushed: the push into the open pull request is the owner's to grant again.
+- **0.4f2.** `step-0.4f2-prompt.md` is written from the tree at `645f7c462`: sixteen rulings, the fence, the gates. Three things it settles beyond the plan row: nothing gets more cached in this step (0.4f3 owns it); the fallback mark needs the readers to say where a section and a product came from, a contract change brought to the gate; SB-85 is not built, since the blog has no page in another language (the row moves next to SB-116). `design-0.4.md` no longer says the fonts pull request has a Vercel preview.
+
+## 2026-12-09 — P0.4f1: the CodeQL fix pushed, #490 green (claude)
+
+- **Pushed on the owner's answer** to the planner's question (quoted in the gate record): `feat/storefront-billing-fonts-cyrillic` at `7a70acce9` into the open draft #490. All nine checks green on that head, CodeQL included; no open code scanning alert on the pull request.
+- **The day stops at the fonts step** (owner): the 0.4f2 executor is not started; its prompt is on `main`.
+- **Open at the gate:** the owner's walk of the checklist on the local stack (the tree stands on the step branch at `7a70acce9`, the stack as the gate record describes it), then the final pairing with the designer, the swap and the merge on his word. Still his to decide by the 0.4f2 handoff: how a delivery reaches production while Vercel builds nothing from the repository, and which host is "dev" for the seed.
+
+## 2026-12-16 — a round-3 design brief; R9 of the 0.4f2 prompt amended (claude)
+
+- **Asked by the owner** whether the designer has anything to take besides the font pick. The canvas is unchanged since the handoff (`1796820831-cdb9`), so nothing landed unseen.
+- **The brief** (`design-0.4-marketing-round-3.md`, also on the owner's desktop for him to carry): the final pairing with the build's constraints (Google Fonts, the weights, three apps) and its measurements (16 preloaded files and 199 KB, the clipped titles clean only from 1.25 and 1.22, the subsets as a preload choice); the copy of three strings that are English text in code and have no field (the loading label, the contact page form's two required-field messages); the offer hero without an edition date; the design system artifact, which still names Barlow.
+- **Found while writing it, ruled by the planner into R9 of the 0.4f2 prompt:** the shared dialog names its X button "Close" in code, both forms show the server's English message on a failed request, and an over-limit field shows the validation library's English default. None needs a new string: the section's close label, the section's error text and input limits.
+- **The earlier R9 was wrong** to drop the loading words because no string existed: a missing string goes to the designer, it does not decide the behaviour.
+
+## 2026-12-16 — design round 3 is in: the final pairing, and what it changes (claude)
+
+- **The handoff** (the owner carried it from the designer the same day): the owner picked pairing F, Inter for text and Science Gothic at width 50 for headings; the three strings of the brief are final with their fields (`site:navigation.loadingLabel`, `contact:form.nameRequiredMessage`, `contact:form.messageRequiredMessage`); the designer added a counter on the message field from 1,800 characters; the header was measured with Inter (the name from 1280 px, the nav padding 16 px from 900 px and 32 px from 1200 px). Canvas `1797416778-d4e3`, design system `1797416690-83a9`. It is in `design-0.4.md`, as received, with the planner's rulings above it.
+- **Checked by the planner before it was written down:** both artifact versions; the Spec page against the handoff (they agree); the six direct uses of the display variable and the nav padding in the tree; the font data and the loader code of the installed `next`; Google's CSS for both families; the licence.
+- **Found by the check, and ruled:** Google serves the width-50 cut of Science Gothic itself (60 KB for the two preloaded subsets against 141 KB for the whole width axis, which is all the Google loader can ask for), and the installed `next` has no fallback metrics for the family, so the loader would size no fallback face. The display family is therefore loaded from width-50 files in the repository through the local loader: less to preload than pairing C, no width to set at thirteen uses, a fallback computed from the file. The mechanism is ruled at the swap's plan gate.
+- **The swap is a second leg of 0.4f1** on the same branch, with its own prompt (`step-0.4f1-swap-prompt.md`) and both review rounds; the old checklist, written for C, is replaced by the one its handoff brings. SB-118 (no name collision for F), SB-120 (1.3, to be proven by pixel) and SB-122 (the header's numbers, built in 0.4f2) carry the designer's answers.
+- **The 0.4f2 prompt** has the final header numbers in R6, the final strings, the loading state and the counter in R9, and two more required tests.
+- **The owner, the same day,** to the digest and the question of the mode: «delegated stock, всё принял, можем стартовать». The local-files ruling and the swap's contour stand; the run is delegated (an Opus executor to the plan gate, a Codex implement leg, a fresh Opus reviewer) at stock concurrency.
+- **The automated review of the docs pull request** found two gaps, both fixed before the merge: the swap's guard pinned two preloaded subsets while the gate may add the one that holds the hryvnia sign (the guard now holds the list the gate rules), and the 0.4f2 prompt said the counter keeps a long paste from being cut silently (it now says what the canvas does: the field cuts at the limit and the full counter is the only sign, with a test for a 2,001-character paste).
