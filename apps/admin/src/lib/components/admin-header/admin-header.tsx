@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { LAYOUT, type AdminNavigationConfig } from "@repo/shared";
 import { isActiveHref } from "@repo/ui";
 
-const CLIPPED_TITLE_LINE_HEIGHT = 1.2;
+const CLIPPED_TITLE_LINE_HEIGHT = 1.3;
 
 type AdminHeaderProps = {
   onMenuClick: () => void;

@@ -8,7 +8,7 @@ import { AdminHeader } from "./admin-header";
 
 vi.mock("next/navigation", async () => (await import("@app/test/mocks")).buildNextNavigationMock());
 
-const CLIPPED_TITLE_LINE_HEIGHT = "1.2";
+const CLIPPED_TITLE_LINE_HEIGHT = "1.3";
 
 afterEach(() => {
   vi.unstubAllGlobals();
