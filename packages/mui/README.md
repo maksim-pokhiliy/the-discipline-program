@@ -1,49 +1,85 @@
 # `@repo/mui`
 
-Shared MUI 7 theme + provider plumbing for the apps. Owns the font pairing (loaded through `next/font/google`), the project's design tokens, and the `<NextProvider>` that wires emotion cache + theme + Next.js App Router compatibility.
+Shared MUI 7 theme and provider for the admin, platform and marketing apps. The package loads Inter for text through `next/font/google` and Science Gothic for headings through `next/font/local`, using the width-50 files in `src/fonts/science-gothic/`.
 
 ## Public API
 
-```ts
-import {} from /* theme, provider, primitives */ "@repo/mui";
-import {} from /* font helpers */ "@repo/mui/fonts";
-import {} from /* font family names and stacks */ "@repo/mui/font-stacks";
-```
-
-The `/fonts` entry exports the next/font loaders of the body and display families so apps can preload the same pairing without duplicating the configuration. The `/font-stacks` entry holds the two family names and their CSS stacks for places outside the theme, such as the global error page.
+| Entry point             | Use                                                                                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@repo/mui`             | The shared `theme` and `NextProvider`, which sets up the App Router style cache, theme provider and CSS baseline.                           |
+| `@repo/mui/fonts`       | `fontBase` is the Inter loader result. The three root layouts put `fontVariables` on `<body>` to define `--font-base` and `--font-display`. |
+| `@repo/mui/font-stacks` | Family names and CSS stacks, including the standalone base stack for the global error page.                                                 |
 
 ## Layout
 
-```
+```text
 src/
-  index.ts              Barrel — theme tokens + <NextProvider>
-  fonts/index.ts        next/font loaders of the body and display families + CSS variable bindings
-  fonts/font-stacks.ts  Family names + the CSS stacks built from them
-  <theme files>         Palette, typography, component overrides
+  index.ts                            Public theme and provider exports
+  theme/                              Palette, typography and component overrides
+  fonts/index.ts                      next/font calls and the fontVariables class list
+  fonts/font-stacks.ts                Family names and CSS stacks
+  fonts/font-display.module.css       Composes --font-display from the subset variables
+  fonts/font-display.module.css.d.ts  Type declaration for the composition class
+  fonts/science-gothic/               Five width-50 WOFF2 files and their licence
 ```
+
+## The display family
+
+The Science Gothic files have a fixed width of 50 and a variable weight axis from 100 to 900. The width is in the outlines, so a heading needs no `font-stretch`. The apps declare weights 600–800 for every display face. Requests outside that range select the nearest end.
+
+Each subset has its own `next/font/local` call, `unicode-range`, preload flag and `--font-display-<subset>` variable. The apps preload `latin`, `cyrillic` and `cyrillic-ext`. They load `latin-ext` and `vietnamese` on demand. Inter uses the Google loader's `subsets` option to preload `latin` and `cyrillic`. Next emits all the subsets Google serves for Inter, so other characters can still load their face on demand.
+
+The browser reads `--font-display` in the following order, set by `font-display.module.css`.
+
+```text
+cyrillic → cyrillic-ext → latin-ext → vietnamese → latin
+```
+
+Keep `cyrillic-ext` ahead of `latin-ext` so the hryvnia sign (₴, U+20B4) comes from a preloaded file. Putting `latin-ext` ahead of `vietnamese` matches Google's precedence where their ranges overlap. Keep `latin` last because its variable also contains the sole display fallback, Arial adjusted to match the Latin file's metrics. Putting it earlier would let Arial take glyphs covered by a later web face.
+
+With this order, ı, Œ, œ and † (U+0131, U+0152, U+0153, U+2020) and the combining marks U+0304, U+0308 and U+0329 resolve from `latin-ext`, which can trigger a download even though the preloaded Latin range also includes them.
+
+In the apps the variables select the web families that Next generates for each call. The quoted `"Science Gothic"` in the display stack matches Storybook's Google Fonts faces or a locally installed copy. Storybook binds `--font-display` directly to that name.
+
+### Refreshing the width-50 files
+
+On 2026-12-16 Google Fonts served the five subset files for this request with the macOS Chrome 104 user agent used by next/font. Repeat the request to obtain a fresh cut.
+
+```sh
+curl --fail --location \
+  --user-agent 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/104.0.0.0 Safari/537.36' \
+  'https://fonts.googleapis.com/css2?family=Science+Gothic:wdth,wght@50,100..900&display=swap'
+```
+
+For each labelled subset in the response, save the WOFF2 from its `src` URL as `src/fonts/science-gothic/science-gothic-wdth50-<subset>.woff2`. Copy that face's `unicode-range` verbatim into the matching local loader call. Keep the upstream `OFL.txt` beside the files. The font uses the SIL Open Font License 1.1 with no reserved font name. [Upstream licence](https://github.com/google/fonts/blob/main/ofl/sciencegothic/OFL.txt)
+
+Run the swap guard and build the marketing app from the repository root.
+
+```sh
+pnpm exec vitest run --project ui packages/ui/src/__tests__/font-swap-surface.test.ts
+pnpm --filter marketing build
+```
+
+For the build proof, compare each emitted display file in `apps/marketing/.next/static/media/` with its committed counterpart by SHA-256 and its emitted CSS range with the saved Google range by code point. Follow the seven body classes in `server/app/_not-found.html` to the generated variables in `static/chunks/`. Check the five preloads per route in `server/next-font-manifest.json`. Those paths are relative to `apps/marketing/.next/`.
 
 ## Changing the font pairing
 
-A pairing swap edits these three files, and no other source file names either family of the pairing:
+Update `src/fonts/index.ts`, `src/fonts/font-stacks.ts` and `apps/storybook/.storybook/preview-head.html` together. For a locally loaded display family, replace the assets and licence in its directory under `src/fonts/`. If its subsets change, update `src/fonts/font-display.module.css` and the guard expectations too.
 
-- `src/fonts/index.ts` — the two `next/font/google` loaders (family, weights, subsets).
-- `src/fonts/font-stacks.ts` — the two family names the stacks are built from.
-- `apps/storybook/.storybook/preview-head.html` — the Google Fonts link and the two CSS variables.
+Re-measure display line heights with the replacement faces. In `src/theme/typography.ts`, the display floor is 1.1 for `hero` and `h1`–`h4`, and `h5` and `h6` use 1.2. The clipped titles use 1.3 to leave room for accents. This applies to the `noWrap` titles of `PageHeader` and the admin header, and to the editable title input in `PageHeader`.
 
-The display line heights in `src/theme/typography.ts` come from the faces' metrics, so a new pairing may need them re-measured. Two rules hold whatever the pairing: no display variant goes below line height 1.1, and the page titles that clip stay at 1.2 (the `noWrap` titles of `PageHeader` and the admin header, and `PageHeader`'s editable title input).
+The swap guard takes its family names from `font-stacks.ts` and checks the following contracts. [Guard source](../ui/src/__tests__/font-swap-surface.test.ts)
 
-`packages/ui/src/__tests__/font-swap-surface.test.ts` guards the swap. It takes the two family names from `src/fonts/font-stacks.ts` and checks that:
-
-- the loader imports exactly the two families' loaders from `next/font/google`, calls each exactly once, binds them to `--font-base` and `--font-display`, loads each in the weights the test holds for its role, preloads exactly the `latin` and `cyrillic` subsets, sets `display: "swap"` and leaves preloading on;
-- the two theme stacks start with their variable, name their family and end in `sans-serif`; the standalone stack starts with the base family, has no variable and ends in `sans-serif`;
-- Storybook's head, parsed as an HTML document: the `href` of its `<link>` elements and the text of its `<style>` elements, with CSS comments set aside, hold Google Fonts stylesheet URLs (written with `https:`, `http:` or no scheme) that together ask for exactly the two families, each in its role's weights, and that each ask for `display=swap`; the same `<style>` text declares each of the two variables exactly once, bound to its family;
-- among the working tree's source files (tracked, or untracked and not ignored by git, with the extensions the test lists, outside `initiatives/`), the three files above name both families and no other file names either. A family counts as named when its words appear in any case, joined by whitespace, `_`, `+` or `-`, and not run into a neighbouring ASCII letter.
-
-The loader's `subsets` list chooses which font files are preloaded, not which characters are covered: `next/font` emits every subset Google serves for the family, and the browser loads the others on demand through each face's `unicode-range`.
+- **Base loader.** The Google import names only Inter. One call initializes a binding with exactly `subsets: ["latin", "cyrillic"]`, `display: "swap"` and `variable: "--font-base"`.
+- **Display loader.** A single default local loader import supplies one bound call per subset. Each names a relative WOFF2 under the fonts directory with an `OFL.txt` beside it. The guard checks the subset variable names, the complete loader variable set, weights `600 800`, `display: "swap"`, the three preloaded subsets and a single adjusted fallback. Each call's only custom descriptor is a nonempty `unicode-range`. The build proof compares the actual ranges.
+- **Composition.** One CSS class declares `--font-display` once, with the five subset variables in the order above and the fallback-bearing variable last. `fontVariables` joins exactly the base variable class, the five local variable classes and the imported composition class.
+- **Stacks.** Each theme stack starts with its variable, includes its quoted family and ends in `sans-serif`. The standalone stack starts with the quoted base family, contains no variable and ends in `sans-serif`.
+- **Storybook.** The guard reads Google Fonts URLs from link targets and style text in the parsed head, excluding CSS comments. Together they must request exactly Inter at weights 300, 400, 500, 600 and 700, and Science Gothic at width 50 across weights 600–800. Each URL requests `display=swap`. The style text binds each role variable to its family exactly once.
+- **Family names in source.** Both names must appear in each of the three swap files above. No other scanned source file may name either family. The scan covers tracked files and untracked, non-ignored files of the listed extensions outside `initiatives/`. It matches case-insensitively, allows a single whitespace character, underscore, plus or hyphen between words, and requires each end to be clear of adjoining ASCII letters.
 
 ## Conventions
 
-- One theme. All apps consume the same palette + typography ramp; per-app overrides happen at the page level, not by forking the theme.
+All apps share one palette and typography ramp. Apply per-app overrides at the page level.
 
 ## Related ADRs
 
