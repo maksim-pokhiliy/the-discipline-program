@@ -90,7 +90,7 @@ What he rules goes to one more Codex leg with a prompt of its own (`step-0.4f1-s
 
 **The checklist for the final pairing (the owner's, on the local stack).** Marketing on 4710, platform on 4711, admin on 4712, Storybook on 4713.
 
-- [ ] Marketing home at 1280 px: headings in the narrow face, body text in Inter; a Ukrainian heading (the page content) in the same face as an English one (the menu).
+- [ ] Marketing home at 1280 px: headings in the narrow face, body text in Inter (the menu and the buttons are Inter by design, so they are no reference for the heading face). The program cards put a Latin title beside Cyrillic ones («The Discipline PRO», «Персональна програма»), all three in the `h5` variant: the same face in both scripts.
 - [ ] Marketing home and storefront heroes at 390 px and in a short window (about 1280 by 640): the title, the subtitle and the button stay on the first screen.
 - [ ] Marketing header between 900 and 1000 px: the menu stays on one row.
 - [ ] Storefront, a program card and its dialog: the price and its period on one line, nothing overlaps.
