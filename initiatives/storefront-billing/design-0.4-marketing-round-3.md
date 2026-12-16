@@ -50,7 +50,7 @@ The ramp as built (`typography.ts` on the branch): hero `clamp(40px, 5.5vw, 68px
    - the two families and the weights, with any stand-in weight named;
    - where the hryvnia sign sits, and whether the family is variable;
    - the ramp, changed only where the new faces need it: the floor for the display variants (1.1 today), the line height for the two clipped titles at 36 px and 22 px, with headroom;
-   - the width from which the language button shows its name (1200 px today) and the header's fit between 900 and 1000 px with the Ukrainian menu; both came from Fira's metrics. The switch is not built yet, so the new numbers go straight into the build.
+   - the width from which the language button shows its name (1200 px today) and the header's fit between 900 and 1000 px with the Ukrainian menu; both came from Fira's metrics. The switch is built in the next step: your numbers go into it when that step is planned if they are in by then, and with the font swap otherwise.
 3. **The chosen study marked as chosen** on the canvas, the others kept, with the reason each lost.
 4. **The design system artifact brought to the final pairing:** the families and weights in `project/tokens/fonts.css`, the families and the display line heights in `project/tokens/typography.css`. While there: its `--h1-*` values are the code's `hero` variant (the clamp, weight 800); the code's h1 is 36 px at weight 700.
 

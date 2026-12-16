@@ -171,7 +171,9 @@ Ukrainian in a system face, which is expected here). A `/uk/blog`: the blog stay
 - **R6 — the switch is A1, whole.** Built from the enabled languages, their typed names the
   only visible text; no switch with one language; one button in the header at every width
   (from 900 px the pill with the globe, the name from 1200 px and a chevron; below 900 px a
-  globe icon button left of the menu button); a disclosure with real links, `aria-expanded`,
+  globe icon button left of the menu button). The 1200 px is one named constant: it comes
+  from Fira's metrics, and the final pairing's value replaces it at the plan gate when the
+  designer's answer is in `design-0.4.md` by then, with the font swap otherwise (SB-122); a disclosure with real links, `aria-expanded`,
   `aria-controls`, `aria-current="true"` and a check on the current language, closed by
   Escape, an outside click and the opening of the drawer; `lang` and `hreflang` on each link;
   the accessible name from `languageSwitchLabel` as A1 gives it. Switching keeps the page and
@@ -233,8 +235,10 @@ Ukrainian in a system face, which is expected here). A `/uk/blog`: the blog stay
   `--write` and the expected host, database and plan digest stated), safe to run twice, with
   a short runbook under `docs/runbooks/`. It creates `uk` («Українська») disabled when it is absent
   and never enables a language; makes sure the English `site` rows exist as the scaffold
-  would write them; fills, in English, `site:footer.originLabel` and the four grid labels of
-  `storefront:grid` and `home:storefront` where they are empty; writes the Ukrainian values
+  would write them; fills, in English, `site:footer.originLabel`, the three strings of R9 and the four grid
+  labels of `storefront:grid` and `home:storefront` where they are empty, before any
+  Ukrainian word is written (a word with no English counterpart is skipped by D-24's
+  completeness check); writes the Ukrainian values
   of `design-0.4.md` (Menu, Footer, Lead form, Error pages, the strings of R9, the four grid labels on both
   sections) through the server's own section write, so D-24's rules decide what goes live.
   It never overwrites a word that already holds a value: it reports each one it skipped.
@@ -246,13 +250,13 @@ Ukrainian in a system face, which is expected here). A `/uk/blog`: the blog stay
 ## Scope fence
 
 - **Touch:** `apps/marketing/**`; the root `vitest.config.ts` (one project added);
-  `packages/contracts/src/entities/cms/pages/**` and `cms/product/**` where R5, R7 and R10
-  need them; `packages/api-server/src/endpoints/cms/{pages,product}/**` and
+  `packages/contracts/src/entities/cms/pages/**` and `cms/product/**` where R5, R7, R9 and
+  R10 need them (a new string is a schema field, a default and a word of the section); `packages/api-server/src/endpoints/cms/{pages,product}/**` and
   `mappers/cms/**` for R5, `packages/api-server/scripts/**` and one new file under
   `docs/runbooks/` for R15;
   `packages/ui/src/components/error-pages/**` for R8 and
   `packages/ui/src/components/modal/**` for R9;
-  `apps/admin/src/modules/pages/**` for R7 and R13, the admin route test of R14 beside its
+  `apps/admin/src/modules/pages/**` for R7, R9 and R13 (every new field has its editor row), the admin route test of R14 beside its
   route; `docs/adr/0045-*.md`, `docs/adr/0046-*.md`, `docs/BOUNDED-CONTEXTS.md` and
   `apps/marketing/README.md` where a sentence becomes false. A direct consumer of a granted
   change (an importing test, a barrel, a fixture) may change with it, recorded as a `fence`
