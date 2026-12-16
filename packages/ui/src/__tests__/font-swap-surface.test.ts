@@ -1,6 +1,7 @@
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
-import { dirname, extname, join } from "node:path";
+import { dirname, extname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
@@ -14,8 +15,17 @@ import {
 } from "@repo/mui/font-stacks";
 
 import { fontFamilyList } from "../test/font-family-list";
+import { type GoogleFontsAxisTuple, parseGoogleFontsFamily } from "../test/google-fonts-family";
+import {
+  joinedClassNames,
+  type LiteralValue,
+  moduleImports,
+  nextFontCalls,
+  nextFontDeclarations,
+} from "../test/next-font-calls";
 
 const LOADER_PATH = "packages/mui/src/fonts/index.ts";
+const COMPOSITION_MODULE_PATH = "packages/mui/src/fonts/font-display.module.css";
 const FONT_STACKS_PATH = "packages/mui/src/fonts/font-stacks.ts";
 const STORYBOOK_HEAD_PATH = "apps/storybook/.storybook/preview-head.html";
 const SWAP_SURFACE: readonly string[] = [LOADER_PATH, FONT_STACKS_PATH, STORYBOOK_HEAD_PATH];
@@ -43,47 +53,59 @@ const SCANNED_EXTENSIONS: ReadonlySet<string> = new Set([
 const UNSCANNED_PREFIXES: readonly string[] = ["initiatives/"];
 
 const NEXT_FONT_GOOGLE = "next/font/google";
-const PRELOADED_SUBSETS: readonly string[] = ["latin", "cyrillic"];
+const NEXT_FONT_LOCAL = "next/font/local";
+const FONT_VARIABLES_BINDING = "fontVariables";
+const VARIABLE_CLASS = "variable";
+const BASE_VARIABLE = "--font-base";
+const DISPLAY_VARIABLE = "--font-display";
+const BASE_OPTION_KEYS = ["display", "subsets", "variable"];
+const BASE_WEIGHTS = ["300", "400", "500", "600", "700"];
+const DISPLAY_COMPOSITION_ORDER = ["cyrillic", "cyrillic-ext", "latin-ext", "vietnamese", "latin"];
+const DISPLAY_PRELOADED_SUBSETS = ["latin", "cyrillic", "cyrillic-ext"];
+const DISPLAY_WEIGHT_RANGE = { lowest: "600", highest: "800" };
+const DISPLAY_WIDTH = "50";
+const DISPLAY_FILE_EXTENSION = ".woff2";
+const DISPLAY_LICENCE = "OFL.txt";
+const UNICODE_RANGE_PROP = "unicode-range";
+const FONT_FAMILY_PROP = "font-family";
+const BASE_PRELOADED_SUBSETS: readonly string[] = ["latin", "cyrillic"];
 const FONT_DISPLAY_SWAP = "swap";
-const PRELOAD_ON = "true";
 const GENERIC_FONT_FAMILY = "sans-serif";
 const FIXTURE_FAMILY = "Acme Grotesk";
 const FIXTURE_ONE_WORD_FAMILY = "Acme";
-const QUOTED_ITEM = /["']([^"']*)["']/g;
-const NAMED_IMPORTS = /^\{([^}]*)\}$/;
 const HTML_DOCUMENT = "text/html";
 const CSS_COMMENT = /\/\*[\s\S]*?(?:\*\/|$)/g;
 const GOOGLE_FONTS_STYLESHEET = /(?:https?:)?\/\/fonts\.googleapis\.com\/css2?\?[^"'\s<>)]+/gi;
 const STYLESHEET_URL_BASE = "https://localhost/";
-const GOOGLE_FONTS_WEIGHTED_FAMILY = /^([^:]+):wght@(\d+(?:;\d+)*)$/;
+const CLASS_SELECTOR = /^\s*\.([\w-]+)\s*\{([^{}]*)\}\s*$/;
 
 type FontRole = {
   role: "base" | "display";
   family: string;
-  variable: "--font-base" | "--font-display";
+  variable: typeof BASE_VARIABLE | typeof DISPLAY_VARIABLE;
   stack: string;
-  weights: readonly string[];
-};
-
-type GoogleFontsFamily = {
-  family: string;
-  weights: readonly string[];
+  googleFontsTuples: readonly GoogleFontsAxisTuple[];
 };
 
 const FONT_ROLES: readonly FontRole[] = [
   {
     role: "base",
     family: FONT_FAMILY_BASE,
-    variable: "--font-base",
+    variable: BASE_VARIABLE,
     stack: FONT_STACK_BASE,
-    weights: ["300", "400", "500", "600", "700"],
+    googleFontsTuples: BASE_WEIGHTS.map((wght) => ({ wght })),
   },
   {
     role: "display",
     family: FONT_FAMILY_DISPLAY,
-    variable: "--font-display",
+    variable: DISPLAY_VARIABLE,
     stack: FONT_STACK_DISPLAY,
-    weights: ["600", "700", "800"],
+    googleFontsTuples: [
+      {
+        wdth: DISPLAY_WIDTH,
+        wght: `${DISPLAY_WEIGHT_RANGE.lowest}..${DISPLAY_WEIGHT_RANGE.highest}`,
+      },
+    ],
   },
 ];
 
@@ -102,50 +124,24 @@ const familyNamePattern = (family: string): RegExp =>
 
 const loaderIdentifier = (family: string): string => family.replaceAll(" ", "_");
 
-const importedNames = (clause: string): readonly string[] => {
-  const specifiers = NAMED_IMPORTS.exec(clause.trim())?.[1];
+const withoutCssComments = (css: string): string => css.replace(CSS_COMMENT, "");
 
-  if (specifiers === undefined) {
-    return [clause.trim()];
-  }
+const displayCallSubset = (src: LiteralValue | undefined): string | undefined =>
+  typeof src === "string"
+    ? DISPLAY_COMPOSITION_ORDER.find((subset) =>
+        src.endsWith(`-${subset}${DISPLAY_FILE_EXTENSION}`),
+      )
+    : undefined;
 
-  return specifiers
-    .split(",")
-    .map((specifier) => specifier.trim())
-    .filter((specifier) => specifier !== "");
-};
-
-const nextFontImports = (source: string): readonly string[] =>
-  [
-    ...source.matchAll(
-      new RegExp(`import\\s+([^;"']*?)\\s*from\\s*["']${escapeRegExp(NEXT_FONT_GOOGLE)}["']`, "g"),
-    ),
-  ].flatMap((match) => importedNames(match[1] ?? ""));
-
-const loaderCallCount = (source: string, identifier: string): number =>
-  [...source.matchAll(new RegExp(`(?<![\\w$])${escapeRegExp(identifier)}\\s*\\(`, "g"))].length;
-
-const loaderCallOptions = (source: string, identifier: string): string | undefined =>
-  new RegExp(`(?<![\\w$])${escapeRegExp(identifier)}\\(\\{([\\s\\S]*?)\\}\\)`).exec(source)?.[1];
-
-const quotedValue = (options: string, key: string): string | undefined =>
-  new RegExp(`\\b${escapeRegExp(key)}:\\s*["']([^"']*)["']`).exec(options)?.[1];
-
-const literalValue = (options: string, key: string): string | undefined =>
-  new RegExp(`\\b${escapeRegExp(key)}:\\s*([^,\\s}]+)`).exec(options)?.[1];
-
-const quotedList = (options: string, key: string): readonly string[] => {
-  const list = new RegExp(`\\b${escapeRegExp(key)}:\\s*\\[([^\\]]*)\\]`).exec(options)?.[1];
-
-  return [...(list ?? "").matchAll(QUOTED_ITEM)].map((match) => match[1] ?? "");
-};
+const repositoryPath = (specifier: string): string =>
+  posix.join(posix.dirname(LOADER_PATH), specifier);
 
 const parseHtmlDocument = (html: string): Document =>
   new DOMParser().parseFromString(html, HTML_DOCUMENT);
 
 const styleTextWithoutComments = (head: Document): string =>
   [...head.querySelectorAll("style")]
-    .map(({ textContent }) => (textContent ?? "").replace(CSS_COMMENT, ""))
+    .map(({ textContent }) => withoutCssComments(textContent ?? ""))
     .join("\n");
 
 const linkHrefs = (head: Document): readonly string[] =>
@@ -160,12 +156,6 @@ const googleFontsStylesheets = (sources: readonly string[]): readonly URL[] =>
   sources.flatMap((source) =>
     [...source.matchAll(GOOGLE_FONTS_STYLESHEET)].map(([url]) => new URL(url, STYLESHEET_URL_BASE)),
   );
-
-const parseGoogleFontsFamily = (parameter: string): GoogleFontsFamily => {
-  const [, family = parameter, weights = ""] = GOOGLE_FONTS_WEIGHTED_FAMILY.exec(parameter) ?? [];
-
-  return { family, weights: weights === "" ? [] : weights.split(";") };
-};
 
 const readRepositoryFile = (path: string): string =>
   readFileSync(join(REPOSITORY_ROOT, path), "utf8");
@@ -206,63 +196,190 @@ describe("font swap surface", () => {
     });
   });
 
-  describe("the loader", () => {
-    const loader = readRepositoryFile(LOADER_PATH);
+  const loader = readRepositoryFile(LOADER_PATH);
+  const imports = moduleImports(loader);
+  const calls = nextFontCalls(loader);
+  const baseIdentifier = loaderIdentifier(FONT_FAMILY_BASE);
+  const baseCalls = calls.filter((call) => call.module === NEXT_FONT_GOOGLE);
+  const baseCall = baseCalls[0];
+  const displayCalls = calls.filter((call) => call.module === NEXT_FONT_LOCAL);
+  const fallbackCalls = displayCalls.filter((call) => call.options.adjustFontFallback !== false);
 
-    it("imports exactly the two role loaders from next/font/google", () => {
-      expect([...nextFontImports(loader)].sort()).toEqual(
-        FONT_ROLES.map(({ family }) => loaderIdentifier(family)).sort(),
+  describe("the base family's loader", () => {
+    it(`imports exactly the base family's loader from ${NEXT_FONT_GOOGLE}`, () => {
+      expect(imports.filter((entry) => entry.module === NEXT_FONT_GOOGLE)).toStrictEqual([
+        {
+          module: NEXT_FONT_GOOGLE,
+          namedImports: [{ imported: baseIdentifier, local: baseIdentifier }],
+          defaultBinding: undefined,
+          namespaceBinding: undefined,
+        },
+      ]);
+    });
+
+    it("calls the base family's loader exactly once, as a variable initializer", () => {
+      expect(baseCalls.map(({ imported }) => imported)).toEqual([baseIdentifier]);
+      expect(baseCall?.binding).toBeDefined();
+    });
+
+    it(`loads the base family into ${BASE_VARIABLE}`, () => {
+      expect(baseCall?.options.variable).toBe(BASE_VARIABLE);
+    });
+
+    it(`preloads exactly the ${BASE_PRELOADED_SUBSETS.join(" and ")} subsets of the base family`, () => {
+      expect(baseCall?.options.subsets).toEqual(BASE_PRELOADED_SUBSETS);
+    });
+
+    it(`sets display ${FONT_DISPLAY_SWAP} on the base family`, () => {
+      expect(baseCall?.options.display).toBe(FONT_DISPLAY_SWAP);
+    });
+
+    it(`loads the base family with no option besides ${BASE_OPTION_KEYS.join(", ")}`, () => {
+      expect([...(baseCall?.optionKeys ?? [])].sort()).toEqual(BASE_OPTION_KEYS);
+    });
+  });
+
+  describe("the display family's loader", () => {
+    it(`imports only a default loader from ${NEXT_FONT_LOCAL}`, () => {
+      expect(imports.filter((entry) => entry.module === NEXT_FONT_LOCAL)).toStrictEqual([
+        {
+          module: NEXT_FONT_LOCAL,
+          defaultBinding: expect.any(String),
+          namespaceBinding: undefined,
+          namedImports: [],
+        },
+      ]);
+    });
+
+    it("calls the local loader once per subset of the display cut, each as a variable initializer", () => {
+      expect(displayCalls.map(({ options }) => displayCallSubset(options.src)).sort()).toEqual(
+        [...DISPLAY_COMPOSITION_ORDER].sort(),
+      );
+      for (const call of displayCalls) {
+        expect(call.binding).toBeDefined();
+      }
+    });
+
+    it("keeps every display file and its licence in the repository", () => {
+      for (const { options } of displayCalls) {
+        const src = options.src;
+
+        assert(typeof src === "string" && !posix.isAbsolute(src));
+
+        const path = repositoryPath(src);
+
+        expect(path.startsWith(`${posix.dirname(LOADER_PATH)}/`)).toBe(true);
+        for (const file of [path, posix.join(posix.dirname(path), DISPLAY_LICENCE)]) {
+          expect(
+            statSync(join(REPOSITORY_ROOT, file), { throwIfNoEntry: false })?.isFile(),
+            file,
+          ).toBe(true);
+        }
+      }
+    });
+
+    it("binds each display call to the display variable named after its subset", () => {
+      for (const { options } of displayCalls) {
+        expect(options.variable).toBe(`${DISPLAY_VARIABLE}-${displayCallSubset(options.src)}`);
+      }
+    });
+
+    it("binds exactly the base variable and the display variables in the loader", () => {
+      expect(calls.map(({ options }) => options.variable).sort()).toEqual(
+        [
+          BASE_VARIABLE,
+          ...DISPLAY_COMPOSITION_ORDER.map((subset) => `${DISPLAY_VARIABLE}-${subset}`),
+        ].sort(),
       );
     });
 
-    it.each(FONT_ROLES)("calls the $role family's loader exactly once", ({ family }) => {
-      expect(loaderCallCount(loader, loaderIdentifier(family))).toBe(1);
+    it(`declares no ${FONT_FAMILY_PROP} on any display call`, () => {
+      for (const call of displayCalls) {
+        expect(nextFontDeclarations(call)?.map(({ prop }) => prop.toLowerCase())).not.toContain(
+          FONT_FAMILY_PROP,
+        );
+      }
     });
 
-    it.each(FONT_ROLES)(
-      "loads the $role family from next/font/google into $variable",
-      ({ family, variable }) => {
-        const identifier = loaderIdentifier(family);
-        const options = loaderCallOptions(loader, identifier);
-
-        expect(nextFontImports(loader)).toContain(identifier);
-        expect(options).toBeDefined();
-        expect(quotedValue(options ?? "", "variable")).toBe(variable);
-      },
-    );
-
-    it.each(FONT_ROLES)(
-      "loads the $role family in the weights the pairing keeps",
-      ({ family, weights }) => {
-        const options = loaderCallOptions(loader, loaderIdentifier(family));
-
-        expect(options).toBeDefined();
-        expect(quotedList(options ?? "", "weight")).toEqual(weights);
-      },
-    );
-
-    it.each(FONT_ROLES)(
-      `preloads exactly the ${PRELOADED_SUBSETS.join(" and ")} subsets of the $role family`,
-      ({ family }) => {
-        const options = loaderCallOptions(loader, loaderIdentifier(family));
-
-        expect(options).toBeDefined();
-        expect(quotedList(options ?? "", "subsets")).toEqual(PRELOADED_SUBSETS);
-      },
-    );
-
-    it.each(FONT_ROLES)(`sets display ${FONT_DISPLAY_SWAP} on the $role family`, ({ family }) => {
-      const options = loaderCallOptions(loader, loaderIdentifier(family));
-
-      expect(options).toBeDefined();
-      expect(quotedValue(options ?? "", "display")).toBe(FONT_DISPLAY_SWAP);
+    it(`declares a ${UNICODE_RANGE_PROP} and no other descriptor on each display call`, () => {
+      for (const call of displayCalls) {
+        expect(nextFontDeclarations(call)).toEqual([
+          { prop: UNICODE_RANGE_PROP, value: expect.stringMatching(/\S/) },
+        ]);
+      }
     });
 
-    it.each(FONT_ROLES)("never turns preloading off for the $role family", ({ family }) => {
-      const options = loaderCallOptions(loader, loaderIdentifier(family));
+    it(`sets every display face to the weights ${DISPLAY_WEIGHT_RANGE.lowest} ${DISPLAY_WEIGHT_RANGE.highest}`, () => {
+      for (const { options } of displayCalls) {
+        expect(options.weight).toBe(
+          `${DISPLAY_WEIGHT_RANGE.lowest} ${DISPLAY_WEIGHT_RANGE.highest}`,
+        );
+      }
+    });
 
-      expect(options).toBeDefined();
-      expect([undefined, PRELOAD_ON]).toContain(literalValue(options ?? "", "preload"));
+    it(`sets display ${FONT_DISPLAY_SWAP} on every display call`, () => {
+      for (const { options } of displayCalls) {
+        expect(options.display).toBe(FONT_DISPLAY_SWAP);
+      }
+    });
+
+    it(`preloads exactly the ${DISPLAY_PRELOADED_SUBSETS.join(", ")} subsets of the display family`, () => {
+      const preloaded = displayCalls.filter(({ options }) => options.preload !== false);
+
+      expect(preloaded.map(({ options }) => displayCallSubset(options.src)).sort()).toEqual(
+        [...DISPLAY_PRELOADED_SUBSETS].sort(),
+      );
+    });
+
+    it("keeps the adjusted fallback on exactly one display call and turns it off on the others", () => {
+      expect(fallbackCalls).toHaveLength(1);
+    });
+  });
+
+  describe("the display family's composition", () => {
+    const css = withoutCssComments(readRepositoryFile(COMPOSITION_MODULE_PATH));
+    const rule = CLASS_SELECTOR.exec(css);
+    const values = customPropertyValues(css, DISPLAY_VARIABLE);
+    const entries = fontFamilyList(values[0]);
+
+    it(`declares ${DISPLAY_VARIABLE} exactly once, in the composition module's one class`, () => {
+      expect(rule).not.toBeNull();
+      expect(values).toHaveLength(1);
+      expect(customPropertyValues(rule?.[2] ?? "", DISPLAY_VARIABLE)).toEqual(values);
+    });
+
+    it(`composes ${DISPLAY_VARIABLE} from the display calls' variables in the ruled order`, () => {
+      const expected = DISPLAY_COMPOSITION_ORDER.map((subset) => {
+        const call = displayCalls.find(({ options }) => displayCallSubset(options.src) === subset);
+
+        return `var(${call?.options.variable})`;
+      });
+
+      expect(values[0]?.split(",").map((entry) => entry.trim())).toEqual(expected);
+    });
+
+    it("ends the composition with the display call that keeps its fallback", () => {
+      expect(fallbackCalls.map(({ options }) => `var(${options.variable})`)).toContain(
+        entries.at(-1),
+      );
+    });
+
+    it(`joins exactly the base variable class, the display variable classes and the composition class into ${FONT_VARIABLES_BINDING}`, () => {
+      const composition = imports.filter(
+        (entry) =>
+          entry.module.startsWith(".") && repositoryPath(entry.module) === COMPOSITION_MODULE_PATH,
+      );
+      const members = joinedClassNames(loader, FONT_VARIABLES_BINDING);
+      const expected = [
+        ...[baseCall, ...displayCalls].map((call) => `${call?.binding}.${VARIABLE_CLASS}`),
+        `${composition[0]?.defaultBinding}.${rule?.[1]}`,
+      ];
+
+      expect(composition).toHaveLength(1);
+      expect(composition[0]?.defaultBinding).toBeDefined();
+      expect(members?.map(({ object, property }) => `${object}.${property}`).sort()).toEqual(
+        expected.sort(),
+      );
     });
   });
 
@@ -296,17 +413,17 @@ describe("font swap surface", () => {
     );
 
     it("loads exactly the pairing's two families from Google Fonts", () => {
-      expect(families.map(({ family }) => family).sort()).toEqual(
+      expect(families.map((entry) => entry?.family).sort()).toEqual(
         FONT_ROLES.map(({ family }) => family).sort(),
       );
     });
 
     it.each(FONT_ROLES)(
-      "loads the $role family from Google Fonts in exactly the role's weights",
-      ({ family, weights }) => {
+      "asks Google Fonts for the $role family at exactly the role's axes",
+      ({ family, googleFontsTuples }) => {
         expect(
-          families.filter((entry) => entry.family === family).map((entry) => entry.weights),
-        ).toEqual([weights]);
+          families.filter((entry) => entry?.family === family).map((entry) => entry?.tuples),
+        ).toEqual([googleFontsTuples]);
       },
     );
 

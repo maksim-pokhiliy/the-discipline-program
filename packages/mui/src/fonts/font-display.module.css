@@ -1,0 +1,5 @@
+.variable {
+  --font-display:
+    var(--font-display-cyrillic), var(--font-display-cyrillic-ext), var(--font-display-latin-ext),
+    var(--font-display-vietnamese), var(--font-display-latin);
+}
