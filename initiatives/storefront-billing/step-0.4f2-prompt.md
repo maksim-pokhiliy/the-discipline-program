@@ -47,6 +47,8 @@ Ukrainian in a system face, which is expected here). A `/uk/blog`: the blog stay
 
 ## Read before planning
 
+- `initiatives/storefront-billing/design-0.4-marketing-round-3.md`, Part 2 (the three strings
+  of R9 and what was decided without a string).
 - `initiatives/storefront-billing/design-0.4.md`: "Rulings on the handoff" at the top; A1,
   A3, A6; "Schema changes the steps need"; the copy tables Menu, Footer, Programs and the
   program dialog (the four existing labels only), Lead form, Error pages; "How this maps
@@ -135,7 +137,7 @@ Ukrainian in a system face, which is expected here). A `/uk/blog`: the blog stay
 - **The rate limiter** keys by client IP, so a server-side fetch of a public route spends
   the bucket of the server's own address (SB-68).
 
-## Rulings this step is built on (planner 2026-12-09; the owner accepted the contour the same day)
+## Rulings this step is built on (planner 2026-12-09; the owner accepted the contour the same day; R9 amended 2026-12-16)
 
 - **R1 — the URL is the language.** English keeps every URL it has today, byte for byte;
   another enabled language lives under `/{code}/…` for the home, storefront, about, contact
@@ -169,7 +171,9 @@ Ukrainian in a system face, which is expected here). A `/uk/blog`: the blog stay
 - **R6 — the switch is A1, whole.** Built from the enabled languages, their typed names the
   only visible text; no switch with one language; one button in the header at every width
   (from 900 px the pill with the globe, the name from 1200 px and a chevron; below 900 px a
-  globe icon button left of the menu button); a disclosure with real links, `aria-expanded`,
+  globe icon button left of the menu button). The 1200 px is one named constant: it comes
+  from Fira's metrics, and the final pairing's value replaces it at the plan gate when the
+  designer's answer is in `design-0.4.md` by then, with the font swap otherwise (SB-122); a disclosure with real links, `aria-expanded`,
   `aria-controls`, `aria-current="true"` and a check on the current language, closed by
   Escape, an outside click and the opening of the drawer; `lang` and `hreflang` on each link;
   the accessible name from `languageSwitchLabel` as A1 gives it. Switching keeps the page and
@@ -184,11 +188,19 @@ Ukrainian in a system face, which is expected here). A `/uk/blog`: the blog stay
   `errorGlyph`, `errorTitle`, `errorIdLabel`, `retryLabel`, `homeLabel`. The glyph "404", the
   year and the site name stay in code. `global-error.tsx` stays English (ADR-0046). The
   shared components keep working for the admin and the platform unchanged.
-- **R9 — one new string, and one removed.** `originLabel` is the only new user-facing string.
-  `loading.tsx` shows the spinner without the words "Loading page...": the design has no
-  string for it, and an English line on a Ukrainian page is worse than none. If you find
-  another English literal a visitor of `/uk` would read (the contact form's fallbacks
-  included), list it at the gate with its file and line; add no field for it.
+- **R9 — no English text written in code reaches a visitor of `/uk`.** New strings:
+  `originLabel`, and the three of the round-3 design brief
+  (`design-0.4-marketing-round-3.md`, Part 2): the loading label of `loading.tsx` and the
+  contact page form's two required-field messages. Plan them with the brief's proposed text;
+  the designer's final text, and whether the loading words stay visible, reach `design-0.4.md`
+  before the plan gate is ruled. Where the three fields live is yours to propose at the gate.
+  Decided with no new string: the X button of the program dialog and of the lead form is
+  named by the section's `modalDismissLabel` (the shared `BaseModal` takes the name as a prop
+  and keeps its default for the admin and the platform); a form whose request fails shows its
+  section's `errorMessage`, never the server's text; the fields of both forms stop at the
+  contract's limits, so no over-limit message can show; the missing-contact message of both
+  forms is `site:leadForm.contactRequiredMessage`. If you find another English literal a
+  visitor of `/uk` would read, list it at the gate with its file and line; add no field for it.
 - **R10 — a link stays in the visitor's language.** One rule, in one place, applied wherever
   the site renders a stored or coded internal link: an internal path gets the page's prefix
   (`/storefront` to `/uk/storefront`, `/` to `/uk`), its query and hash kept; an external
@@ -223,9 +235,11 @@ Ukrainian in a system face, which is expected here). A `/uk/blog`: the blog stay
   `--write` and the expected host, database and plan digest stated), safe to run twice, with
   a short runbook under `docs/runbooks/`. It creates `uk` («Українська») disabled when it is absent
   and never enables a language; makes sure the English `site` rows exist as the scaffold
-  would write them; fills, in English, `site:footer.originLabel` and the four grid labels of
-  `storefront:grid` and `home:storefront` where they are empty; writes the Ukrainian values
-  of `design-0.4.md` (Menu, Footer, Lead form, Error pages, the four grid labels on both
+  would write them; fills, in English, `site:footer.originLabel`, the three strings of R9 and the four grid
+  labels of `storefront:grid` and `home:storefront` where they are empty, before any
+  Ukrainian word is written (a word with no English counterpart is skipped by D-24's
+  completeness check); writes the Ukrainian values
+  of `design-0.4.md` (Menu, Footer, Lead form, Error pages, the strings of R9, the four grid labels on both
   sections) through the server's own section write, so D-24's rules decide what goes live.
   It never overwrites a word that already holds a value: it reports each one it skipped.
   The offer strings of the copy tables are 0.4g's. The planner runs it on dev and production
@@ -236,12 +250,13 @@ Ukrainian in a system face, which is expected here). A `/uk/blog`: the blog stay
 ## Scope fence
 
 - **Touch:** `apps/marketing/**`; the root `vitest.config.ts` (one project added);
-  `packages/contracts/src/entities/cms/pages/**` and `cms/product/**` where R5, R7 and R10
-  need them; `packages/api-server/src/endpoints/cms/{pages,product}/**` and
+  `packages/contracts/src/entities/cms/pages/**` and `cms/product/**` where R5, R7, R9 and
+  R10 need them (a new string is a schema field, a default and a word of the section); `packages/api-server/src/endpoints/cms/{pages,product}/**` and
   `mappers/cms/**` for R5, `packages/api-server/scripts/**` and one new file under
   `docs/runbooks/` for R15;
-  `packages/ui/src/components/error-pages/**` for R8;
-  `apps/admin/src/modules/pages/**` for R7 and R13, the admin route test of R14 beside its
+  `packages/ui/src/components/error-pages/**` for R8 and
+  `packages/ui/src/components/modal/**` for R9;
+  `apps/admin/src/modules/pages/**` for R7, R9 and R13 (every new field has its editor row), the admin route test of R14 beside its
   route; `docs/adr/0045-*.md`, `docs/adr/0046-*.md`, `docs/BOUNDED-CONTEXTS.md` and
   `apps/marketing/README.md` where a sentence becomes false. A direct consumer of a granted
   change (an importing test, a barrel, a fixture) may change with it, recorded as a `fence`
@@ -285,7 +300,8 @@ rules (`marketing-only-cms-backend`; `@repo/ui` imports no contracts).
   and blog untouched, query kept); the switch absent with one language and its links right
   with two; `lang="en"` on a fallen-back section and absent on an English page; the origin
   statement present when the stored footer lacks the field; the seed run twice changes
-  nothing the second time and never overwrites a stored word.
+  nothing the second time and never overwrites a stored word; a contact page form in `uk`
+  with its required fields empty and its request failed shows no English text.
 - The branch's file list holds no file under `initiatives/`, no `CLAUDE.md`, no
   `.feature-dev/`.
 - Propose in your final report the owner's hand checklist (where, then what to see; about
