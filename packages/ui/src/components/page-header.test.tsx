@@ -5,7 +5,7 @@ import { render } from "../test/render";
 
 import { PageHeader } from "./page-header";
 
-const CLIPPED_TITLE_LINE_HEIGHT = "1.2";
+const CLIPPED_TITLE_LINE_HEIGHT = "1.3";
 const INPUT_SCOPED_SELECTOR_SUFFIX = " .MuiInputBase-input";
 const LINE_HEIGHT_PROPERTY = "line-height";
 

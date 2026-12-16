@@ -8,7 +8,7 @@ import Link from "next/link";
 
 import { InlineEditText } from "./inline-edit-text";
 
-const CLIPPED_TITLE_LINE_HEIGHT = 1.2;
+const CLIPPED_TITLE_LINE_HEIGHT = 1.3;
 
 export type PageHeaderProps = {
   title: string;
