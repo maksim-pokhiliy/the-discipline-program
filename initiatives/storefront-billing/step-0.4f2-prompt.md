@@ -206,8 +206,10 @@ stays English.
   `prefers-reduced-motion`. A required field of the contact page form left empty shows its
   line under the field, as the lead form does. The message field of both forms shows a
   counter in its helper line from 1,800 characters ("1 950 / 2 000": the count and the
-  limit, digits only, grouped for the page's language by `Intl.NumberFormat`), so a long
-  pasted message is never cut silently; it needs no string.
+  limit, digits only, grouped for the page's language by `Intl.NumberFormat`); it needs no
+  string. A paste longer than the limit is cut by the field at 2,000 characters and the
+  counter then stands at the limit ("2 000 / 2 000"): that full counter is the design's only
+  sign of the cut, as the canvas prototype has it, and no message is added for it.
   Decided with no new string: the X button of the program dialog and of the lead form is
   named by the section's `modalDismissLabel` (the shared `BaseModal` takes the name as a prop
   and keeps its default for the admin and the platform); a form whose request fails shows its
@@ -317,7 +319,9 @@ rules (`marketing-only-cms-backend`; `@repo/ui` imports no contracts).
   nothing the second time and never overwrites a stored word; a contact page form in `uk`
   with its required fields empty and its request failed shows no English text; the loading
   state has no visible text and a status region named by the section's label; the message
-  counter is absent at 1,799 characters and present at 1,800, in the page's grouping.
+  counter is absent at 1,799 characters and present at 1,800, in the page's grouping; a
+  paste of 2,001 characters leaves 2,000 in the field with the counter at the limit, in
+  both forms.
 - The branch's file list holds no file under `initiatives/`, no `CLAUDE.md`, no
   `.feature-dev/`.
 - Propose in your final report the owner's hand checklist (where, then what to see; about

@@ -24,7 +24,8 @@ reaches the page is the centre of this leg (S2).
 One branch, these deliverables:
 
 1. Inter as the text family, Science Gothic at width 50 as the display family, in the
-   loader of `packages/mui/src/fonts/`, with the Latin and Cyrillic subsets preloaded.
+   loader of `packages/mui/src/fonts/`, with the Latin and Cyrillic subsets preloaded (and
+   the subset that holds the hryvnia sign, if the gate rules so under S4).
 2. The display family loaded from width-50 font files kept in the repository, with its
    licence text.
 3. The titles that clip on one line at line height 1.3.
@@ -135,8 +136,9 @@ language button (0.4f2); anything of the site's localization; the choice of the 
   with a proof on the installed `next`, and show that it holds all of these:
   - every existing use keeps reading what it reads: one `--font-display`, no change in the
     six direct uses or in the theme's variants, and no `font-stretch` anywhere;
-  - `latin` and `cyrillic` are preloaded and the other subsets load on demand by
-    `unicode-range`, as the Google loader does it, or you say what is given up and why;
+  - `latin` and `cyrillic` are preloaded, with the one subset S4 may add, and the other
+    subsets load on demand by `unicode-range`, as the Google loader does it, or you say
+    what is given up and why;
   - weights 600, 700 and 800 set as real weights, never synthesized;
   - `display: swap`, and an adjusted fallback face whose values you show from the build;
   - the family name in `font-stacks.ts` still names something a browser can match, or the
@@ -154,7 +156,9 @@ language button (0.4f2); anything of the site's localization; the choice of the 
 - **S4 — the hryvnia sign.** Say at the gate which family sets a price on the storefront
   card, in the program dialog and in the admin, and what it costs to preload the subset
   that holds the sign for that family with the files of S1 and S2. Recommend; the planner
-  rules.
+  rules. The ruling fixes the preloaded subsets of each family: `latin` and `cyrillic`, and
+  for the family that sets prices one more subset if the gate adds it. That list, per
+  family, is what S1, S2 and the guard of S7 hold.
 - **S5 — Storybook.** It shows the same pairing at the same width. Bring to the gate
   whether its head asks Google for the pinned width (`Science+Gothic:wdth,wght@50,600..800`,
   whose face is declared at width 50) or serves the repository's files, and show by
@@ -168,8 +172,9 @@ language button (0.4f2); anything of the site's localization; the choice of the 
 - **S7 — the swap surface and its guard.** State at the gate the closed list of files that
   name either family after this leg (the loader, `font-stacks.ts`, Storybook's head, and
   what S2 adds). `font-swap-surface.test.ts` is rewritten for the new shape and keeps every
-  guarantee it has: exactly two roles, each bound to its variable and loaded once; `latin`
-  and `cyrillic` preloaded and no other; `display: "swap"`; Storybook on the same two
+  guarantee it has: exactly two roles, each bound to its variable and loaded once; each
+  family preloading exactly the subsets the gate ruled under S4 and no other;
+  `display: "swap"`; Storybook on the same two
   families; no source outside the surface names either; a swap of one file without the
   others is red. It stays green on both runners (`--project ui` and the ui package's own
   script, which resolve different jsdom versions). If your mechanism binds more than two
@@ -234,7 +239,8 @@ leg left it).
   as a family name and `Science Gothic` only in the files of S7's list and in prose
   (READMEs, the licence text).
 - Tests that must exist, each shown red under a named mutant: the guard's guarantees of S7,
-  one mutant each (a family renamed in one swap file only; a third subset preloaded;
+  one mutant each (a family renamed in one swap file only; a subset outside the ruled list
+  preloaded, and a ruled one dropped;
   `display` changed; a role's variable renamed; Storybook asking for another family or
   another width); the three clipped titles at 1.3 (mutant: one back to 1.2); the floor test
   still red with `h1` at 1.
