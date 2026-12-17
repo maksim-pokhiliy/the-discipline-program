@@ -111,6 +111,41 @@ Concurrency: newer pushes to the same ref cancel in-flight runs.
 
 The test job uses a local Postgres container (not the Neon dev database) for isolation and determinism.
 
+## Releasing to production
+
+The three Vercel projects are not connected to the repository (since 2026-11-30): a push builds
+nothing, and Redeploy in the dashboard rebuilds the commit that is already live. A release is three
+CLI deployments from a clean clone of `main`, one app at a time.
+
+1. **Clone; never deploy from a working tree.** The CLI uploads whatever is on disk, untracked and
+   gitignored files included. It skips only what `.vercelignore` matches and its own fixed list,
+   which holds `.env.local` and `.env.*.local` but not a plain `.env`.
+
+   ```bash
+   git clone --depth 1 --branch main https://github.com/maksim-pokhiliy/the-discipline-program.git release
+   cd release
+   ```
+
+2. **Deploy each project from the clone's root.** The project's Root Directory setting picks the
+   app. The project id is on the project's settings page and the team id on the team's; both are
+   also in `apps/<app>/.vercel/project.json` of a checkout that was linked once. Adding `--dry` lists the files that would be uploaded and
+   creates nothing.
+
+   ```bash
+   VERCEL_ORG_ID=<team id> VERCEL_PROJECT_ID=<project id> vercel deploy --prod --yes
+   ```
+
+3. **Order: admin, marketing, platform.** The platform goes last because the apex serves the iOS
+   app from it. Check `/api/version` and `/api/ready` on the app's host before starting the next
+   one. The CLI sends the clone's Git metadata and Vercel fills `VERCEL_GIT_COMMIT_SHA` from it, so
+   the version endpoint names the commit of the clone.
+
+Choosing the project by the two variables skips the CLI's link step. The CLI connects a repository
+only when it creates a new project, so these deployments leave the projects unconnected.
+
+Migrations are separate: the `db-migrate` workflow applies them
+(`docs/runbooks/db-migrate-dispatch.md`).
+
 ## Rollback procedure
 
 ### Vercel instant rollback
@@ -122,6 +157,10 @@ Vercel keeps every deployment immutable. To roll back:
 3. Click the three-dot menu and select "Promote to Production".
 
 This is instant (seconds, not minutes) — no rebuild required.
+
+On the Hobby plan only the previous production deployment can be restored this way, and after a
+rollback Vercel stops assigning the production domains to new deployments until one is promoted
+(Vercel's documentation, read 2026-12-17; not tried here).
 
 ### Database rollback
 
