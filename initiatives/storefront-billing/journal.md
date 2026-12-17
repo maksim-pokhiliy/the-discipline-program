@@ -1068,3 +1068,9 @@ Production's `offer:terms` is empty, the round-2 brief draws the page with place
 - **Deviation, stated:** the release was the owner's to start by hand; he handed it to the planner in words, so it ran here. The recipe went into `docs/DEPLOY.md`, because 0.4f2, 0.4f3 and 0.4g will need it.
 - **Not checked:** the admin behind sign-in (SB-28). Two requests came back with no HTTP answer and answered on every repeat: unexplained, on the client side.
 - **Next:** 0.4f2 on his word; the mode is asked again.
+
+## 2026-12-17 — the owner looked at the production hosts himself; the initiative holds until his word (claude)
+
+- **His words:** «проверил на хостах - всё отлично. пока стоим на месте, для следующего шага скоро вернусь». They name no page, so they are recorded as said: the look in a browser on production is his and it passed.
+- **Where this leaves 0.4f1:** nothing is owed. Production serves `ae6414b22`, and `main` differs from it by docs only.
+- **Next:** 0.4f2 on his word. Two things are asked of him then: the mode of the run, and which founder name is right for the structured data (SB-127).
