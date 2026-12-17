@@ -1058,3 +1058,13 @@ Production's `offer:terms` is empty, the round-2 brief draws the page with place
 - **He left the step's remaining merges to the planner** («я закругляюсь, мержи пожалуйста пулл реквесты сам - и в дев, и в прод, и все доки если нужно будет - по готовности, я вернусь завтра и запущу сборку на Vercel»).
 - **The licence text's byte pin** got its Git attribute in the same pull request as this record, by the planner's hand (one line of Git configuration; a leg would have cost more than it protects), proved on two clones with `core.autocrlf=true`.
 - **Next:** the production check on his word that the builds finished, then 0.4f2 on his word.
+
+## 2026-12-17 — P0.4f1 released from the CLI on the owner's word; the production check passed (claude)
+
+- **His word:** «сделай пожалуйста деплой отсюда через CLI». The evening before, the automated review of #501 had pointed out that a dashboard build cannot take a new commit while the projects have no Git link, and the planner had laid out the two ways.
+- **Before anything was written to production:** the CLI's code was read for what it uploads (everything on disk but a fixed list, so the release went from a fresh clone and never from the working tree), for whether it connects a repository on its own (only when it creates a project) and for its dry run (`--dry`: 3,073 files, 41.7 MB). The apps' `vercel.json` hold nothing the team's present plan refuses: one region, one daily cron, no function limit set in code.
+- **The release:** admin, marketing, platform, one at a time from the clone of `ae6414b22`, each checked on its host before the next. Each build took about a minute.
+- **The check:** the commit and readiness on the three hosts; the same five font files, 143,032 bytes, the display files the repository's bytes; the sitemap's URLs; the test coach, the test athlete and the iOS API compared with a run on the old platform deployment minutes before (no difference but the commit and the fonts); no error in the runtime logs.
+- **Deviation, stated:** the release was the owner's to start by hand; he handed it to the planner in words, so it ran here. The recipe went into `docs/DEPLOY.md`, because 0.4f2, 0.4f3 and 0.4g will need it.
+- **Not checked:** the admin behind sign-in (SB-28). Two requests came back with no HTTP answer and answered on every repeat: unexplained, on the client side.
+- **Next:** 0.4f2 on his word; the mode is asked again.
