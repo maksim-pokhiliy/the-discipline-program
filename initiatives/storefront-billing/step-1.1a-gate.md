@@ -11,4 +11,19 @@
 ## What went out on it
 
 - #504, `chore/local-db-port`: the local database on port 5460. Merged 2026-12-22 as `a693b5cf9`.
-- The step's docs, first batch: the prompt, this record, the board, D-7 amended, SB-129.
+- #505, the step's docs, first batch: the prompt, this record, the board, D-7 amended, SB-129. Merged 2026-12-22 as `05915daf0`.
+- The step's docs, second batch: the plan gate below, D-25, SB-130 to SB-132, `domain-model.md` §2 and §3.
+
+## The plan gate, 2026-12-22
+
+The design and the plan are ratified as written: one pull request, 13 tasks. The roster was whole: one agent for the research, one for the design and the plan. The rulings, all the planner's:
+
+- **The state machine** is ratified with the designer's readings (D-25). The money questions it leaves open are SB-130 and SB-131, and nothing in 1.1a waits for them.
+- **Fence extension:** `apps/platform/src/lib/components/{subscription-wall.tsx,subscription-wall.constants.ts,index.ts}`, the platform's home for screen parts shared by modules.
+- **The records page stays as it is** (D-11 Q12); the edge is SB-132.
+- **A query-count test changes on purpose:** an open session is read with two `session.findUnique` in place of one, because access is decided before the content is loaded. A closed one keeps one.
+- **The contract keeps the tree working:** both server builders answer `access: OPEN` from the contract commit on, and each consumer gets the smallest narrowing that compiles.
+- **"No `blur`"** reads as "the diff adds none": the completion bar's backdrop has one already and hides no program.
+- **The two shapes of today's 404** stay, one for the read and one for the writes.
+- **Type checks in the fence** run with `NODE_OPTIONS=--max-old-space-size=2560`; `platform` does not fit the default heap there.
+- **New words on the screen**, open to the owner's veto: "Subscription inactive"; "Access to this program is paused. Your profile and records are still available."; "Inactive" on the closed plan's card, "<plan title> · Inactive" on its pill; "<n> active" counts open plans only; "Not saved. Your subscription is inactive."

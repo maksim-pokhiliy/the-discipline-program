@@ -1090,3 +1090,8 @@ Production's `offer:terms` is empty, the round-2 brief draws the page with place
 - **The wall is the server's.** He asked for the paywall to be real and not a blur over delivered content; that is rule R1 of the prompt. D-7 is amended: a lapse never edits the enrollment. The planner added SB-129 on the way: an enrollment the coach makes by hand has no end.
 - **Production was counted (read only).** No subscription, no transaction, no product binding; 11 active and 3 paused enrollments, none with a subscription. The release of 1.1a closes nobody.
 - **The run.** Mode full, stock. The go-aheads are quoted in `step-1.1a-gate.md`.
+
+## 2026-12-22 — 1.1a: the plan gate (claude)
+
+- **Ratified by the planner**, rulings in `step-1.1a-gate.md`, the state machine's readings in D-25. The research found what the prompt had missed: on a phone a closed plan would have left the athlete with no title and no way to another plan, and a refused write would have left the program on the screen.
+- **Left for the owner:** a payment that arrives too late (SB-130) and a payment on a subscription that still lives (SB-131), both before the steps that move money.

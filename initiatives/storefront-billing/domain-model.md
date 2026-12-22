@@ -41,22 +41,24 @@ Decided in step 0.3 (`step-0.3-prompt.md`, D-15..D-18): the exact indexes; the m
 ACTIVE ──(renewal declined)──► PAST_DUE ──(paid within grace)──► ACTIVE
 PAST_DUE ──(graceEndsAt passed)──► EXPIRED
 ACTIVE ──(athlete cancels)──► CANCELED   (canceledAt set; provider canceled at once; access to currentPeriodEnd)
+PAST_DUE ──(athlete cancels)──► CANCELED (currentPeriodEnd is already past, so access ends at once)
+CANCELED ──(currentPeriodEnd passed)──► EXPIRED
 ACTIVE(one-off, autoRenew=false) ──(currentPeriodEnd passed)──► EXPIRED
 CANCELED | EXPIRED ──(new purchase of the same product)──► ACTIVE (same row, new period)   // one row per (user, product)
 MANUAL: created ACTIVE with currentPeriodEnd = the grant's end; expires like a one-off.
 ```
 
-Access window = `currentPeriodEnd` (+ grace while PAST_DUE). Grace = 2 days (D-11 Q4, Denys 2026-09-24).
+Access window = `currentPeriodEnd` (+ grace while PAST_DUE). Grace = 2 days (D-11 Q4, Denys 2026-09-24), 48 hours from the declined charge. Every pair of state and event without an arrow is refused; the four kinds of refusal and the dates each transition sets are D-25.
 
 ## 3. Access resolution (D-7) — the only cross-context door
 
 `authz/resolveEnrollmentAccess(enrollment) → OPEN | CLOSED`:
 
-- enrollment not `ACTIVE` → CLOSED (existing LMS law).
+- An enrollment that is not `ACTIVE`, or is removed, never reaches the gate: the plan is absent from the timetable and a session answers 404, as before.
 - `subscriptionId = null` → OPEN (coach-granted; pre-cutover rows and explicit coach grants).
 - subscription `ACTIVE` and auto-renewing → OPEN · `ACTIVE` without auto-renewal and `now < currentPeriodEnd` → OPEN · `PAST_DUE` and `now < graceEndsAt` → OPEN · `CANCELED` and `now < currentPeriodEnd` → OPEN · otherwise CLOSED. A lapse never edits the enrollment (D-7, amended 2026-12-22).
 
-Callers: `plan-timetable` (per enrollment: CLOSED enrollments render as a wall entry, not omitted), `session-detail` / `session-access` (CLOSED → the wall reason, not 404), the iOS shim `GET /program` (link → plan → this identity's enrollment → OPEN: the real day · CLOSED: the text day (D-8) · no enrollment on the linked plan: OPEN until the 4.1 grant, SB-11). Coaches / head coaches / admins are never gated.
+Callers: `plan-timetable` (per enrollment: CLOSED enrollments render as a wall entry, not omitted), `session-detail` / `session-access` (CLOSED → the wall reason, not 404), the iOS shim `GET /program` (link → plan → this identity's enrollment → OPEN: the real day · CLOSED: the text day (D-8) · no enrollment on the linked plan: OPEN until the 4.1 grant, SB-11). The coach's and the admin's own surfaces never call the gate; it asks for no role, so a coach who rides a plan is an athlete there.
 
 ## 4. Purchase flows
 
