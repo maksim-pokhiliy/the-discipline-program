@@ -46,6 +46,13 @@ export const PlanTimetableBoard = ({ plans }: PlanTimetableBoardProps): ReactEle
   const [viewedWeekByPlan, setViewedWeekByPlan] = useState<Record<string, number>>({});
 
   const selectedPlan = resolveSelectedPlan(plans, selectedPlanId);
+  const isClosedDefault =
+    selectedPlan?.access === EnrollmentAccess.CLOSED && selectedPlan.planId !== selectedPlanId;
+  const heldPlanId = selectedPlan === undefined || isClosedDefault ? null : selectedPlan.planId;
+
+  if (heldPlanId !== selectedPlanId) {
+    setSelectedPlanId(heldPlanId);
+  }
 
   if (selectedPlan === undefined) {
     return null;
