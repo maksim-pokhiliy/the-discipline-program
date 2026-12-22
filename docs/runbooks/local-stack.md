@@ -8,7 +8,7 @@ commented-out lines in the env files and the `db-migrate.yml` workflow (ADR-0042
 ## What the stack is
 
 - `docker-compose.yml` at the repo root, compose project `tdp-platform`, one service: `db`,
-  `postgres:17-alpine`, container `tdp-platform-db`, bound to `127.0.0.1:5432`, data in the named
+  `postgres:17-alpine`, container `tdp-platform-db`, bound to `127.0.0.1:5460`, data in the named
   volume `tdp-platform_db-data`, memory capped at 512 MB.
 - Three databases, created on the first boot by `docker/db/init/01-databases.sql`:
   - `tdp` — the dev servers and every manual test;
@@ -34,8 +34,8 @@ line commented above the local one — that is the only way back to reading prev
 `pnpm dev`, or one app at a time.
 
 ```
-DATABASE_URL="postgres://postgres:postgres@localhost:5432/tdp"
-SHADOW_DATABASE_URL="postgres://postgres:postgres@localhost:5432/tdp_shadow"
+DATABASE_URL="postgres://postgres:postgres@localhost:5460/tdp"
+SHADOW_DATABASE_URL="postgres://postgres:postgres@localhost:5460/tdp_shadow"
 ```
 
 Who can sign in after the seed:
@@ -74,10 +74,10 @@ both refuse to override a variable that is already exported, so a task can never
 Measured 2026-09-29 on the owner's WSL box: `task test:api` = 173 files / 2090 tests in about 2 min 30 s
 (2 min 08 s before the residue guard of SB-20). The same suite took about ten minutes against dev Neon.
 
-A port clash (`5432` already bound) is solved by `task stack:up TDP_DB_PORT=5433`; pass the same
+A port clash (`5460` already bound) is solved by `task stack:up TDP_DB_PORT=5461`; pass the same
 value to `task stack:env` and every other `stack:*` task, and to `task test:api`. The variable goes
-AFTER the task name: a Taskfile variable outranks the environment, so `TDP_DB_PORT=5433 task …`
-silently keeps 5432 (verified 2026-09-28). The compose file receives the value from the task.
+AFTER the task name: a Taskfile variable outranks the environment, so `TDP_DB_PORT=5461 task …`
+silently keeps 5460 (verified 2026-09-28). The compose file receives the value from the task.
 
 ## Writing an api-server test
 
@@ -136,7 +136,7 @@ SQL (a guard, a data conversion) starts from the non-interactive diff instead:
 pnpm --filter @repo/api-server exec prisma migrate diff \
   --from-migrations prisma/migrations \
   --to-schema-datamodel prisma/schema.prisma \
-  --shadow-database-url postgres://postgres:postgres@localhost:5432/tdp_shadow \
+  --shadow-database-url postgres://postgres:postgres@localhost:5460/tdp_shadow \
   --script
 ```
 
@@ -170,7 +170,7 @@ docker compose exec -T db createdb -U postgres prod_snap
 docker compose exec -T db pg_restore -U postgres -d prod_snap --no-owner --no-privileges < ~/tdp-prod-$(date +%F).dump
 # rehearse the pending migration on a CLONE, so the snapshot stays reusable
 docker compose exec -T db createdb -U postgres -T prod_snap rehearsal
-DATABASE_URL=postgres://postgres:postgres@localhost:5432/rehearsal pnpm db:deploy
+DATABASE_URL=postgres://postgres:postgres@localhost:5460/rehearsal pnpm db:deploy
 docker compose exec -T db dropdb -U postgres rehearsal
 ```
 
@@ -210,7 +210,7 @@ server on 4711 needs a public HTTPS address. `cloudflared` (installed 2026-09-25
 
 ## Troubleshooting
 
-- **`docker compose up` fails to bind 5432** — something else owns the port; use `task stack:up TDP_DB_PORT=<port>`.
+- **`docker compose up` fails to bind 5460** — something else owns the port; use `task stack:up TDP_DB_PORT=<port>`.
 - **A dev port is taken** — the apps listen on 4710 (marketing), 4711 (platform), 4712 (admin) and
   4713 (storybook), moved off 3000-3002 and 6006 on 2026-11-03 because other projects on this box
   bind those. The block avoids the common dev-tool defaults, sits below this box's Linux ephemeral

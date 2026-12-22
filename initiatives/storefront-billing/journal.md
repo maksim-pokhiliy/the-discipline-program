@@ -1074,3 +1074,12 @@ Production's `offer:terms` is empty, the round-2 brief draws the page with place
 - **His words:** «проверил на хостах - всё отлично. пока стоим на месте, для следующего шага скоро вернусь». They name no page, so they are recorded as said: the look in a browser on production is his and it passed.
 - **Where this leaves 0.4f1:** nothing is owed. Production serves `ae6414b22`, and `main` differs from it by docs only.
 - **Next:** 0.4f2 on his word. Two things are asked of him then: the mode of the run, and which founder name is right for the structured data (SB-127).
+
+## 2026-12-22 — the first run on Ubuntu, the database port, and Denys's news of 2026-12-12 (claude)
+
+- **Ubuntu.** The project had never run there: no dependencies, no container, no local data. The owner's word: dependencies, ports and the local stack are an engineer's work and are never a question on this machine (now a line of `CLAUDE.md`).
+- **Port 5460.** 5432 is taken by another project's Postgres that starts with Docker. The default moved in `taskfile.dist.yml`, `docker-compose.yml`, `.env.example` and `docs/runbooks/local-stack.md`, and in the local env files. CI keeps 5432 inside its own runner, and the test files that spell 5432 only parse addresses.
+- **The local data.** Migrations into `tdp` and `tdp_test`, the seed, the demo athlete, then the saved content and training scripts. They expected products made by hand, so `bootstrap.ts` beside them now creates Ukrainian and the three products. `prod_snap` and its dump were not carried over.
+- **The first start.** The three apps answer on the new database. The very first start of marketing, cold and beside the other two, answered 404 on every route until it was stopped; four later starts (alone and through `pnpm dev`, cold and warm) answered 200. The cause is not known; a restart is the cure if it comes back.
+- **Denys, 2026-12-12 (forwarded by the owner today).** Monobank connected tokenization on his terminal, working 48 hours later, and pointed at its native subscriptions for recurring charges (SB-112). He filled the requisites in the production admin and left the email empty: he does not want his own there and asks whether the site has one. It has none (SB-4).
+- **The order of steps.** The planner recommends P1 before 0.4f2: D-12's Ukrainian pages were first for the bank's sake, and the acquiring was connected on 2026-11-24 without them. Ruled the same day: «да, погнали P1».

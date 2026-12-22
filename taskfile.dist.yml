@@ -1,7 +1,7 @@
 version: "3"
 
 vars:
-  TDP_DB_PORT: "5432"
+  TDP_DB_PORT: "5460"
   TDP_DB_URL: "postgres://postgres:postgres@localhost:{{.TDP_DB_PORT}}/tdp"
   TDP_TEST_DB_URL: "postgres://postgres:postgres@localhost:{{.TDP_DB_PORT}}/tdp_test"
   TDP_SHADOW_DB_URL: "postgres://postgres:postgres@localhost:{{.TDP_DB_PORT}}/tdp_shadow"

@@ -330,8 +330,8 @@ rules (`marketing-only-cms-backend`; `@repo/ui` imports no contracts).
 ## Databases and the one server
 
 - **Your database is your own.** A throwaway Postgres container on a port of your choice
-  (not 5432, where the owner's local stack `tdp-platform-db` runs for his look at the fonts
-  step: never touch that container), migrated by `pnpm db:deploy` with the URL in the
+  (not 5460, where the owner's local stack `tdp-platform-db` runs, and not 5432, which is
+  another project's Postgres: never touch either container), migrated by `pnpm db:deploy` with the URL in the
   command's environment; the api-server suite runs against it
   (`DATABASE_URL=<your test url> pnpm --filter @repo/api-server test`, serial). Remove the
   container and its volume before your final report.
