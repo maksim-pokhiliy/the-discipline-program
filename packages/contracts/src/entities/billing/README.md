@@ -27,16 +27,16 @@ Ids are cuids and dates are `Date` objects. The schemas are response shapes: the
 
 Step numbers follow `initiatives/storefront-billing/plan.md`.
 
-- **1.1 and 1.2**: request and response schemas for start purchase, cancel and my subscriptions. The subscription state machine and the webhook ledger run inside api-server; this folder only carries the shapes the apps exchange with them.
+- **1.1b and 1.2**: request and response schemas for start purchase, cancel and my subscriptions. The subscription state machine and the webhook ledger run inside api-server; this folder only carries the shapes the apps exchange with them.
 - **3.1 and 3.2**: the admin shapes (plan bindings, prices, `MANUAL` grants) and the payment state the coach roster reads.
 
-Access, open or closed per enrollment, is resolved by the gate in `api-server/src/authz/` from step 1.1. LMS and Coaching contracts may not import from this folder, so any shape they share with Billing goes to `src/common/`, as the period and `Currency` did.
+Access, open or closed per enrollment, is resolved by the gate in `api-server/src/authz/enrollment-access.ts`; its answer, `EnrollmentAccess`, is an LMS contract in `lms/plan-enrollment/`. LMS and Coaching contracts may not import from this folder, so any shape they share with Billing goes to `src/common/`, as the period and `Currency` did.
 
 ## Related work
 
 - `docs/BOUNDED-CONTEXTS.md` (section 5) is the canonical record of the Billing model and its invariants.
 - ADR-0044 sets the current product decisions and supersedes ADR 0008 and ADR 0014; ADR 0036 covers the `Idempotency-Key` every billing mutation carries.
 - `packages/api-server/src/infrastructure/payment/README.md` describes the payment port and its Monobank adapter, and `packages/api-server/src/endpoints/billing/README.md` the endpoints that will use them.
-- `initiatives/storefront-billing/domain-model.md` sketches the subscription state machine, access resolution and purchase flows the later steps build.
+- `initiatives/storefront-billing/domain-model.md` sketches the subscription state machine and access resolution, both built in step 1.1a, and the purchase flows the later steps build.
 
 **Do not put non-Billing contracts here.** If you have a CMS product contract, it lives in `cms/product/`. If you have a user contract, it lives in `iam/user/`. Billing is exclusively payment-adjacent domain data.
