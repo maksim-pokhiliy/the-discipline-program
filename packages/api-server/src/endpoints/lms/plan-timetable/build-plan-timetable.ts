@@ -212,12 +212,10 @@ export const buildPlanTimetable = ({
   const todayMonday = weekMondayOfUtc(todayUtc);
 
   return {
-    plans: plans.map((plan) => {
-      if (plan.access === EnrollmentAccess.CLOSED) {
-        throw new Error("buildPlanTimetable is not implemented for a closed plan");
-      }
-
-      return buildOpenPlan(plan, performedSessionIds, todayMonday, todayUtc);
-    }),
+    plans: plans.map((plan) =>
+      plan.access === EnrollmentAccess.OPEN
+        ? buildOpenPlan(plan, performedSessionIds, todayMonday, todayUtc)
+        : { access: plan.access, planId: plan.planId, planTitle: plan.planTitle },
+    ),
   };
 };

@@ -23,14 +23,6 @@ export const timetableWeekInclude = {
   },
 } satisfies Prisma.WeekInclude;
 
-export const timetableInclude = {
-  plan: {
-    include: {
-      weeks: { orderBy: { startDate: "asc" }, include: timetableWeekInclude },
-    },
-  },
-} satisfies Prisma.PlanEnrollmentInclude;
-
 export type TimetableEnrollment = Prisma.PlanEnrollmentGetPayload<{
   select: typeof timetableEnrollmentSelect;
 }>;
