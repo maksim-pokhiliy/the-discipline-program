@@ -12,7 +12,8 @@
 
 - #504, `chore/local-db-port`: the local database on port 5460. Merged 2026-12-22 as `a693b5cf9`.
 - #505, the step's docs, first batch: the prompt, this record, the board, D-7 amended, SB-129. Merged 2026-12-22 as `05915daf0`.
-- The step's docs, second batch: the plan gate below, D-25, SB-130 to SB-132, `domain-model.md` §2 and §3.
+- The step's docs, second batch: the plan gate below, D-25, SB-130 to SB-132, `domain-model.md` §2 and §3. Merged 2026-12-22 as `a38f4ff47` (#506).
+- The step's docs, third batch: the spec tests, the first review and its rulings below, D-25 amended, SB-131 widened, SB-133 to SB-135.
 
 ## The plan gate, 2026-12-22
 
@@ -27,3 +28,61 @@ The design and the plan are ratified as written: one pull request, 13 tasks. The
 - **The two shapes of today's 404** stay, one for the read and one for the writes.
 - **Type checks in the fence** run with `NODE_OPTIONS=--max-old-space-size=2560`; `platform` does not fit the default heap there.
 - **New words on the screen**, open to the owner's veto: "Subscription inactive"; "Access to this program is paused. Your profile and records are still available."; "Inactive" on the closed plan's card, "<plan title> · Inactive" on its pill; "<n> active" counts open plans only; "Not saved. Your subscription is inactive."
+
+## The contract and the spec tests, 2026-12-22
+
+- The contract is `186a0c3c4`: types, signatures and stubs, 31 files. The spec tests were written from the design before any code: `1543ede8c` (existing tests aligned) and `2430e8218` (new ones). On the contract 209 were red and 274 green; the planner repeated the run and got the same numbers.
+- The implementer may not edit them. It raised no point at the end of the implementation.
+- No test reaches the look on a real screen: the lock icon, the colours, the dots of a short plan, the closed plan's title on a phone. They are in the owner's checklist.
+
+## The first review, 2026-12-22
+
+Deep, on the whole branch. The server gate, both reads, both writes and the state machine held; four small defects of the timetable board were fixed, each with a test that is red without its fix. 39 candidates before the cap, 13 reported by the lenses, 11 distinct, 10 of 12 checked claims confirmed; the breaker added two holes in the spec tests and three findings of its own. The planner's rulings on what the review left open:
+
+- **The plan on the screen stays on the screen.** An open plan the athlete is reading stays selected until he picks another one or it leaves the list. If it closes under him, the wall stands in its place. The design let the board move to another open plan without a word. Under the owner's veto.
+- **A payment that answers `STALE` is settled by the ledger**, never dropped (D-25, amended).
+- **An offline page keeps the program that is already on it** until the athlete is back online. A refetch that fails online replaces it with "Failed to load data".
+- **Two spec tests were too weak** and were rewritten by their author: one did not depend on the server's clock, the other would have let two open plans mix their weeks.
+- **Fence extension, Markdown only:** `README.md`, `apps/platform/README.md`, `docs/DEPLOY.md`, `docs/adr/0025-code-quality-deferred-decisions.md`, and the READMEs of `infrastructure/payment`, `entities/billing` and `packages/env`. One sentence there became false with this step; the rest names the step after its split.
+- To the ledger: SB-133, SB-134, SB-135.
+
+## The second review, 2026-12-22
+
+Deep, by a reviewer with no part in the code, on the branch after the first review's fixes. No content of a closed plan left the server in any of its attacks: bodies, headers, HTML and logs over HTTP, writes in parallel, the exact instants of a boundary, 30,000 random lives of a subscription against a model of its own. 41 candidates before any cap, 17 reported, 16 distinct; 66 mutations, 62 red, and none of the four survivors is a hole. The planner's rulings:
+
+- **A refused write makes every session in the browser's cache stale**, not only the one he wrote to. Until then "Back" to another session of the same plan showed it from the cache for up to 30 seconds, without a request; its bytes had been sent while he was entitled. What stays: the old page can be painted until the answer comes.
+- **What a closed plan loads is held by tests**: nothing of its program is read from the database, not only absent from the answer. The code did that already.
+- **The boarding rule** is held by a test for an athlete whose past is not hidden, the default.
+- **A refetch that fails online** loses the plan the board held, as before the step. No change.
+- To the ledger: SB-136 (the coach's alarm about a closed athlete), SB-137, SB-138; SB-39 takes two comments of `.env.example`.
+
+## The handoff, 2026-12-22
+
+**Branch** `feat/storefront-billing-access-gate`, HEAD `af1cbbec4`, one pull request into `main`. The go-ahead given ahead is used for it: the push and the pull request; the merge is the owner's, and a release to production is asked for apart.
+
+**Verified by the planner at that HEAD:** dependency rules, formatting, lint and types of every changed package without a cache, all unit suites, the whole `api-server` suite (3216), the platform build with no billing variable set, the 499 spec tests by file with none skipped, the 32 frozen files unchanged. The built platform was started on the local database and walked in a browser at 1280 and 390 px: a closed plan's timetable answer is its title and nothing else, a refused write stores nothing.
+
+**Not run:** the iOS tests that compare our answers with the old backend, which no longer runs on this machine, and the demo stand's probe, whose plan is archived here. The step touches no code of the iOS API; the import probe ran, 13 of 13.
+
+**The local stack.** `pnpm dev:platform` on this branch, http://localhost:4711/athlete. The athletes share the demo password of the Taskfile (`TDP_DEMO_PASSWORD`). The data and the two switches lie in `.feature-dev/1797955405/hand-check/` (`seed.sql`, `close.sql`, `open.sql`), run with `docker exec -i tdp-platform-db psql -U postgres -d tdp < <file>`.
+
+| Account (`@thedisciplineprogram.com`) | What he has                       |
+| ------------------------------------- | --------------------------------- |
+| `demo-athlete`                        | one open plan and one closed plan |
+| `local-athlete-yivha`                 | one closed plan                   |
+| `local-athlete-asa`                   | one plan in the grace period      |
+| `local-athlete-ihor`                  | one plan without a subscription   |
+
+**The checklist:**
+
+- [ ] `demo-athlete`, desktop: the timetable opens on the open plan; the closed one has a lock and "Inactive"; "1 active".
+- [ ] The same, pick the closed plan: its title and the wall; no weeks, no days.
+- [ ] The same at phone width: the title above the row of plans, the wall below; the row scrolls sideways and does not jump back.
+- [ ] `/athlete/session/cmxyu9zcv00q8qas89tjrde1j` as `demo-athlete`: the title, the way back, the wall.
+- [ ] `local-athlete-yivha`: the wall at once; records and profile open as usual.
+- [ ] `local-athlete-asa`: everything opens as usual.
+- [ ] The same athlete, a session on the screen, run `close.sql`, press "Mark Completed": "Not saved. Your subscription is inactive.", then the wall.
+- [ ] Run `open.sql`, open the timetable, run `close.sql`, come back to the tab after 30 seconds: the wall stands in place of the same plan.
+- [ ] `local-athlete-ihor`: nothing has changed for him.
+
+**Under his veto:** the words listed at the plan gate, and the rule that the plan on the screen stays on the screen.

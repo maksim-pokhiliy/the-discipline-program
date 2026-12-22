@@ -1095,3 +1095,11 @@ Production's `offer:terms` is empty, the round-2 brief draws the page with place
 
 - **Ratified by the planner**, rulings in `step-1.1a-gate.md`, the state machine's readings in D-25. The research found what the prompt had missed: on a phone a closed plan would have left the athlete with no title and no way to another plan, and a refused write would have left the program on the screen.
 - **Left for the owner:** a payment that arrives too late (SB-130) and a payment on a subscription that still lives (SB-131), both before the steps that move money.
+
+## 2026-12-22 — 1.1a: built, reviewed twice, handed over (claude)
+
+- **The code.** Contract and spec tests first, then the implementation, a review with one fix pass, a second review by a reviewer with no part in the code, one last fix pass. The rulings and the numbers are in `step-1.1a-gate.md`.
+- **What the reviews changed.** The server held in both. The screen did not at first: the board could move to another plan by itself while the athlete was reading, the row of plans jumped back on a phone, and after a refusal another session of the same plan still opened from the browser's cache.
+- **What they left.** SB-133 to SB-138. The one that has a date is SB-136: a coach is told to chase an athlete who simply has not paid.
+- **Counts.** Points at the two boundaries: 4 and 0. Rulings between and after the reviews: 14, one of which the tester sent back with a point. Freeze violations: 0. Spec tests: 219 new, 280 aligned or preserved.
+- **A slip of the planner's own.** A ruling of the second review left an argument that nothing read; it was withdrawn and the argument removed before the handoff.
