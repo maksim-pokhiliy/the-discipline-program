@@ -2,6 +2,8 @@ import { type ReactElement } from "react";
 
 import { alpha, ButtonBase, Stack } from "@mui/material";
 
+import { type EnrollmentAccess } from "@repo/contracts/lms/plan-enrollment";
+
 import {
   FONT_WEIGHT_SEMI_BOLD,
   PILL_BORDER_ALPHA,
@@ -12,6 +14,7 @@ import {
 } from "../utils/plan-timetable.constants";
 
 export type PlanSwitcherItem = {
+  access: EnrollmentAccess;
   planId: string;
   planTitle: string;
 };

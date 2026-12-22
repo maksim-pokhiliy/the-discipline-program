@@ -6,6 +6,7 @@ import { Timeline } from "@mui/lab";
 import { Box, Divider, Stack, Typography } from "@mui/material";
 import { useRouter } from "next/navigation";
 
+import { EnrollmentAccess } from "@repo/contracts/lms/plan-enrollment";
 import { type PlanTimetableView } from "@repo/contracts/lms/plan-timetable";
 import { LAYOUT } from "@repo/shared";
 
@@ -45,11 +46,17 @@ export type PlanTimetableBoardProps = {
 const clampWeekIndex = (index: number, weekCount: number): number =>
   Math.min(Math.max(index, 0), Math.max(weekCount - 1, 0));
 
-export const PlanTimetableBoard = ({ plans }: PlanTimetableBoardProps): ReactElement | null => {
+export const PlanTimetableBoard = ({
+  plans: listedPlans,
+}: PlanTimetableBoardProps): ReactElement | null => {
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [viewedWeekByPlan, setViewedWeekByPlan] = useState<Record<string, number>>({});
   const todayRowRef = useRef<HTMLLIElement | null>(null);
 
+  const plans = useMemo(
+    () => listedPlans.filter((plan) => plan.access !== EnrollmentAccess.CLOSED),
+    [listedPlans],
+  );
   const defaultPlan = plans.find((plan) => plan.weeks.length > 0) ?? plans[0];
   const selectedPlan = plans.find((plan) => plan.planId === selectedPlanId) ?? defaultPlan;
   const todayWeekIndex = selectedPlan?.todayWeekIndex ?? null;
@@ -115,7 +122,12 @@ export const PlanTimetableBoard = ({ plans }: PlanTimetableBoardProps): ReactEle
   }, [selectedPlan, viewedIndex, todayWeekIndex, isViewingTodayWeek]);
 
   const planSwitcherItems = useMemo(
-    () => plans.map((plan) => ({ planId: plan.planId, planTitle: plan.planTitle })),
+    () =>
+      plans.map((plan) => ({
+        access: plan.access,
+        planId: plan.planId,
+        planTitle: plan.planTitle,
+      })),
     [plans],
   );
 

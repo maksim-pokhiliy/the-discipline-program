@@ -1,4 +1,4 @@
-import { EnrollmentStatus } from "@repo/contracts/lms/plan-enrollment";
+import { type EnrollmentAccess, EnrollmentStatus } from "@repo/contracts/lms/plan-enrollment";
 import { NotFoundError } from "@repo/errors";
 
 import { prisma } from "../../../db/client";
@@ -6,9 +6,20 @@ import { ENROLLMENT_STATUS_TO_PRISMA_MAP } from "../../../mappers/lms";
 
 import { sessionAbsoluteDateFromParts, weekMondayOfUtc } from "./date";
 
+export type SessionAccess = { access: EnrollmentAccess; planTitle: string };
+
+export const resolveSessionAccess = async (
+  _sessionId: string,
+  _userId: string,
+  _now: Date,
+): Promise<SessionAccess | null> => {
+  throw new Error("resolveSessionAccess is not implemented");
+};
+
 export const assertSessionReachableByAthlete = async (
   sessionId: string,
   userId: string,
+  _now: Date,
 ): Promise<void> => {
   const session = await prisma.session.findUnique({
     where: { id: sessionId },

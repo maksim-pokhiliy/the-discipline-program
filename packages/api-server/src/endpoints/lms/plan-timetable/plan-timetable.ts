@@ -1,4 +1,4 @@
-import { EnrollmentStatus } from "@repo/contracts/lms/plan-enrollment";
+import { EnrollmentAccess, EnrollmentStatus } from "@repo/contracts/lms/plan-enrollment";
 import { type PlanTimetableResponse } from "@repo/contracts/lms/plan-timetable";
 
 import { prisma } from "../../../db/client";
@@ -6,7 +6,7 @@ import { ENROLLMENT_STATUS_TO_PRISMA_MAP } from "../../../mappers/lms";
 import { findOrThrow } from "../../../utils";
 
 import { buildPlanTimetable } from "./build-plan-timetable";
-import { timetableInclude } from "./plan-timetable.types";
+import { timetableInclude, type TimetablePlan } from "./plan-timetable.types";
 
 export const lmsPlanTimetableApi = {
   getTimetable: async (userId: string): Promise<PlanTimetableResponse> => {
@@ -44,6 +44,17 @@ export const lmsPlanTimetableApi = {
 
     const performedSessionIds = new Set(performed.map((entry) => entry.sessionId));
 
-    return buildPlanTimetable({ enrollments, performedSessionIds, tz, now: new Date() });
+    const plans = enrollments.map(
+      (enrollment): TimetablePlan => ({
+        access: EnrollmentAccess.OPEN,
+        planId: enrollment.planId,
+        planTitle: enrollment.plan.name,
+        boardedAt: enrollment.boardedAt,
+        hidePastBeforeBoarding: enrollment.hidePastBeforeBoarding,
+        weeks: enrollment.plan.weeks,
+      }),
+    );
+
+    return buildPlanTimetable({ plans, performedSessionIds, tz, now: new Date() });
   },
 };

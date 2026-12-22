@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import { type RowView, type SessionDetailResponse } from "@repo/contracts/lms/session-detail";
+import { type OpenSessionDetailView, type RowView } from "@repo/contracts/lms/session-detail";
 
 import { platformKeys } from "@app/lib/api/keys";
 import { useAthleteProfile, useSwitchAthleteProfileLevel } from "@app/lib/hooks";
@@ -65,7 +65,7 @@ const EMPTY_SELECTIONS: Record<string, string> = {};
 const EMPTY_ROW_IDS: ReadonlySet<string> = new Set<string>();
 const EMPTY_DRAFT: LevelState = { selections: EMPTY_SELECTIONS, gender: null };
 
-export const useWeightSheet = (data: SessionDetailResponse): WeightSheet => {
+export const useWeightSheet = (data: OpenSessionDetailView): WeightSheet => {
   const { sessionId } = data.session;
   const { blocks } = data;
   const queryClient = useQueryClient();

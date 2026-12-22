@@ -1,6 +1,8 @@
 import { alpha, type Theme } from "@mui/material";
 
+import { EnrollmentAccess } from "@repo/contracts/lms/plan-enrollment";
 import {
+  type OpenPlanTimetableView,
   type PlanTimetableView,
   TimetableSlotStatus,
   type WeekTimetableView,
@@ -211,14 +213,22 @@ export const countWeekProgress = (week: WeekTimetableView): WeekProgress =>
     { done: 0, total: 0 },
   );
 
-export type PlanRailItem = {
-  planId: string;
-  title: string;
-  weekOf: string;
-  progressText: string;
-  barPct: number;
-  selected: boolean;
-};
+export type PlanRailItem =
+  | {
+      access: EnrollmentAccess.OPEN;
+      planId: string;
+      title: string;
+      weekOf: string;
+      progressText: string;
+      barPct: number;
+      selected: boolean;
+    }
+  | {
+      access: EnrollmentAccess.CLOSED;
+      planId: string;
+      title: string;
+      selected: boolean;
+    };
 
 export const buildPlanRailItems = (
   plans: PlanTimetableView[],
@@ -226,12 +236,17 @@ export const buildPlanRailItems = (
   selectedPlanId: string,
 ): PlanRailItem[] =>
   plans.map((plan) => {
+    if (plan.access === EnrollmentAccess.CLOSED) {
+      throw new Error("buildPlanRailItems is not implemented for a closed plan");
+    }
+
     const weekIndex =
       currentWeekByPlan[plan.planId] ?? plan.todayWeekIndex ?? plan.landingWeekIndex;
     const week = plan.weeks[weekIndex];
     const { done, total } = week ? countWeekProgress(week) : { done: 0, total: 0 };
 
     return {
+      access: EnrollmentAccess.OPEN,
       planId: plan.planId,
       title: plan.planTitle,
       weekOf: `Week ${weekIndex + FIRST_WEEK_LABEL_OFFSET} of ${plan.weeks.length}`,
@@ -251,7 +266,10 @@ export type WeeksNavItem = {
   selected: boolean;
 };
 
-export const buildWeeksNavItems = (plan: PlanTimetableView, viewedIndex: number): WeeksNavItem[] =>
+export const buildWeeksNavItems = (
+  plan: OpenPlanTimetableView,
+  viewedIndex: number,
+): WeeksNavItem[] =>
   plan.weeks.map((week) => {
     const { done, total } = countWeekProgress(week);
     const selected = week.index === viewedIndex;

@@ -2,7 +2,7 @@ import { type ReactElement } from "react";
 
 import { Box, Stack } from "@mui/material";
 
-import { type SessionDetailResponse } from "@repo/contracts/lms/session-detail";
+import { type OpenSessionDetailView } from "@repo/contracts/lms/session-detail";
 import { PageHeader } from "@repo/ui";
 
 import { formatCompletedDate } from "../utils/athlete-session-presentation";
@@ -25,7 +25,7 @@ import { SessionMetaHeader } from "./session-meta-header";
 import { WeightSourceSheet } from "./weight-source-sheet";
 
 export type SessionContentProps = {
-  data: SessionDetailResponse;
+  data: OpenSessionDetailView;
 };
 
 const BACK_HREF = "/athlete";

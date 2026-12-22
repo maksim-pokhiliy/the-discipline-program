@@ -2,6 +2,8 @@ import { type ReactElement } from "react";
 
 import { alpha, Box, ButtonBase, Stack, Typography } from "@mui/material";
 
+import { EnrollmentAccess } from "@repo/contracts/lms/plan-enrollment";
+
 import {
   FONT_WEIGHT_SEMI_BOLD,
   PILL_RADIUS_PX,
@@ -25,6 +27,8 @@ export type PlanRailProps = {
   items: PlanRailItem[];
   onSelect: (planId: string) => void;
 };
+
+const isOpenItem = (item: PlanRailItem) => item.access !== EnrollmentAccess.CLOSED;
 
 export const PlanRail = ({ items, onSelect }: PlanRailProps): ReactElement => (
   <Box>
@@ -67,7 +71,7 @@ export const PlanRail = ({ items, onSelect }: PlanRailProps): ReactElement => (
     </Stack>
 
     <Stack spacing={1.5} sx={{ px: PLAN_RAIL_PAD_X, pb: RAIL_PAD_Y }}>
-      {items.map((item) => (
+      {items.filter(isOpenItem).map((item) => (
         <ButtonBase
           key={item.planId}
           onClick={() => onSelect(item.planId)}

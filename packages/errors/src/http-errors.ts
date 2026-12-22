@@ -41,6 +41,16 @@ export class ForbiddenError extends AppError {
   }
 }
 
+export class SubscriptionInactiveError extends AppError {
+  constructor(message = "Subscription inactive", details?: Record<string, unknown>) {
+    super(message, {
+      code: ERROR_CODES.SUBSCRIPTION_INACTIVE,
+      statusCode: 403,
+      details,
+    });
+  }
+}
+
 export class ConflictError extends AppError {
   constructor(message = "Resource already exists", details?: Record<string, unknown>) {
     super(message, {

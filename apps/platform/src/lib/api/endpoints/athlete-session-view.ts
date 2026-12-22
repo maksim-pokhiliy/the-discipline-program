@@ -1,4 +1,5 @@
 import { type ApiClient } from "@repo/api-client";
+import { EnrollmentAccess } from "@repo/contracts/lms/plan-enrollment";
 import type { SessionDetailResponse } from "@repo/contracts/lms/session-detail";
 
 export const createAthleteSessionViewAPI = (client: ApiClient) => ({
@@ -6,6 +7,10 @@ export const createAthleteSessionViewAPI = (client: ApiClient) => ({
     const response = await client.request<SessionDetailResponse>(
       `/api/platform/athlete/sessions/${sessionId}`,
     );
+
+    if (response.access === EnrollmentAccess.CLOSED) {
+      throw new Error("athleteSessionView.get is not implemented for a closed session");
+    }
 
     return {
       ...response,

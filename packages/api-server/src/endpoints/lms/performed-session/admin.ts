@@ -10,7 +10,7 @@ import { assertSessionReachableByAthlete } from "../_shared";
 
 export const lmsPerformedSessionApi = {
   create: async (userId: string, data: CreatePerformedSessionData): Promise<PerformedSession> => {
-    await assertSessionReachableByAthlete(data.sessionId, userId);
+    await assertSessionReachableByAthlete(data.sessionId, userId, new Date());
 
     try {
       const performed = await prisma.$transaction(async (tx) =>

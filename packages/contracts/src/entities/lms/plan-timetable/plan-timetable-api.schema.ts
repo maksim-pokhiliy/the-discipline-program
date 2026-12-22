@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { dayOfWeekSchema } from "../_shared/day-of-week";
+import { EnrollmentAccess } from "../plan-enrollment";
 
 import { TimetableSlotStatus } from "./plan-timetable.constants";
 
@@ -30,13 +31,25 @@ export const weekTimetableViewSchema = z.object({
   days: z.array(daySlotViewSchema),
 });
 
-export const planTimetableViewSchema = z.object({
+export const openPlanTimetableViewSchema = z.object({
+  access: z.literal(EnrollmentAccess.OPEN),
   planId: z.string().cuid(),
   planTitle: z.string(),
   todayWeekIndex: z.number().int().nonnegative().nullable(),
   landingWeekIndex: z.number().int().nonnegative(),
   weeks: z.array(weekTimetableViewSchema),
 });
+
+export const closedPlanTimetableViewSchema = z.object({
+  access: z.literal(EnrollmentAccess.CLOSED),
+  planId: z.string().cuid(),
+  planTitle: z.string(),
+});
+
+export const planTimetableViewSchema = z.discriminatedUnion("access", [
+  openPlanTimetableViewSchema,
+  closedPlanTimetableViewSchema,
+]);
 
 export const planTimetableResponseSchema = z.object({
   plans: z.array(planTimetableViewSchema),

@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 
 import { type ResultType } from "@repo/contracts/lms/_shared";
-import { type RowView, type SessionDetailResponse } from "@repo/contracts/lms/session-detail";
+import { type OpenSessionDetailView, type RowView } from "@repo/contracts/lms/session-detail";
 
 import { useCreatePerformedSession, useLogBenchmarkResult } from "@app/lib/hooks";
 
@@ -45,7 +45,7 @@ export type SessionLogging = {
   reopen: () => void;
 };
 
-export const useSessionLogging = (data: SessionDetailResponse): SessionLogging => {
+export const useSessionLogging = (data: OpenSessionDetailView): SessionLogging => {
   const { sessionId, done } = data.session;
 
   const [drafts, setDrafts] = useState<Record<string, ResultDraft>>({});
