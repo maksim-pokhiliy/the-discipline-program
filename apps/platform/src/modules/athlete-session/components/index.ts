@@ -1,6 +1,7 @@
 export * from "./benchmark-chip";
 export * from "./benchmark-log-panel";
 export * from "./benchmark-status-strip";
+export * from "./closed-session";
 export * from "./completion-bar";
 export * from "./completion-done-card";
 export * from "./completion-rail";

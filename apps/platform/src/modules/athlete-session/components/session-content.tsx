@@ -8,12 +8,13 @@ import { PageHeader } from "@repo/ui";
 import { formatCompletedDate } from "../utils/athlete-session-presentation";
 import {
   BLOCK_GAP_PX,
-  CONTENT_PAD_TOP,
-  CONTENT_PAD_X,
+  CONTENT_SECTION_GAP,
   RAIL_PADDING_X_PX,
   RAIL_PADDING_Y_PX,
   RAIL_WIDTH_PX,
+  SESSION_BACK_HREF,
 } from "../utils/athlete-session.constants";
+import { sessionColumnPadding } from "../utils/session-column-padding";
 import { type SessionEditorControls, useSessionLogging } from "../utils/use-session-logging";
 import { useWeightSheet } from "../utils/use-weight-sheet";
 
@@ -27,8 +28,6 @@ import { WeightSourceSheet } from "./weight-source-sheet";
 export type SessionContentProps = {
   data: OpenSessionDetailView;
 };
-
-const BACK_HREF = "/athlete";
 
 export const SessionContent = ({ data }: SessionContentProps): ReactElement => {
   const { session, blocks } = data;
@@ -51,8 +50,8 @@ export const SessionContent = ({ data }: SessionContentProps): ReactElement => {
   };
 
   const workout = (
-    <Stack spacing={2.5}>
-      <PageHeader backHref={BACK_HREF} title={session.planTitle} />
+    <Stack spacing={CONTENT_SECTION_GAP}>
+      <PageHeader backHref={SESSION_BACK_HREF} title={session.planTitle} />
       <SessionMetaHeader session={session} />
       <Stack spacing={`${BLOCK_GAP_PX}px`}>
         {blocks.map((block) => (
@@ -77,12 +76,7 @@ export const SessionContent = ({ data }: SessionContentProps): ReactElement => {
           minWidth: 0,
           minHeight: 0,
           overflowY: "auto",
-          px: CONTENT_PAD_X,
-          pt: CONTENT_PAD_TOP,
-          pb: {
-            xs: `calc(${theme.layout.platformBottomNavHeight}px + ${theme.spacing(16)} + env(safe-area-inset-bottom))`,
-            md: `calc(${theme.spacing(16)} + env(safe-area-inset-bottom))`,
-          },
+          ...sessionColumnPadding(theme),
         })}
       >
         {workout}
