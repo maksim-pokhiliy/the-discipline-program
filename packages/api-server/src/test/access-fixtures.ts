@@ -82,6 +82,19 @@ export const buildCanceledBeforeItsEnd = (): SubscriptionForm => ({
   canceledAt: daysFromNow(-5),
 });
 
+export const buildLapsedOneOff = (): SubscriptionForm => ({
+  ...buildLiveOneOff(),
+  currentPeriodStart: daysFromNow(-60),
+  currentPeriodEnd: daysFromNow(-32),
+});
+
+export const buildLapsedCanceled = (): SubscriptionForm => ({
+  ...buildCanceledBeforeItsEnd(),
+  currentPeriodStart: daysFromNow(-60),
+  currentPeriodEnd: daysFromNow(-32),
+  canceledAt: daysFromNow(-40),
+});
+
 export const OPEN_SUBSCRIPTIONS: SubscriptionFormCase[] = [
   [
     "an auto-renewing subscription past its period end",
@@ -98,27 +111,12 @@ export const OPEN_SUBSCRIPTIONS: SubscriptionFormCase[] = [
 ];
 
 export const CLOSED_SUBSCRIPTIONS: SubscriptionFormCase[] = [
-  [
-    "a one-off subscription past its period end",
-    () => ({
-      ...buildLiveOneOff(),
-      currentPeriodStart: daysFromNow(-60),
-      currentPeriodEnd: daysFromNow(-32),
-    }),
-  ],
+  ["a one-off subscription past its period end", buildLapsedOneOff],
   [
     "a past-due subscription past its grace",
     () => ({ ...buildInGrace(), graceEndsAt: daysFromNow(-8) }),
   ],
-  [
-    "a cancelled subscription past its period end",
-    () => ({
-      ...buildCanceledBeforeItsEnd(),
-      currentPeriodStart: daysFromNow(-60),
-      currentPeriodEnd: daysFromNow(-32),
-      canceledAt: daysFromNow(-40),
-    }),
-  ],
+  ["a cancelled subscription past its period end", buildLapsedCanceled],
   ["an expired subscription", buildExpired],
 ];
 

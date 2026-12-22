@@ -1,4 +1,4 @@
-import { EnrollmentStatus } from "@prisma/client";
+import { DayOfWeek, EnrollmentStatus } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { type PlanTimetableResponse } from "@repo/contracts/lms/plan-timetable";
@@ -17,7 +17,13 @@ import {
 } from "../../../test/access-fixtures";
 import { requireOpenPlan } from "../../../test/access-narrowing";
 import { cleanup, cleanupRaw, createTestCoach } from "../../../test/helpers";
-import { type CleanupEntry } from "../../../test/schedule-helpers";
+import {
+  type CleanupEntry,
+  createTestDay,
+  createTestSession,
+  createTestWeek,
+} from "../../../test/schedule-helpers";
+import { MS_PER_DAY } from "../../../utils/date-helpers";
 
 import { lmsPlanTimetableApi } from "./plan-timetable";
 
@@ -147,6 +153,44 @@ describe("lmsPlanTimetableApi.getTimetable behind the access gate", () => {
       );
     },
   );
+
+  it("serves each of two open plans its own weeks and sessions", async () => {
+    const first = track(await createRiddenPlan({ boardedAt: daysFromNow(-1) }));
+    const second = track(
+      await createRiddenPlan({
+        coach: first.coach,
+        riderId: first.riderId,
+        boardedAt: daysFromNow(-8),
+      }),
+    );
+    const lastWeekStart = new Date(second.weekStart.getTime() - DAYS_IN_WEEK * MS_PER_DAY);
+    const lastWeek = track(await createTestWeek(second.planId, { startDate: lastWeekStart }));
+    const lastDay = track(await createTestDay(lastWeek.week.id, { dayOfWeek: DayOfWeek.MONDAY }));
+    const lastSession = track(await createTestSession(lastDay.day.id));
+
+    const { plans } = await getTimetable(first.riderId);
+    const served = plans.map((plan) => ({
+      planId: plan.planId,
+      weeks: requireOpenPlan(plan).weeks.map((week) => ({
+        startDate: week.startDate,
+        sessionIds: week.days.flatMap((day) => day.sessions.map((card) => card.sessionId)),
+      })),
+    }));
+
+    expect(served).toEqual([
+      {
+        planId: first.planId,
+        weeks: [{ startDate: first.weekStart, sessionIds: [first.sessionId] }],
+      },
+      {
+        planId: second.planId,
+        weeks: [
+          { startDate: lastWeekStart, sessionIds: [lastSession.session.id] },
+          { startDate: second.weekStart, sessionIds: [second.sessionId] },
+        ],
+      },
+    ]);
+  });
 
   it.each(OPEN_SUBSCRIPTIONS)("opens the plan behind %s", async (_name, buildForm) => {
     const ridden = track(await createRiddenPlan());

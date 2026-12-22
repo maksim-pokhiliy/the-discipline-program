@@ -41,9 +41,21 @@ const longOpen = buildOpenPlan({
   landingWeekIndex: 3,
 });
 
-const renderPlans = (...plans: PlanView[]): void => {
+const servePlans = (plans: PlanView[]): void => {
   usePlanTimetableMock.mockReturnValue({ data: { plans }, isLoading: false, error: null });
-  render(<PlanTimetableView />);
+};
+
+const renderPlans = (...plans: PlanView[]): { refetch: (...next: PlanView[]) => void } => {
+  servePlans(plans);
+
+  const { rerender } = render(<PlanTimetableView />);
+
+  return {
+    refetch: (...next) => {
+      servePlans(next);
+      rerender(<PlanTimetableView />);
+    },
+  };
 };
 
 const pillOf = (name: string): HTMLElement => screen.getByRole("button", { name });
@@ -206,6 +218,106 @@ describe("PlanTimetableView with a closed plan", () => {
     renderPlans(closed, buildClosedPlan("plan-closed-too", "Gymnastics Block"));
 
     expect(screen.getByText("0 active")).toBeInTheDocument();
+  });
+});
+
+describe("PlanTimetableView after a refetch", () => {
+  const OTHER_ID = "plan-other";
+  const OTHER_TITLE = "Gymnastics Block";
+  const THIRD_ID = "plan-third";
+  const THIRD_TITLE = "Barbell Club";
+
+  const other = buildOpenPlan({ planId: OTHER_ID, planTitle: OTHER_TITLE });
+  const otherClosed = buildClosedPlan(OTHER_ID, OTHER_TITLE);
+  const openClosed = buildClosedPlan(OPEN_ID, OPEN_TITLE);
+  const third = buildOpenPlan({ planId: THIRD_ID, planTitle: THIRD_TITLE });
+
+  it("puts the wall in place of the plan it opened on when that plan closes", () => {
+    const { refetch } = renderPlans(open, other);
+
+    expect(screen.getByText(sessionTitleOf(OPEN_ID, 0))).toBeInTheDocument();
+
+    refetch(openClosed, other);
+
+    expect(screen.getByRole("heading", { name: WALL_TITLE })).toBeInTheDocument();
+    expect(headingTextsAt(OPEN_TITLE, PHONE_PX)).toHaveLength(1);
+    expect(headingTextsAt(OPEN_TITLE, DESKTOP_PX)).toHaveLength(1);
+    expect(pillOf(`${OPEN_TITLE} · Inactive`)).toBeInTheDocument();
+    expect(within(railCardOf(OPEN_TITLE)).getByText("Inactive")).toBeInTheDocument();
+    expect(screen.queryByText(sessionTitleOf(OTHER_ID, 0))).toBeNull();
+  });
+
+  it.each([
+    ["an earlier plan opens", [otherClosed, open]],
+    ["an earlier plan is added", [open]],
+  ])("stays on the plan it opened on when %s", (_name, before) => {
+    const { refetch } = renderPlans(...before);
+
+    expect(screen.getByText(sessionTitleOf(OPEN_ID, 0))).toBeInTheDocument();
+
+    refetch(other, open);
+
+    expect(pillOf(OTHER_TITLE)).toBeInTheDocument();
+    expect(screen.getByText(sessionTitleOf(OPEN_ID, 0))).toBeInTheDocument();
+    expect(screen.queryByText(sessionTitleOf(OTHER_ID, 0))).toBeNull();
+  });
+
+  it("goes to the open plan when it opened with none open", () => {
+    const { refetch } = renderPlans(closed, otherClosed);
+
+    expect(screen.queryByText(sessionTitleOf(OTHER_ID, 0))).toBeNull();
+
+    refetch(closed, other);
+
+    expect(screen.getByText(sessionTitleOf(OTHER_ID, 0))).toBeInTheDocument();
+    expect(screen.queryByText(WALL_TITLE)).toBeNull();
+  });
+
+  it("falls back to the default when the plan it opened on leaves the list", () => {
+    const { refetch } = renderPlans(open, other);
+
+    expect(screen.getByText(sessionTitleOf(OPEN_ID, 0))).toBeInTheDocument();
+
+    refetch(closed, other);
+
+    expect(screen.getByText(sessionTitleOf(OTHER_ID, 0))).toBeInTheDocument();
+    expect(screen.queryByText(WALL_TITLE)).toBeNull();
+  });
+
+  it("falls back to the default when the picked plan leaves the list", () => {
+    const { refetch } = renderPlans(open, other, third);
+
+    fireEvent.click(pillOf(OTHER_TITLE));
+
+    expect(screen.getByText(sessionTitleOf(OTHER_ID, 0))).toBeInTheDocument();
+
+    refetch(openClosed, third);
+
+    expect(screen.getByText(sessionTitleOf(THIRD_ID, 0))).toBeInTheDocument();
+    expect(screen.queryByText(WALL_TITLE)).toBeNull();
+  });
+
+  it.each([
+    ["it moved to once that plan opened", [closed, otherClosed], [closed, other]],
+    ["it fell back to when its own plan left the list", [open, other], [closed, other]],
+  ])("stays on the plan %s", (_name, before, after) => {
+    const { refetch } = renderPlans(...before);
+
+    refetch(...after);
+
+    expect(screen.getByText(sessionTitleOf(OTHER_ID, 0))).toBeInTheDocument();
+
+    refetch(third, other);
+
+    expect(pillOf(THIRD_TITLE)).toBeInTheDocument();
+    expect(screen.getByText(sessionTitleOf(OTHER_ID, 0))).toBeInTheDocument();
+    expect(screen.queryByText(sessionTitleOf(THIRD_ID, 0))).toBeNull();
+
+    refetch(third, otherClosed);
+
+    expect(screen.getByRole("heading", { name: WALL_TITLE })).toBeInTheDocument();
+    expect(headingTextsAt(OTHER_TITLE, PHONE_PX)).toHaveLength(1);
+    expect(screen.queryByText(sessionTitleOf(THIRD_ID, 0))).toBeNull();
   });
 });
 

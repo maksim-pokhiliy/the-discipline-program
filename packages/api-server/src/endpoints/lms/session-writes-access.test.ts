@@ -8,6 +8,8 @@ import {
   buildCanceledBeforeItsEnd,
   buildExpired,
   buildInGrace,
+  buildLapsedCanceled,
+  buildLapsedOneOff,
   buildLiveOneOff,
   CLOSED_SUBSCRIPTIONS,
   createRiddenPlan,
@@ -16,6 +18,7 @@ import {
 } from "../../test/access-fixtures";
 import { cleanup, cleanupRaw, createTestUser } from "../../test/helpers";
 import { type CleanupEntry } from "../../test/schedule-helpers";
+import { MS_PER_DAY } from "../../utils/date-helpers";
 
 import { lmsBenchmarkResultApi } from "./benchmark-result/admin";
 import { lmsPerformedSessionApi } from "./performed-session/admin";
@@ -196,10 +199,15 @@ describe("writing to a closed plan", () => {
     );
   });
 
-  it("is not opened by a performedAt inside the paid period", async () => {
-    const plan = await createSubscribedPlan(buildExpired);
+  it.each([
+    ["a one-off subscription", buildLapsedOneOff],
+    ["a cancelled subscription", buildLapsedCanceled],
+  ])("is not opened by a performedAt inside the paid period of %s", async (_name, buildForm) => {
+    const plan = await createSubscribedPlan(buildForm);
+    const { currentPeriodStart } = buildForm();
+    const insideThePeriod = new Date(new Date(currentPeriodStart).getTime() + MS_PER_DAY);
 
-    await expectRefusedAsInactive(logSession(plan.riderId, plan.sessionId, daysFromNow(-45)), plan);
+    await expectRefusedAsInactive(logSession(plan.riderId, plan.sessionId, insideThePeriod), plan);
   });
 });
 
