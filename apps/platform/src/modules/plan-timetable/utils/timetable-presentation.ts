@@ -236,8 +236,15 @@ export const buildPlanRailItems = (
   selectedPlanId: string,
 ): PlanRailItem[] =>
   plans.map((plan) => {
+    const selected = plan.planId === selectedPlanId;
+
     if (plan.access === EnrollmentAccess.CLOSED) {
-      throw new Error("buildPlanRailItems is not implemented for a closed plan");
+      return {
+        access: EnrollmentAccess.CLOSED,
+        planId: plan.planId,
+        title: plan.planTitle,
+        selected,
+      };
     }
 
     const weekIndex =
@@ -252,7 +259,7 @@ export const buildPlanRailItems = (
       weekOf: `Week ${weekIndex + FIRST_WEEK_LABEL_OFFSET} of ${plan.weeks.length}`,
       progressText: `${done} / ${total} done`,
       barPct: total > 0 ? Math.round((done / total) * 100) : 0,
-      selected: plan.planId === selectedPlanId,
+      selected,
     };
   });
 

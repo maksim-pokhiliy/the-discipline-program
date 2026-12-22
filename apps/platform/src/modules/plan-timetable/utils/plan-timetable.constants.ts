@@ -56,6 +56,7 @@ export const DOTS_MAX_COUNT = 16;
 export const PLAN_RAIL_EYEBROW_LABEL = "Your Plans";
 export const PLAN_WEEKS_EYEBROW_LABEL = "Plan Weeks";
 export const PLAN_ACTIVE_SUFFIX = "active";
+export const PLAN_INACTIVE_LABEL = "Inactive";
 
 export const WEEK_LABEL_PX = { xs: 30, md: 38 } as const;
 export const DAY_NUM_PX = { xs: 24, md: 27 } as const;

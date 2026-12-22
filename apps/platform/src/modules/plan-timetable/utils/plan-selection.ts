@@ -1,8 +1,17 @@
+import { EnrollmentAccess } from "@repo/contracts/lms/plan-enrollment";
 import { type PlanTimetableView } from "@repo/contracts/lms/plan-timetable";
 
 export const resolveSelectedPlan = (
-  _plans: PlanTimetableView[],
-  _selectedPlanId: string | null,
+  plans: PlanTimetableView[],
+  selectedPlanId: string | null,
 ): PlanTimetableView | undefined => {
-  throw new Error("resolveSelectedPlan is not implemented");
+  const pickedPlan = plans.find((plan) => plan.planId === selectedPlanId);
+
+  if (pickedPlan !== undefined) {
+    return pickedPlan;
+  }
+
+  const openPlans = plans.filter((plan) => plan.access === EnrollmentAccess.OPEN);
+
+  return openPlans.find((plan) => plan.weeks.length > 0) ?? openPlans[0] ?? plans[0];
 };
