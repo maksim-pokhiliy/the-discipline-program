@@ -3,6 +3,7 @@ import type { EnrollmentStatus } from "@repo/contracts/lms/plan-enrollment";
 import { createEntityKeys } from "@repo/query";
 
 const ROOT = ["platform"] as const;
+const ATHLETE_SESSION_VIEW = [...ROOT, "athlete-session-view"] as const;
 
 export const platformKeys = {
   root: ROOT,
@@ -59,7 +60,8 @@ export const platformKeys = {
     data: () => [...ROOT, "athlete-records"] as const,
   },
   athleteSessionView: {
-    detail: (sessionId: string) => [...ROOT, "athlete-session-view", sessionId] as const,
+    all: () => ATHLETE_SESSION_VIEW,
+    detail: (sessionId: string) => [...ATHLETE_SESSION_VIEW, sessionId] as const,
   },
   rowGroups: {
     all: () => [...ROOT, "row-groups"] as const,

@@ -14,14 +14,13 @@ type HandleSessionWriteErrorArgs = {
 
 export const handleSessionWriteError = ({
   queryClient,
-  sessionId,
   error,
   fallback,
 }: HandleSessionWriteErrorArgs): void => {
   notifyError(error, fallback);
 
   if (error instanceof SubscriptionInactiveError) {
-    queryClient.invalidateQueries({ queryKey: platformKeys.athleteSessionView.detail(sessionId) });
+    queryClient.invalidateQueries({ queryKey: platformKeys.athleteSessionView.all() });
     queryClient.invalidateQueries({ queryKey: platformKeys.planTimetable.data() });
   }
 };
