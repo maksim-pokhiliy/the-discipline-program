@@ -289,7 +289,7 @@ The rest of this document describes each context in detail: what it owns, which 
 ### Dependencies
 
 - **Billing → IAM:** every `Subscription` and `Transaction` keys off `userId`.
-- **Billing → LMS:** `ProductPlan` references `TrainingPlan`, and `PlanEnrollment.subscriptionId` references `Subscription`. From step 1.2 a purchase enrolls the buyer (`JOIN`) or clones the plan and enrolls them into the copy (`COPY`). LMS code stays Billing-blind by convention: no LMS or Coaching logic reads the column or the subscription behind it. The athlete reads spread the select that the access gate in `authz/` exports and hand the row back to the gate (D-7).
+- **Billing → LMS:** `ProductPlan` references `TrainingPlan`, and `PlanEnrollment.subscriptionId` references `Subscription`. From step 1.2 a purchase enrolls the buyer (`JOIN`) or clones the plan and enrolls them into the copy (`COPY`). LMS code stays Billing-blind by convention: no LMS or Coaching logic reads the column or the subscription behind it. The reads that ask the access gate in `authz/` (the timetable, and the session check behind the session detail and the two athlete writes) spread the select it exports and hand the row back to it (D-7).
 - **Billing → external (Monobank):** through the payment port. ADR-0044 (supersedes the implicit Stripe decision of ADR 0014).
 
 ---
