@@ -54,7 +54,7 @@ Access window = `currentPeriodEnd` (+ grace while PAST_DUE). Grace = 2 days (D-1
 
 - enrollment not `ACTIVE` → CLOSED (existing LMS law).
 - `subscriptionId = null` → OPEN (coach-granted; pre-cutover rows and explicit coach grants).
-- subscription `ACTIVE` → OPEN · `PAST_DUE` and `now < graceEndsAt` → OPEN · `CANCELED` and `now < currentPeriodEnd` → OPEN · otherwise CLOSED.
+- subscription `ACTIVE` and auto-renewing → OPEN · `ACTIVE` without auto-renewal and `now < currentPeriodEnd` → OPEN · `PAST_DUE` and `now < graceEndsAt` → OPEN · `CANCELED` and `now < currentPeriodEnd` → OPEN · otherwise CLOSED. A lapse never edits the enrollment (D-7, amended 2026-12-22).
 
 Callers: `plan-timetable` (per enrollment: CLOSED enrollments render as a wall entry, not omitted), `session-detail` / `session-access` (CLOSED → the wall reason, not 404), the iOS shim `GET /program` (link → plan → this identity's enrollment → OPEN: the real day · CLOSED: the text day (D-8) · no enrollment on the linked plan: OPEN until the 4.1 grant, SB-11). Coaches / head coaches / admins are never gated.
 

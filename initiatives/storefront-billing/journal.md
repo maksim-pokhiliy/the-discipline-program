@@ -1083,3 +1083,10 @@ Production's `offer:terms` is empty, the round-2 brief draws the page with place
 - **The first start.** The three apps answer on the new database. The very first start of marketing, cold and beside the other two, answered 404 on every route until it was stopped; four later starts (alone and through `pnpm dev`, cold and warm) answered 200. The cause is not known; a restart is the cure if it comes back.
 - **Denys, 2026-12-12 (forwarded by the owner today).** Monobank connected tokenization on his terminal, working 48 hours later, and pointed at its native subscriptions for recurring charges (SB-112). He filled the requisites in the production admin and left the email empty: he does not want his own there and asks whether the site has one. It has none (SB-4).
 - **The order of steps.** The planner recommends P1 before 0.4f2: D-12's Ukrainian pages were first for the bank's sake, and the acquiring was connected on 2026-11-24 without them. Ruled the same day: «да, погнали P1».
+
+## 2026-12-22 — P1 opened: the contour of 1.1a (claude)
+
+- **The split.** The owner took the planner's proposal to cut 1.1 in two: 1.1a gates access, 1.1b starts purchases. Reading a program and moving money are two risks and two reviews.
+- **The wall is the server's.** He asked for the paywall to be real and not a blur over delivered content; that is rule R1 of the prompt. D-7 is amended: a lapse never edits the enrollment. The planner added SB-129 on the way: an enrollment the coach makes by hand has no end.
+- **Production was counted (read only).** No subscription, no transaction, no product binding; 11 active and 3 paused enrollments, none with a subscription. The release of 1.1a closes nobody.
+- **The run.** Mode full, stock. The go-aheads are quoted in `step-1.1a-gate.md`.
