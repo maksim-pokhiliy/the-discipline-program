@@ -4,10 +4,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import type { CreateBenchmarkResultRequest } from "@repo/contracts/lms/benchmark-result";
-import { notifyError, useSubmitToken } from "@repo/query";
+import { useSubmitToken } from "@repo/query";
 
 import { api } from "../api";
 import { platformKeys } from "../api/keys";
+
+import { handleSessionWriteError } from "./handle-session-write-error";
 
 type LogBenchmarkResultArgs = {
   sessionId: string;
@@ -29,8 +31,13 @@ export const useLogBenchmarkResult = () => {
       queryClient.invalidateQueries({ queryKey: platformKeys.oneRMRecords.list() });
       toast.success("Result saved");
     },
-    onError: (error: Error) => {
-      notifyError(error, "Failed to save result");
+    onError: (error: Error, { sessionId }) => {
+      handleSessionWriteError({
+        queryClient,
+        sessionId,
+        error,
+        fallback: "Failed to save result",
+      });
     },
   });
 };

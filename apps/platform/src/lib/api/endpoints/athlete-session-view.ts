@@ -9,7 +9,7 @@ export const createAthleteSessionViewAPI = (client: ApiClient) => ({
     );
 
     if (response.access === EnrollmentAccess.CLOSED) {
-      throw new Error("athleteSessionView.get is not implemented for a closed session");
+      return response;
     }
 
     return {
