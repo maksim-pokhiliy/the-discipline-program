@@ -55,3 +55,34 @@ Deep, by a reviewer with no part in the code, on the branch after the first revi
 - **The boarding rule** is held by a test for an athlete whose past is not hidden, the default.
 - **A refetch that fails online** loses the plan the board held, as before the step. No change.
 - To the ledger: SB-136 (the coach's alarm about a closed athlete), SB-137, SB-138; SB-39 takes two comments of `.env.example`.
+
+## The handoff, 2026-12-22
+
+**Branch** `feat/storefront-billing-access-gate`, HEAD `af1cbbec4`, one pull request into `main`. The go-ahead given ahead is used for it: the push and the pull request; the merge is the owner's, and a release to production is asked for apart.
+
+**Verified by the planner at that HEAD:** dependency rules, formatting, lint and types of every changed package without a cache, all unit suites, the whole `api-server` suite (3216), the platform build with no billing variable set, the 499 spec tests by file with none skipped, the 32 frozen files unchanged. The built platform was started on the local database and walked in a browser at 1280 and 390 px: a closed plan's timetable answer is its title and nothing else, a refused write stores nothing.
+
+**Not run:** the iOS tests that compare our answers with the old backend, which no longer runs on this machine, and the demo stand's probe, whose plan is archived here. The step touches no code of the iOS API; the import probe ran, 13 of 13.
+
+**The local stack.** `pnpm dev:platform` on this branch, http://localhost:4711/athlete. The athletes share the demo password of the Taskfile (`TDP_DEMO_PASSWORD`). The data and the two switches lie in `.feature-dev/1797955405/hand-check/` (`seed.sql`, `close.sql`, `open.sql`), run with `docker exec -i tdp-platform-db psql -U postgres -d tdp < <file>`.
+
+| Account (`@thedisciplineprogram.com`) | What he has                       |
+| ------------------------------------- | --------------------------------- |
+| `demo-athlete`                        | one open plan and one closed plan |
+| `local-athlete-yivha`                 | one closed plan                   |
+| `local-athlete-asa`                   | one plan in the grace period      |
+| `local-athlete-ihor`                  | one plan without a subscription   |
+
+**The checklist:**
+
+- [ ] `demo-athlete`, desktop: the timetable opens on the open plan; the closed one has a lock and "Inactive"; "1 active".
+- [ ] The same, pick the closed plan: its title and the wall; no weeks, no days.
+- [ ] The same at phone width: the title above the row of plans, the wall below; the row scrolls sideways and does not jump back.
+- [ ] `/athlete/session/cmxyu9zcv00q8qas89tjrde1j` as `demo-athlete`: the title, the way back, the wall.
+- [ ] `local-athlete-yivha`: the wall at once; records and profile open as usual.
+- [ ] `local-athlete-asa`: everything opens as usual.
+- [ ] The same athlete, a session on the screen, run `close.sql`, press "Mark Completed": "Not saved. Your subscription is inactive.", then the wall.
+- [ ] Run `open.sql`, open the timetable, run `close.sql`, come back to the tab after 30 seconds: the wall stands in place of the same plan.
+- [ ] `local-athlete-ihor`: nothing has changed for him.
+
+**Under his veto:** the words listed at the plan gate, and the rule that the plan on the screen stays on the screen.
