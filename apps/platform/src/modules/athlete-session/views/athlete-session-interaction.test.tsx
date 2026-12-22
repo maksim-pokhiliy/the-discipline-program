@@ -13,13 +13,14 @@ import {
   type CreateOneRMRecordResponse,
   OneRMRecordSource,
 } from "@repo/contracts/lms/one-rm-record";
+import { EnrollmentAccess } from "@repo/contracts/lms/plan-enrollment";
 import {
   type BlockView,
+  type OpenSessionDetailView,
   type ResolvedLoad,
   type ResolvedLoadSource,
   type RowView,
   type SchemaCardView,
-  type SessionDetailResponse,
 } from "@repo/contracts/lms/session-detail";
 
 import type * as ApiModule from "@app/lib/api";
@@ -33,7 +34,7 @@ const createOneRmMock =
   vi.fn<
     (data: CreateOneRMRecordRequest, idempotencyKey?: string) => Promise<CreateOneRMRecordResponse>
   >();
-const sessionViewMock = vi.fn<() => Promise<SessionDetailResponse>>();
+const sessionViewMock = vi.fn<() => Promise<OpenSessionDetailView>>();
 const toastSuccessMock = vi.fn<(message: string) => void>();
 const toastErrorMock = vi.fn<(message: string) => void>();
 const createPerformedSessionAsync = vi.fn();
@@ -312,8 +313,9 @@ const loadBenchmarkSchema: SchemaCardView = {
 
 const buildResponse = (
   blocks: BlockView[],
-  overrides: Partial<SessionDetailResponse["session"]> = {},
-): SessionDetailResponse => ({
+  overrides: Partial<OpenSessionDetailView["session"]> = {},
+): OpenSessionDetailView => ({
+  access: EnrollmentAccess.OPEN,
   session: {
     sessionId: SESSION_ID,
     planTitle: "Performance RX",
@@ -329,7 +331,7 @@ const buildResponse = (
   blocks,
 });
 
-const gridSession = (grid: ResolvedLoad, level: ResolvedLoad): SessionDetailResponse =>
+const gridSession = (grid: ResolvedLoad, level: ResolvedLoad): OpenSessionDetailView =>
   buildResponse([
     block(
       plainSchema("clz000000000000000000sch1", "Power", [
@@ -341,7 +343,7 @@ const gridSession = (grid: ResolvedLoad, level: ResolvedLoad): SessionDetailResp
     ),
   ]);
 
-const maxSession = (resolvedLoad: ResolvedLoad): SessionDetailResponse =>
+const maxSession = (resolvedLoad: ResolvedLoad): OpenSessionDetailView =>
   buildResponse([
     block(
       plainSchema("clz000000000000000000sch2", "Strength", [
@@ -352,7 +354,7 @@ const maxSession = (resolvedLoad: ResolvedLoad): SessionDetailResponse =>
     ),
   ]);
 
-const setSession = (response: SessionDetailResponse): void => {
+const setSession = (response: OpenSessionDetailView): void => {
   sessionViewMock.mockResolvedValue(response);
 };
 
@@ -543,7 +545,7 @@ describe("AthleteSessionView — the applied moment", () => {
       )
       .mockImplementationOnce(
         () =>
-          new Promise<SessionDetailResponse>((resolve) => {
+          new Promise<OpenSessionDetailView>((resolve) => {
             releaseSession = () =>
               resolve(
                 gridSession(

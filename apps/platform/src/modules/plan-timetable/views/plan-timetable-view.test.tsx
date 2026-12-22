@@ -1,10 +1,11 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { EnrollmentAccess } from "@repo/contracts/lms/plan-enrollment";
 import {
   type DaySlotView,
+  type OpenPlanTimetableView,
   type PlanTimetableResponse,
-  type PlanTimetableView as PlanTimetableViewModel,
   TimetableSlotStatus,
   type WeekTimetableView,
 } from "@repo/contracts/lms/plan-timetable";
@@ -99,7 +100,8 @@ const buildTodayWeek = (overrides: Partial<WeekTimetableView> = {}): WeekTimetab
   ...overrides,
 });
 
-const buildPlan = (overrides: Partial<PlanTimetableViewModel> = {}): PlanTimetableViewModel => ({
+const buildPlan = (overrides: Partial<OpenPlanTimetableView> = {}): OpenPlanTimetableView => ({
+  access: EnrollmentAccess.OPEN,
   planId: PLAN_A_ID,
   planTitle: "Strength Cycle",
   todayWeekIndex: 0,
