@@ -86,3 +86,8 @@ Deep, by a reviewer with no part in the code, on the branch after the first revi
 - [ ] `local-athlete-ihor`: nothing has changed for him.
 
 **Under his veto:** the words listed at the plan gate, and the rule that the plan on the screen stays on the screen.
+
+## The owner's look
+
+- **2026-12-23, the wall on both screens:** good, but it leaves the athlete with nothing to do next, since there is no way to pay. He deferred the button himself the same day (SB-139). The pull request does not wait for it.
+- **The language, asked the same day:** the English interface over Ukrainian training text is no defect. The platform is English by decision (D-11, Q11). The Ukrainian comes from the local test data: on production no plan name, session or exercise is in Cyrillic, and 5 of 4,308 exercise rows are.
