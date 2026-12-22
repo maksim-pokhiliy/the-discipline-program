@@ -23,7 +23,7 @@ import {
 } from "@repo/contracts/lms/session-detail";
 
 import { mapToBlockWithSchemas } from "../../../mappers/lms";
-import { DEFAULT_WORKOUT_TITLE, sessionAbsoluteDateFromParts, weekMondayOfUtc } from "../_shared";
+import { DEFAULT_WORKOUT_TITLE, sessionAbsoluteDateFromParts } from "../_shared";
 import { resolveLoad } from "../athlete-records";
 import { type AthleteLoadContext } from "../athlete-records";
 
@@ -33,8 +33,6 @@ import {
   type SessionDetailRecord,
   type SessionDetailRow,
 } from "./session-detail.types";
-
-export { weekMondayOfUtc };
 
 type ExerciseMeta = { movement: string; demoUrl: string | null };
 
