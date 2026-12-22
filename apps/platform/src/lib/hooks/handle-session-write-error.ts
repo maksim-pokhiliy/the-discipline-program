@@ -7,7 +7,6 @@ import { platformKeys } from "../api/keys";
 
 type HandleSessionWriteErrorArgs = {
   queryClient: QueryClient;
-  sessionId: string;
   error: Error;
   fallback: string;
 };

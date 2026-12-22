@@ -31,10 +31,9 @@ export const useLogBenchmarkResult = () => {
       queryClient.invalidateQueries({ queryKey: platformKeys.oneRMRecords.list() });
       toast.success("Result saved");
     },
-    onError: (error: Error, { sessionId }) => {
+    onError: (error: Error) => {
       handleSessionWriteError({
         queryClient,
-        sessionId,
         error,
         fallback: "Failed to save result",
       });

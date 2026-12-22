@@ -22,10 +22,9 @@ export const useCreatePerformedSession = () => {
       queryClient.invalidateQueries({ queryKey: platformKeys.planTimetable.data() });
       toast.success("Session logged");
     },
-    onError: (error: Error, { sessionId }) => {
+    onError: (error: Error) => {
       handleSessionWriteError({
         queryClient,
-        sessionId,
         error,
         fallback: "Failed to log session",
       });
