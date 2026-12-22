@@ -49,6 +49,7 @@ export const PlanSwitcher = ({
       return (
         <ButtonBase
           key={plan.planId}
+          aria-pressed={isSelected}
           onClick={() => onSelect(index)}
           sx={(theme) => ({
             flexShrink: 0,

@@ -26,6 +26,7 @@ export type PlanRailCardProps = {
 
 export const PlanRailCard = ({ item, onSelect }: PlanRailCardProps): ReactElement => (
   <ButtonBase
+    aria-pressed={item.selected}
     onClick={() => onSelect(item.planId)}
     sx={(theme) => ({
       display: "block",
