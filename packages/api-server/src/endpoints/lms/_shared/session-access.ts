@@ -1,7 +1,7 @@
 import { EnrollmentAccess, EnrollmentStatus } from "@repo/contracts/lms/plan-enrollment";
 import { NotFoundError, SubscriptionInactiveError } from "@repo/errors";
 
-import { enrollmentAccessSelect, resolveEnrollmentAccess } from "../../../authz/guards";
+import { enrollmentAccessSelect, resolveEnrollmentAccess } from "../../../authz/enrollment-access";
 import { prisma } from "../../../db/client";
 import { ENROLLMENT_STATUS_TO_PRISMA_MAP } from "../../../mappers/lms";
 
