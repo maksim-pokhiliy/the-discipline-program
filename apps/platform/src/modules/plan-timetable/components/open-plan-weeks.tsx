@@ -1,4 +1,4 @@
-import { type ReactElement, type ReactNode, useEffect, useRef } from "react";
+import { type ReactElement, useEffect, useRef } from "react";
 
 import { Timeline } from "@mui/lab";
 import { Divider, Stack, Typography } from "@mui/material";
@@ -12,30 +12,23 @@ import {
   FIRST_WEEK_LABEL_OFFSET,
   MAIN_COLUMN_GAP,
 } from "../utils/plan-timetable.constants";
-import {
-  aheadHintLabel,
-  countWeekProgress,
-  formatWeekRangeCompact,
-} from "../utils/timetable-presentation";
+import { aheadHintLabel, countWeekProgress } from "../utils/timetable-presentation";
 
 import { DayRow } from "./day-row";
 import { NextWeekHint } from "./next-week-hint";
 import { TimetableProgressRow } from "./timetable-progress-row";
 import { WeekCountIndicator } from "./week-count-indicator";
 import { WeekDots } from "./week-dots";
-import { WeekNavigation } from "./week-navigation";
 
 export type OpenPlanWeeksProps = {
   plan: OpenPlanTimetableView;
   viewedIndex: number;
-  switcher: ReactNode;
   onViewWeek: (index: number) => void;
 };
 
 export const OpenPlanWeeks = ({
   plan,
   viewedIndex,
-  switcher,
   onViewWeek,
 }: OpenPlanWeeksProps): ReactElement => {
   const router = useRouter();
@@ -70,17 +63,6 @@ export const OpenPlanWeeks = ({
 
   return (
     <Stack spacing={MAIN_COLUMN_GAP}>
-      <WeekNavigation
-        weekLabel={`Week ${viewedWeek.index + FIRST_WEEK_LABEL_OFFSET}`}
-        dateRange={formatWeekRangeCompact(viewedWeek.startDate)}
-        canPrev={viewedIndex > 0}
-        canNext={viewedIndex < weekCount - 1}
-        onPrev={() => onViewWeek(viewedIndex - 1)}
-        onNext={() => onViewWeek(viewedIndex + 1)}
-      />
-
-      {switcher}
-
       {weekCount <= DOTS_MAX_COUNT ? (
         <WeekDots weekCount={weekCount} viewedIndex={viewedIndex} todayWeekIndex={todayWeekIndex} />
       ) : (

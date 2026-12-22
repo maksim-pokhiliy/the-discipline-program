@@ -15,6 +15,7 @@ import { SubscriptionWall } from "@app/lib/components";
 
 import { resolveSelectedPlan } from "../utils/plan-selection";
 import {
+  FIRST_WEEK_LABEL_OFFSET,
   FONT_WEIGHT_SEMI_BOLD,
   MAIN_COLUMN_GAP,
   PLAN_RAIL_PAD_X,
@@ -23,13 +24,18 @@ import {
   RAIL_PAD_Y,
   WEEKDAY_LETTER_SPACING,
 } from "../utils/plan-timetable.constants";
-import { buildPlanRailItems, buildWeeksNavItems } from "../utils/timetable-presentation";
+import {
+  buildPlanRailItems,
+  buildWeeksNavItems,
+  formatWeekRangeCompact,
+} from "../utils/timetable-presentation";
 import { clampWeekIndex, resolveViewedWeekIndex } from "../utils/viewed-week";
 
 import { OpenPlanWeeks } from "./open-plan-weeks";
 import { PlanRail } from "./plan-rail";
 import { PlanSwitcher } from "./plan-switcher";
 import { PlanWeeksNav } from "./plan-weeks-nav";
+import { WeekNavigation } from "./week-navigation";
 
 export type PlanTimetableBoardProps = {
   plans: PlanTimetableView[];
@@ -46,9 +52,12 @@ export const PlanTimetableBoard = ({ plans }: PlanTimetableBoardProps): ReactEle
   }
 
   const openView =
-    selectedPlan.access === EnrollmentAccess.OPEN
-      ? { plan: selectedPlan, viewedIndex: resolveViewedWeekIndex(selectedPlan, viewedWeekByPlan) }
-      : null;
+    selectedPlan.access === EnrollmentAccess.CLOSED
+      ? null
+      : { plan: selectedPlan, viewedIndex: resolveViewedWeekIndex(selectedPlan, viewedWeekByPlan) };
+
+  const viewedWeek = openView?.plan.weeks[openView.viewedIndex];
+  const hasSwitcher = plans.length > 1 && (openView === null || viewedWeek !== undefined);
 
   const selectPlanByIndex = (index: number): void => {
     const plan = plans[index];
@@ -63,17 +72,6 @@ export const PlanTimetableBoard = ({ plans }: PlanTimetableBoardProps): ReactEle
       ...prev,
       [plan.planId]: clampWeekIndex(index, plan.weeks.length),
     }));
-
-  const switcher =
-    plans.length > 1 ? (
-      <Box sx={{ display: { xs: "block", md: "none" } }}>
-        <PlanSwitcher
-          plans={plans}
-          selectedIndex={plans.indexOf(selectedPlan)}
-          onSelect={selectPlanByIndex}
-        />
-      </Box>
-    ) : null;
 
   return (
     <Box
@@ -126,16 +124,33 @@ export const PlanTimetableBoard = ({ plans }: PlanTimetableBoardProps): ReactEle
             {selectedPlan.planTitle}
           </Typography>
 
+          {openView !== null && viewedWeek !== undefined ? (
+            <WeekNavigation
+              weekLabel={`Week ${viewedWeek.index + FIRST_WEEK_LABEL_OFFSET}`}
+              dateRange={formatWeekRangeCompact(viewedWeek.startDate)}
+              canPrev={openView.viewedIndex > 0}
+              canNext={openView.viewedIndex < openView.plan.weeks.length - 1}
+              onPrev={() => viewWeekOf(openView.plan, openView.viewedIndex - 1)}
+              onNext={() => viewWeekOf(openView.plan, openView.viewedIndex + 1)}
+            />
+          ) : null}
+
+          {hasSwitcher ? (
+            <Box sx={{ display: { xs: "block", md: "none" } }}>
+              <PlanSwitcher
+                plans={plans}
+                selectedIndex={plans.indexOf(selectedPlan)}
+                onSelect={selectPlanByIndex}
+              />
+            </Box>
+          ) : null}
+
           {openView === null ? (
-            <>
-              {switcher}
-              <SubscriptionWall />
-            </>
+            <SubscriptionWall />
           ) : (
             <OpenPlanWeeks
               plan={openView.plan}
               viewedIndex={openView.viewedIndex}
-              switcher={switcher}
               onViewWeek={(index) => viewWeekOf(openView.plan, index)}
             />
           )}
