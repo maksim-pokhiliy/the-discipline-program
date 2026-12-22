@@ -43,7 +43,7 @@ type BuildSessionDetailArgs = {
   latestResults: BenchmarkResultRecord[];
 };
 
-export const sessionAbsoluteDate = (session: SessionDetailRecord): Date =>
+const sessionAbsoluteDate = (session: SessionDetailRecord): Date =>
   sessionAbsoluteDateFromParts(session.day.week.startDate, session.day.dayOfWeek);
 
 const referencedExerciseId = (load: Load): string | null =>
