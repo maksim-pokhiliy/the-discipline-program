@@ -12,7 +12,8 @@
 
 - #504, `chore/local-db-port`: the local database on port 5460. Merged 2026-12-22 as `a693b5cf9`.
 - #505, the step's docs, first batch: the prompt, this record, the board, D-7 amended, SB-129. Merged 2026-12-22 as `05915daf0`.
-- The step's docs, second batch: the plan gate below, D-25, SB-130 to SB-132, `domain-model.md` §2 and §3.
+- The step's docs, second batch: the plan gate below, D-25, SB-130 to SB-132, `domain-model.md` §2 and §3. Merged 2026-12-22 as `a38f4ff47` (#506).
+- The step's docs, third batch: the spec tests, the first review and its rulings below, D-25 amended, SB-131 widened, SB-133 to SB-135.
 
 ## The plan gate, 2026-12-22
 
@@ -27,3 +28,20 @@ The design and the plan are ratified as written: one pull request, 13 tasks. The
 - **The two shapes of today's 404** stay, one for the read and one for the writes.
 - **Type checks in the fence** run with `NODE_OPTIONS=--max-old-space-size=2560`; `platform` does not fit the default heap there.
 - **New words on the screen**, open to the owner's veto: "Subscription inactive"; "Access to this program is paused. Your profile and records are still available."; "Inactive" on the closed plan's card, "<plan title> · Inactive" on its pill; "<n> active" counts open plans only; "Not saved. Your subscription is inactive."
+
+## The contract and the spec tests, 2026-12-22
+
+- The contract is `186a0c3c4`: types, signatures and stubs, 31 files. The spec tests were written from the design before any code: `1543ede8c` (existing tests aligned) and `2430e8218` (new ones). On the contract 209 were red and 274 green; the planner repeated the run and got the same numbers.
+- The implementer may not edit them. It raised no point at the end of the implementation.
+- No test reaches the look on a real screen: the lock icon, the colours, the dots of a short plan, the closed plan's title on a phone. They are in the owner's checklist.
+
+## The first review, 2026-12-22
+
+Deep, on the whole branch. The server gate, both reads, both writes and the state machine held; four small defects of the timetable board were fixed, each with a test that is red without its fix. 39 candidates before the cap, 13 reported by the lenses, 11 distinct, 10 of 12 checked claims confirmed; the breaker added two holes in the spec tests and three findings of its own. The planner's rulings on what the review left open:
+
+- **The plan on the screen stays on the screen.** An open plan the athlete is reading stays selected until he picks another one or it leaves the list. If it closes under him, the wall stands in its place. The design let the board move to another open plan without a word. Under the owner's veto.
+- **A payment that answers `STALE` is settled by the ledger**, never dropped (D-25, amended).
+- **An offline page keeps the program that is already on it** until the athlete is back online. A refetch that fails online replaces it with "Failed to load data".
+- **Two spec tests were too weak** and were rewritten by their author: one did not depend on the server's clock, the other would have let two open plans mix their weeks.
+- **Fence extension, Markdown only:** `README.md`, `apps/platform/README.md`, `docs/DEPLOY.md`, `docs/adr/0025-code-quality-deferred-decisions.md`, and the READMEs of `infrastructure/payment`, `entities/billing` and `packages/env`. One sentence there became false with this step; the rest names the step after its split.
+- To the ledger: SB-133, SB-134, SB-135.
