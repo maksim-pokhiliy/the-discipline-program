@@ -17,6 +17,7 @@ import {
 } from "../../../test/access-fixtures";
 import { requireOpenPlan } from "../../../test/access-narrowing";
 import { cleanup, cleanupRaw, createTestCoach } from "../../../test/helpers";
+import { recordProgramReads } from "../../../test/program-reads";
 import {
   type CleanupEntry,
   createTestDay,
@@ -338,5 +339,36 @@ describe("lmsPlanTimetableApi.getTimetable query budget", () => {
     expect(reads.weeks).toHaveBeenCalledTimes(1);
     expect(asked).toContain(open.planId);
     expect(asked).not.toContain(closed.planId);
+  });
+
+  it("reads none of the program of a closed plan beside an open one", async () => {
+    const open = track(await createRiddenPlan());
+    const closed = track(await createRiddenPlan({ coach: open.coach, riderId: open.riderId }));
+
+    await closePlans(closed);
+
+    const collectReads = recordProgramReads();
+
+    await getTimetable(open.riderId);
+
+    const loaded = await collectReads();
+    const program = [
+      closed.dayId,
+      closed.dayTitle,
+      closed.sessionId,
+      closed.sessionTitle,
+      closed.blockId,
+      closed.plainSchemaId,
+      closed.loadBenchmarkId,
+      closed.roundsBenchmarkId,
+      closed.schemaHeader,
+      closed.exerciseId,
+      closed.movement,
+    ];
+
+    expect(loaded).toContain(closed.planTitle);
+    expect(loaded).toContain(open.sessionId);
+    expect(loaded).toContain(open.sessionTitle);
+    expect(program.filter((value) => loaded.includes(value))).toEqual([]);
   });
 });

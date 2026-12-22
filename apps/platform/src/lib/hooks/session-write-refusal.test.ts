@@ -44,6 +44,7 @@ const { useLogBenchmarkResult } = await import("./use-benchmark-results");
 const { useCreatePerformedSession } = await import("./use-performed-sessions");
 
 const SESSION_ID = "clz000000000000000000sess1";
+const OTHER_SESSION_ID = "clz000000000000000000sess2";
 const SCHEMA_ID = "clz000000000000000000sch1";
 
 const buildRefusal = () =>
@@ -57,6 +58,7 @@ const createClient = () => {
   });
 
   queryClient.setQueryData(platformKeys.athleteSessionView.detail(SESSION_ID), {});
+  queryClient.setQueryData(platformKeys.athleteSessionView.detail(OTHER_SESSION_ID), {});
   queryClient.setQueryData(platformKeys.planTimetable.data(), {});
 
   return queryClient;
@@ -100,6 +102,8 @@ const logResult = async (queryClient: QueryClient, error: Error, times = 1): Pro
 const staleQueries = (queryClient: QueryClient) => ({
   session: queryClient.getQueryState(platformKeys.athleteSessionView.detail(SESSION_ID))
     ?.isInvalidated,
+  otherSession: queryClient.getQueryState(platformKeys.athleteSessionView.detail(OTHER_SESSION_ID))
+    ?.isInvalidated,
   timetable: queryClient.getQueryState(platformKeys.planTimetable.data())?.isInvalidated,
 });
 
@@ -124,7 +128,19 @@ describe.each(WRITES)("a failed write of %s", (_name, write, fallback) => {
     await write(queryClient, error);
 
     expect(notifyErrorMock.mock.calls).toEqual([[error, fallback]]);
-    expect(staleQueries(queryClient)).toEqual({ session: true, timetable: true });
+    expect(staleQueries(queryClient)).toMatchObject({ session: true, timetable: true });
+  });
+
+  it("refreshes the other cached sessions as well after an inactive subscription", async () => {
+    const queryClient = createClient();
+
+    await write(queryClient, buildRefusal());
+
+    expect(staleQueries(queryClient)).toEqual({
+      session: true,
+      otherSession: true,
+      timetable: true,
+    });
   });
 
   it.each([
@@ -138,7 +154,11 @@ describe.each(WRITES)("a failed write of %s", (_name, write, fallback) => {
     await write(queryClient, error);
 
     expect(notifyErrorMock.mock.calls).toEqual([[error, fallback]]);
-    expect(staleQueries(queryClient)).toEqual({ session: false, timetable: false });
+    expect(staleQueries(queryClient)).toEqual({
+      session: false,
+      otherSession: false,
+      timetable: false,
+    });
   });
 });
 

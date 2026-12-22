@@ -20,6 +20,7 @@ import {
 } from "../../../test/access-fixtures";
 import { requireOpenSession } from "../../../test/access-narrowing";
 import { cleanup, cleanupRaw, createTestUser } from "../../../test/helpers";
+import { recordProgramReads } from "../../../test/program-reads";
 import { type CleanupEntry } from "../../../test/schedule-helpers";
 
 import { lmsSessionDetailApi } from "./session-detail";
@@ -122,6 +123,20 @@ describe("lmsSessionDetailApi.getDetail behind the access gate", () => {
       completedAt: null,
     });
     expect(schemaIds).toEqual([plan.plainSchemaId, plan.loadBenchmarkId, plan.roundsBenchmarkId]);
+  });
+
+  it("serves an open session before the boarding week when the past is not hidden", async () => {
+    const plan = track(await createRiddenPlan({ boardedAt: daysFromNow(AFTER_THIS_WEEK) }));
+
+    const detail = requireOpenSession(
+      await lmsSessionDetailApi.getDetail(plan.riderId, plan.sessionId),
+    );
+
+    expect(detail.session).toMatchObject({
+      sessionId: plan.sessionId,
+      title: plan.sessionTitle,
+    });
+    expect(detail.blocks).toHaveLength(1);
   });
 
   it.each(OPEN_SUBSCRIPTIONS)("opens the session behind %s", async (_name, buildForm) => {
@@ -247,5 +262,32 @@ describe("lmsSessionDetailApi.getDetail query budget for a closed session", () =
     for (const read of historyReads) {
       expect(read).not.toHaveBeenCalled();
     }
+  });
+
+  it("reads none of the program from the database", async () => {
+    const plan = track(await createRiddenPlan());
+
+    await closePlan(plan);
+
+    const collectReads = recordProgramReads();
+
+    await lmsSessionDetailApi.getDetail(plan.riderId, plan.sessionId);
+
+    const loaded = await collectReads();
+    const program = [
+      plan.sessionTitle,
+      plan.dayTitle,
+      plan.blockId,
+      plan.plainSchemaId,
+      plan.loadBenchmarkId,
+      plan.roundsBenchmarkId,
+      plan.schemaHeader,
+      plan.exerciseId,
+      plan.movement,
+      String(ABSOLUTE_LOAD_KG),
+    ];
+
+    expect(loaded).toContain(plan.planTitle);
+    expect(program.filter((value) => loaded.includes(value))).toEqual([]);
   });
 });

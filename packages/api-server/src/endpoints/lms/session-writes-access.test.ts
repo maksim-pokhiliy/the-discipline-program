@@ -254,4 +254,23 @@ describe("writing to an open plan", () => {
     expect(oneRM.exerciseId).toBe(plan.exerciseId);
     expect(Number(oneRM.valueKg)).toBe(LOAD_KG);
   });
+
+  it("stores the session and the results before the boarding week when the past is not hidden", async () => {
+    const plan = track(await createRiddenPlan({ boardedAt: daysFromNow(AFTER_THIS_WEEK) }));
+
+    riders.add(plan.riderId);
+
+    const performed = await logSession(plan.riderId, plan.sessionId, daysFromNow(-1));
+    const load = await logLoad(plan.riderId, plan.sessionId, plan.loadBenchmarkId);
+    const rounds = await logRounds(plan.riderId, plan.sessionId, plan.roundsBenchmarkId);
+
+    expect(performed).toMatchObject({ sessionId: plan.sessionId, userId: plan.riderId });
+    expect(load).toMatchObject({ plannedSchemaId: plan.loadBenchmarkId });
+    expect(rounds).toMatchObject({ plannedSchemaId: plan.roundsBenchmarkId });
+    expect(await countStored(plan.riderId)).toEqual({
+      performedSessions: 1,
+      benchmarkResults: 2,
+      oneRMRecords: 1,
+    });
+  });
 });
