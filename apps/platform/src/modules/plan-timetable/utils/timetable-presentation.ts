@@ -26,6 +26,7 @@ import {
   TODAY_GLOW_ALPHA,
   TRAIL_MUTED_ALPHA,
 } from "./plan-timetable.constants";
+import { resolveViewedWeekIndex } from "./viewed-week";
 
 export type NodeDecoration = {
   size: number;
@@ -247,8 +248,7 @@ export const buildPlanRailItems = (
       };
     }
 
-    const weekIndex =
-      currentWeekByPlan[plan.planId] ?? plan.todayWeekIndex ?? plan.landingWeekIndex;
+    const weekIndex = resolveViewedWeekIndex(plan, currentWeekByPlan);
     const week = plan.weeks[weekIndex];
     const { done, total } = week ? countWeekProgress(week) : { done: 0, total: 0 };
 
