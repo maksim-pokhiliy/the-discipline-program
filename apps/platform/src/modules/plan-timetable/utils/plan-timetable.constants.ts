@@ -33,6 +33,7 @@ export const PLAN_RAIL_WIDTH_PX = 320;
 export const RAIL_PAD_Y = 3;
 export const PLAN_RAIL_PAD_X = 2.5;
 export const RAIL_HEADER_PB = 2;
+export const MAIN_COLUMN_GAP = { xs: 1.5, md: 2 } as const;
 
 export const RAIL_EYEBROW_PX = 11;
 export const RAIL_CARD_TITLE_PX = 14;
@@ -57,6 +58,7 @@ export const PLAN_RAIL_EYEBROW_LABEL = "Your Plans";
 export const PLAN_WEEKS_EYEBROW_LABEL = "Plan Weeks";
 export const PLAN_ACTIVE_SUFFIX = "active";
 export const PLAN_INACTIVE_LABEL = "Inactive";
+export const PLAN_MARK_SEPARATOR = " · ";
 
 export const WEEK_LABEL_PX = { xs: 30, md: 38 } as const;
 export const DAY_NUM_PX = { xs: 24, md: 27 } as const;
@@ -76,6 +78,7 @@ export const EMPTY_BODY_PX = 14;
 export const TRAIL_ICON_PX = 22;
 export const ACTION_ICON_PX = 16;
 export const HINT_ICON_PX = 18;
+export const PLAN_LOCK_ICON_PX = 14;
 export const NAV_CHEVRON_PX = { xs: 26, md: 28 } as const;
 export const NAV_BUTTON_PX = { xs: 40, md: 42 } as const;
 export const EMPTY_ICON_PX = { xs: 28, md: 32 } as const;
