@@ -7,13 +7,14 @@ import {
 } from "@repo/contracts/coaching/athlete-profile";
 import { type Load } from "@repo/contracts/lms/_shared";
 import { OneRMRecordSource } from "@repo/contracts/lms/one-rm-record";
+import { EnrollmentAccess } from "@repo/contracts/lms/plan-enrollment";
 import {
   type BlockView,
+  type OpenSessionDetailView,
   type ResolvedLoad,
   type ResolvedLoadSource,
   type RowView,
   type SchemaCardView,
-  type SessionDetailResponse,
 } from "@repo/contracts/lms/session-detail";
 
 import type * as Hooks from "@app/lib/hooks";
@@ -350,8 +351,9 @@ const gymnasticsBlock = (): BlockView => ({
 });
 
 const buildResponse = (
-  overrides: Partial<SessionDetailResponse["session"]> = {},
-): SessionDetailResponse => ({
+  overrides: Partial<OpenSessionDetailView["session"]> = {},
+): OpenSessionDetailView => ({
+  access: EnrollmentAccess.OPEN,
   session: {
     sessionId: SESSION_ID,
     planTitle: "Performance RX",
@@ -493,12 +495,12 @@ const longCoordGroupBlock = (): BlockView =>
     ]),
   );
 
-const withBlocks = (blocks: BlockView[]): SessionDetailResponse => ({
+const withBlocks = (blocks: BlockView[]): OpenSessionDetailView => ({
   ...buildResponse(),
   blocks,
 });
 
-const setView = (response: SessionDetailResponse): void => {
+const setView = (response: OpenSessionDetailView): void => {
   useAthleteSessionViewMock.mockReturnValue({ data: response, isLoading: false, error: null });
 };
 
@@ -831,7 +833,8 @@ describe("AthleteSessionView — a 100-character coordinate inside a superset", 
   });
 });
 
-const emptySession = (overrides: Partial<SessionDetailResponse> = {}): SessionDetailResponse => ({
+const emptySession = (overrides: Partial<OpenSessionDetailView> = {}): OpenSessionDetailView => ({
+  access: EnrollmentAccess.OPEN,
   session: {
     sessionId: SESSION_ID,
     planTitle: "Performance RX",

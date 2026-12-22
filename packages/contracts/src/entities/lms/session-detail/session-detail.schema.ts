@@ -14,6 +14,7 @@ import {
 } from "../_shared";
 import { compositionLabelSchema, compositionSchema } from "../composition";
 import { oneRMRecordSourceSchema } from "../one-rm-record";
+import { EnrollmentAccess } from "../plan-enrollment";
 
 const MIN_DAY_OF_MONTH = 1;
 const MAX_DAY_OF_MONTH = 31;
@@ -141,7 +142,18 @@ export const sessionHeaderViewSchema = z.object({
   completedAt: z.coerce.date().nullable(),
 });
 
-export const sessionDetailViewSchema = z.object({
+export const openSessionDetailViewSchema = z.object({
+  access: z.literal(EnrollmentAccess.OPEN),
   session: sessionHeaderViewSchema,
   blocks: z.array(blockViewSchema),
 });
+
+export const closedSessionDetailViewSchema = z.object({
+  access: z.literal(EnrollmentAccess.CLOSED),
+  planTitle: z.string(),
+});
+
+export const sessionDetailViewSchema = z.discriminatedUnion("access", [
+  openSessionDetailViewSchema,
+  closedSessionDetailViewSchema,
+]);

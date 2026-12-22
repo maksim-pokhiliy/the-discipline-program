@@ -2,9 +2,11 @@ import { DayOfWeek, EnrollmentStatus } from "@prisma/client";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { type Load } from "@repo/contracts/lms/_shared";
+import { type OpenSessionDetailView } from "@repo/contracts/lms/session-detail";
 import { NotFoundError } from "@repo/errors";
 
 import { prisma } from "../../../db/client";
+import { requireOpenSession } from "../../../test/access-narrowing";
 import {
   cleanup,
   createTestCoach,
@@ -153,7 +155,10 @@ const buildSessionFixture = async (options: FixtureOptions = {}): Promise<Sessio
   };
 };
 
-const allRowViews = (response: Awaited<ReturnType<typeof lmsSessionDetailApi.getDetail>>) =>
+const getOpenDetail = async (userId: string, sessionId: string): Promise<OpenSessionDetailView> =>
+  requireOpenSession(await lmsSessionDetailApi.getDetail(userId, sessionId));
+
+const allRowViews = (response: OpenSessionDetailView) =>
   response.blocks.flatMap((block) =>
     block.items.flatMap((item) =>
       (item.kind === "schema" ? [item.schema] : item.tracks.map((track) => track.schema)).flatMap(
@@ -178,7 +183,7 @@ describe("lmsSessionDetailApi.getDetail", () => {
     });
 
     it("returns the session header with a tz-stable absolute date", async () => {
-      const response = await lmsSessionDetailApi.getDetail(fixture.athlete.id, fixture.sessionId);
+      const response = await getOpenDetail(fixture.athlete.id, fixture.sessionId);
 
       expect(response.session.sessionId).toBe(fixture.sessionId);
       expect(response.session.dayOfWeek).toBe("MONDAY");
@@ -193,7 +198,7 @@ describe("lmsSessionDetailApi.getDetail", () => {
 
       fixture.toCleanup.push(...oneRM.toCleanup);
 
-      const response = await lmsSessionDetailApi.getDetail(fixture.athlete.id, fixture.sessionId);
+      const response = await getOpenDetail(fixture.athlete.id, fixture.sessionId);
       const statuses = allRowViews(response)
         .map((row) => row.resolvedLoad?.status ?? null)
         .filter((status) => status !== null);
@@ -203,7 +208,7 @@ describe("lmsSessionDetailApi.getDetail", () => {
     });
 
     it("marks the benchmark schema and surfaces its result type", async () => {
-      const response = await lmsSessionDetailApi.getDetail(fixture.athlete.id, fixture.sessionId);
+      const response = await getOpenDetail(fixture.athlete.id, fixture.sessionId);
       const schemas = response.blocks.flatMap((block) =>
         block.items.flatMap((item) =>
           item.kind === "schema" ? [item.schema] : item.tracks.map((track) => track.schema),
@@ -223,7 +228,7 @@ describe("lmsSessionDetailApi.getDetail", () => {
       );
 
       try {
-        const response = await lmsSessionDetailApi.getDetail(fixture.athlete.id, fixture.sessionId);
+        const response = await getOpenDetail(fixture.athlete.id, fixture.sessionId);
         const schemas = response.blocks.flatMap((block) =>
           block.items.flatMap((item) => (item.kind === "schema" ? [item.schema] : [])),
         );
@@ -252,7 +257,7 @@ describe("lmsSessionDetailApi.getDetail", () => {
       );
 
       try {
-        const response = await lmsSessionDetailApi.getDetail(fixture.athlete.id, fixture.sessionId);
+        const response = await getOpenDetail(fixture.athlete.id, fixture.sessionId);
         const schemas = response.blocks.flatMap((block) =>
           block.items.flatMap((item) => (item.kind === "schema" ? [item.schema] : [])),
         );
@@ -268,7 +273,7 @@ describe("lmsSessionDetailApi.getDetail", () => {
       const performed = await createTestPerformedSession(fixture.sessionId, fixture.athlete.id);
 
       try {
-        const response = await lmsSessionDetailApi.getDetail(fixture.athlete.id, fixture.sessionId);
+        const response = await getOpenDetail(fixture.athlete.id, fixture.sessionId);
 
         expect(response.session.done).toBe(true);
       } finally {
@@ -408,7 +413,7 @@ describe("lmsSessionDetailApi.getDetail", () => {
 
       await lmsSessionDetailApi.getDetail(fixture.athlete.id, fixture.sessionId);
 
-      expect(sessionSpy).toHaveBeenCalledTimes(1);
+      expect(sessionSpy).toHaveBeenCalledTimes(2);
       expect(enrollmentSpy).toHaveBeenCalledTimes(1);
       expect(oneRMSpy.mock.calls.length).toBeLessThanOrEqual(1);
       expect(performedSpy).toHaveBeenCalledTimes(1);

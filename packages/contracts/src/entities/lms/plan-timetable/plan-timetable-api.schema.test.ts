@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 
+import { EnrollmentAccess } from "../plan-enrollment";
+
 import {
   daySlotViewSchema,
   planTimetableResponseSchema,
   sessionCardViewSchema,
 } from "./plan-timetable-api.schema";
+import { type OpenPlanTimetableView } from "./plan-timetable-api.types";
 import { TimetableSlotStatus } from "./plan-timetable.constants";
 
 const VALID_CUID = "clz00000000000000000fake1";
@@ -65,6 +68,7 @@ const buildWeek = (overrides: Record<string, unknown> = {}) => ({
 });
 
 const buildPlan = (overrides: Record<string, unknown> = {}) => ({
+  access: "OPEN",
   planId: VALID_CUID,
   planTitle: "Strength Cycle",
   todayWeekIndex: 0,
@@ -73,28 +77,36 @@ const buildPlan = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+const parseOpenPlan = (plan: Record<string, unknown>): OpenPlanTimetableView => {
+  const parsed = planTimetableResponseSchema.parse({ plans: [plan] }).plans[0];
+
+  if (parsed?.access !== EnrollmentAccess.OPEN) {
+    throw new Error("expected an open plan");
+  }
+
+  return parsed;
+};
+
 describe("planTimetableResponseSchema", () => {
   it("accepts an empty plan list", () => {
     expect(planTimetableResponseSchema.parse({ plans: [] })).toEqual({ plans: [] });
   });
 
   it("round-trips a populated fixture with mixed slot statuses and dayOfMonth", () => {
-    const parsed = planTimetableResponseSchema.parse({ plans: [buildPlan()] });
-    const plan = parsed.plans[0];
+    const plan = parseOpenPlan(buildPlan());
 
-    expect(plan?.weeks[0]?.days).toHaveLength(4);
-    expect(plan?.weeks[0]?.days.map((slot) => slot.status)).toEqual([
+    expect(plan.weeks[0]?.days).toHaveLength(4);
+    expect(plan.weeks[0]?.days.map((slot) => slot.status)).toEqual([
       TimetableSlotStatus.TODAY,
       TimetableSlotStatus.DONE,
       TimetableSlotStatus.REST,
       TimetableSlotStatus.TODO,
     ]);
-    expect(plan?.weeks[0]?.days.map((slot) => slot.dayOfMonth)).toEqual([15, 16, 17, 18]);
+    expect(plan.weeks[0]?.days.map((slot) => slot.dayOfMonth)).toEqual([15, 16, 17, 18]);
   });
 
   it("coerces ISO date strings on date and startDate into Date instances", () => {
-    const parsed = planTimetableResponseSchema.parse({ plans: [buildPlan()] });
-    const week = parsed.plans[0]?.weeks[0];
+    const week = parseOpenPlan(buildPlan()).weeks[0];
 
     expect(week?.startDate).toBeInstanceOf(Date);
     expect(week?.startDate.toISOString()).toBe("2026-06-15T00:00:00.000Z");

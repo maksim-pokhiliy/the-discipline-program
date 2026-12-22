@@ -32,7 +32,7 @@ export const lmsBenchmarkResultApi = {
     sessionId: string,
     data: CreateBenchmarkResultData,
   ): Promise<BenchmarkResult> => {
-    await assertSessionReachableByAthlete(sessionId, userId);
+    await assertSessionReachableByAthlete(sessionId, userId, new Date());
     await validateBenchmarkResultForSession(sessionId, data.plannedSchemaId, data.result);
 
     const { result } = data;

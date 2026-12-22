@@ -1,0 +1,25 @@
+import { type QueryClient } from "@tanstack/react-query";
+
+import { SubscriptionInactiveError } from "@repo/errors";
+import { notifyError } from "@repo/query";
+
+import { platformKeys } from "../api/keys";
+
+type HandleSessionWriteErrorArgs = {
+  queryClient: QueryClient;
+  error: Error;
+  fallback: string;
+};
+
+export const handleSessionWriteError = ({
+  queryClient,
+  error,
+  fallback,
+}: HandleSessionWriteErrorArgs): void => {
+  notifyError(error, fallback);
+
+  if (error instanceof SubscriptionInactiveError) {
+    queryClient.invalidateQueries({ queryKey: platformKeys.athleteSessionView.all() });
+    queryClient.invalidateQueries({ queryKey: platformKeys.planTimetable.data() });
+  }
+};

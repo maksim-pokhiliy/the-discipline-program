@@ -2,11 +2,12 @@
 
 import { type ReactElement } from "react";
 
+import { EnrollmentAccess } from "@repo/contracts/lms/plan-enrollment";
 import { QueryWrapper } from "@repo/ui";
 
 import { useAthleteSessionView } from "@app/lib/hooks";
 
-import { SessionContent } from "../components";
+import { ClosedSession, SessionContent } from "../components";
 import { LOADING_LABEL } from "../utils/athlete-session.constants";
 
 export type AthleteSessionViewProps = {
@@ -18,7 +19,13 @@ export const AthleteSessionView = ({ sessionId }: AthleteSessionViewProps): Reac
 
   return (
     <QueryWrapper isLoading={isLoading} error={error} data={data} loadingMessage={LOADING_LABEL}>
-      {(loaded) => <SessionContent data={loaded} />}
+      {(loaded) =>
+        loaded.access === EnrollmentAccess.CLOSED ? (
+          <ClosedSession planTitle={loaded.planTitle} />
+        ) : (
+          <SessionContent data={loaded} />
+        )
+      }
     </QueryWrapper>
   );
 };

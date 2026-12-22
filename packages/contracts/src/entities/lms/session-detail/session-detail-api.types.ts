@@ -7,6 +7,8 @@ import {
 import {
   type blockItemViewSchema,
   type blockViewSchema,
+  type closedSessionDetailViewSchema,
+  type openSessionDetailViewSchema,
   type resolvedLoadSchema,
   type resolvedLoadSourceSchema,
   type rowItemViewSchema,
@@ -24,6 +26,8 @@ export type SchemaCardView = z.infer<typeof schemaCardViewSchema>;
 export type BlockItemView = z.infer<typeof blockItemViewSchema>;
 export type BlockView = z.infer<typeof blockViewSchema>;
 export type SessionHeaderView = z.infer<typeof sessionHeaderViewSchema>;
+export type OpenSessionDetailView = z.infer<typeof openSessionDetailViewSchema>;
+export type ClosedSessionDetailView = z.infer<typeof closedSessionDetailViewSchema>;
 export type SessionDetailView = z.infer<typeof sessionDetailViewSchema>;
 export type SessionDetailParams = z.infer<typeof sessionDetailParamsSchema>;
 export type SessionDetailResponse = z.infer<typeof sessionDetailResponseSchema>;

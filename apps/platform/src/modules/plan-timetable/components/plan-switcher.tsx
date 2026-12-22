@@ -1,7 +1,11 @@
 import { type ReactElement } from "react";
 
+import LockOutlined from "@mui/icons-material/LockOutlined";
 import { alpha, ButtonBase, Stack } from "@mui/material";
 
+import { EnrollmentAccess } from "@repo/contracts/lms/plan-enrollment";
+
+import { planPillLabel } from "../utils/plan-list-labels";
 import {
   FONT_WEIGHT_SEMI_BOLD,
   PILL_BORDER_ALPHA,
@@ -9,9 +13,11 @@ import {
   PILL_PADDING_X_PX,
   PILL_RADIUS_PX,
   PILL_TEXT_PX,
+  PLAN_LOCK_ICON_PX,
 } from "../utils/plan-timetable.constants";
 
 export type PlanSwitcherItem = {
+  access: EnrollmentAccess;
   planId: string;
   planTitle: string;
 };
@@ -43,9 +49,11 @@ export const PlanSwitcher = ({
       return (
         <ButtonBase
           key={plan.planId}
+          aria-pressed={isSelected}
           onClick={() => onSelect(index)}
           sx={(theme) => ({
             flexShrink: 0,
+            gap: 0.5,
             height: PILL_HEIGHT_PX,
             px: `${PILL_PADDING_X_PX}px`,
             borderRadius: `${PILL_RADIUS_PX}px`,
@@ -61,7 +69,10 @@ export const PlanSwitcher = ({
             transition: theme.transitions.create(["background-color", "border-color", "color"]),
           })}
         >
-          {plan.planTitle}
+          {plan.access === EnrollmentAccess.CLOSED ? (
+            <LockOutlined sx={{ fontSize: PLAN_LOCK_ICON_PX }} />
+          ) : null}
+          {planPillLabel(plan)}
         </ButtonBase>
       );
     })}

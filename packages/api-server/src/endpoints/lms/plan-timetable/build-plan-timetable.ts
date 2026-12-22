@@ -1,8 +1,9 @@
 import { dayOfWeekValues } from "@repo/contracts/lms/_shared";
+import { EnrollmentAccess } from "@repo/contracts/lms/plan-enrollment";
 import {
   type DaySlotView,
+  type OpenPlanTimetableView,
   type PlanTimetableResponse,
-  type PlanTimetableView,
   type SessionCardView,
   TimetableSlotStatus,
   type WeekTimetableView,
@@ -17,8 +18,9 @@ import {
 } from "../_shared";
 
 import {
+  type OpenTimetablePlan,
   type TimetableDay,
-  type TimetableEnrollment,
+  type TimetablePlan,
   type TimetableSession,
 } from "./plan-timetable.types";
 
@@ -34,7 +36,7 @@ type WeekSource = {
 };
 
 type BuildPlanTimetableArgs = {
-  enrollments: TimetableEnrollment[];
+  plans: TimetablePlan[];
   performedSessionIds: Set<string>;
   tz: string;
   now: Date;
@@ -135,30 +137,28 @@ const buildDaySlots = (
 };
 
 const computeWeekRange = (
-  enrollment: TimetableEnrollment,
+  plan: OpenTimetablePlan,
   todayMonday: Date,
 ): { low: number; high: number } => {
   const todayTime = todayMonday.getTime();
-  const contentMondays = enrollment.plan.weeks.map((week) =>
-    weekMondayOfUtc(week.startDate).getTime(),
-  );
+  const contentMondays = plan.weeks.map((week) => weekMondayOfUtc(week.startDate).getTime());
   const forward = Math.max(todayTime, ...contentMondays);
-  const back = enrollment.hidePastBeforeBoarding
-    ? weekMondayOfUtc(enrollment.boardedAt).getTime()
+  const back = plan.hidePastBeforeBoarding
+    ? weekMondayOfUtc(plan.boardedAt).getTime()
     : Math.min(todayTime, ...contentMondays);
 
   return { low: Math.min(back, forward), high: forward };
 };
 
 const buildWeeks = (
-  enrollment: TimetableEnrollment,
+  plan: OpenTimetablePlan,
   performedSessionIds: Set<string>,
   todayMonday: Date,
   todayUtc: Date,
 ): { weeks: WeekTimetableView[]; todayWeekIndex: number | null } => {
-  const { low, high } = computeWeekRange(enrollment, todayMonday);
+  const { low, high } = computeWeekRange(plan, todayMonday);
   const daysByMonday = new Map(
-    enrollment.plan.weeks.map((week) => [weekMondayOfUtc(week.startDate).getTime(), week.days]),
+    plan.weeks.map((week) => [weekMondayOfUtc(week.startDate).getTime(), week.days]),
   );
   const weeks: WeekTimetableView[] = [];
   let todayWeekIndex: number | null = null;
@@ -184,22 +184,18 @@ const buildWeeks = (
   return { weeks, todayWeekIndex };
 };
 
-const buildPlanForEnrollment = (
-  enrollment: TimetableEnrollment,
+const buildOpenPlan = (
+  plan: OpenTimetablePlan,
   performedSessionIds: Set<string>,
   todayMonday: Date,
   todayUtc: Date,
-): PlanTimetableView => {
-  const { weeks, todayWeekIndex } = buildWeeks(
-    enrollment,
-    performedSessionIds,
-    todayMonday,
-    todayUtc,
-  );
+): OpenPlanTimetableView => {
+  const { weeks, todayWeekIndex } = buildWeeks(plan, performedSessionIds, todayMonday, todayUtc);
 
   return {
-    planId: enrollment.planId,
-    planTitle: enrollment.plan.name,
+    access: EnrollmentAccess.OPEN,
+    planId: plan.planId,
+    planTitle: plan.planTitle,
     todayWeekIndex,
     landingWeekIndex: todayWeekIndex ?? DEFAULT_LANDING_WEEK_INDEX,
     weeks,
@@ -207,16 +203,19 @@ const buildPlanForEnrollment = (
 };
 
 export const buildPlanTimetable = ({
-  enrollments,
+  plans,
   performedSessionIds,
   tz,
   now,
 }: BuildPlanTimetableArgs): PlanTimetableResponse => {
   const todayUtc = athleteTodayUtc(now, tz);
   const todayMonday = weekMondayOfUtc(todayUtc);
-  const plans = enrollments.map((enrollment) =>
-    buildPlanForEnrollment(enrollment, performedSessionIds, todayMonday, todayUtc),
-  );
 
-  return { plans };
+  return {
+    plans: plans.map((plan) =>
+      plan.access === EnrollmentAccess.OPEN
+        ? buildOpenPlan(plan, performedSessionIds, todayMonday, todayUtc)
+        : { access: plan.access, planId: plan.planId, planTitle: plan.planTitle },
+    ),
+  };
 };

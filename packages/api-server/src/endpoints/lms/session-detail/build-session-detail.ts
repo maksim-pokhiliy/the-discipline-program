@@ -7,6 +7,7 @@ import {
   resultSchema,
 } from "@repo/contracts/lms/_shared";
 import { type Block } from "@repo/contracts/lms/block";
+import { EnrollmentAccess } from "@repo/contracts/lms/plan-enrollment";
 import { buildRowItems } from "@repo/contracts/lms/row-group";
 import { type SchemaWithBody } from "@repo/contracts/lms/schema";
 import { buildBlockItems } from "@repo/contracts/lms/schema-group";
@@ -14,14 +15,15 @@ import { type SchemaRow } from "@repo/contracts/lms/schema-row";
 import {
   type BlockItemView,
   type BlockView,
+  type OpenSessionDetailView,
   type RowItemView,
   type RowView,
   type SchemaCardView,
-  type SessionDetailResponse,
+  type SessionHeaderView,
 } from "@repo/contracts/lms/session-detail";
 
 import { mapToBlockWithSchemas } from "../../../mappers/lms";
-import { DEFAULT_WORKOUT_TITLE, sessionAbsoluteDateFromParts, weekMondayOfUtc } from "../_shared";
+import { DEFAULT_WORKOUT_TITLE, sessionAbsoluteDateFromParts } from "../_shared";
 import { resolveLoad } from "../athlete-records";
 import { type AthleteLoadContext } from "../athlete-records";
 
@@ -32,8 +34,6 @@ import {
   type SessionDetailRow,
 } from "./session-detail.types";
 
-export { weekMondayOfUtc };
-
 type ExerciseMeta = { movement: string; demoUrl: string | null };
 
 type BuildSessionDetailArgs = {
@@ -43,7 +43,7 @@ type BuildSessionDetailArgs = {
   latestResults: BenchmarkResultRecord[];
 };
 
-export const sessionAbsoluteDate = (session: SessionDetailRecord): Date =>
+const sessionAbsoluteDate = (session: SessionDetailRecord): Date =>
   sessionAbsoluteDateFromParts(session.day.week.startDate, session.day.dayOfWeek);
 
 const referencedExerciseId = (load: Load): string | null =>
@@ -218,7 +218,7 @@ const sessionPosition = (session: SessionDetailRecord): string => {
 
 const sessionDatePart = (
   session: SessionDetailRecord,
-): { dayOfWeek: SessionDetailResponse["session"]["dayOfWeek"]; dayOfMonth: number } => ({
+): { dayOfWeek: SessionHeaderView["dayOfWeek"]; dayOfMonth: number } => ({
   dayOfWeek: dayOfWeekSchema.parse(session.day.dayOfWeek),
   dayOfMonth: sessionAbsoluteDate(session).getUTCDate(),
 });
@@ -248,7 +248,7 @@ export const buildSessionDetail = ({
   ctx,
   performed,
   latestResults,
-}: BuildSessionDetailArgs): SessionDetailResponse => {
+}: BuildSessionDetailArgs): OpenSessionDetailView => {
   const metaByRowId = collectExerciseMeta(session);
   const existingResultBySchemaId = collectExistingResults(latestResults);
   const mappedBlocks = session.blocks.map(mapToBlockWithSchemas);
@@ -258,6 +258,7 @@ export const buildSessionDetail = ({
   const { dayOfWeek, dayOfMonth } = sessionDatePart(session);
 
   return {
+    access: EnrollmentAccess.OPEN,
     session: {
       sessionId: session.id,
       planTitle: session.day.week.plan.name,

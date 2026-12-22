@@ -15,7 +15,7 @@ The following code quality improvements are deferred. Each has a **trigger**.
 
 **Branded types.** `type UserId = string & { __brand: 'UserId' }` would prevent mixing `CoachId`, `AthleteId`, and arbitrary strings. `AuthenticatedHandler` accepts `userId: string` — any string. `RouteContext.params` is `Promise<Record<string, string>>` — no per-route typing. No misuse incidents have occurred. **Trigger:** first bug caused by passing wrong ID type to a function, or first multi-tenant feature where ID confusion has security implications.
 
-**Discriminated unions.** `type Result<T> = { kind: 'success'; data: T } | { kind: 'error'; error: E }` with exhaustiveness checking. No if-chains in the codebase currently benefit from this pattern. **Trigger:** first complex state machine (e.g., subscription lifecycle, workout completion flow) where exhaustive case handling prevents bugs.
+**Discriminated unions.** `type Result<T> = { kind: 'success'; data: T } | { kind: 'error'; error: E }` with exhaustiveness checking. No if-chains in the codebase currently benefit from this pattern. **Trigger:** first complex state machine (e.g., subscription lifecycle, workout completion flow) where exhaustive case handling prevents bugs. **Resolved 2026-12-22** — the subscription state machine (`packages/api-server/src/endpoints/billing/subscription-state-machine.ts`) switches exhaustively on a `kind`-tagged event and returns a `kind`-tagged union, `applied` or `refused`. There is still no shared `Result<T>`.
 
 **Immutability by default.** `readonly` on props, `ReadonlyArray<T>`, `as const satisfies`. No mutation bugs reported. Adding `readonly` retroactively across all types is high-churn, low-value before production. **Trigger:** first bug caused by accidental mutation of shared state, or adoption of a state management library that benefits from immutable types.
 
@@ -25,7 +25,7 @@ The following code quality improvements are deferred. Each has a **trigger**.
 
 **Additional tsconfig strict flags.** `exactOptionalPropertyTypes` (investigated: 12 violations, requires `| undefined` on every optional property — ceremony > value) and `noPropertyAccessFromIndexSignature` (investigated: 5 violations in `@repo/env` process.env access — forces bracket notation on index signatures). Both deferred as ceremony-heavy with `noUncheckedIndexedAccess: true` already providing the main safety benefit. **Trigger:** revisit when TypeScript ecosystem tooling improves support for these flags, or when a bug is traced to the specific pattern these flags catch.
 
-**Domain-specific error codes.** `ERROR_CODES` has 10 generic HTTP codes. Domain codes (SUBSCRIPTION_PAST_DUE, PAYMENT_FAILED, etc.) are premature — billing is not implemented. **Trigger:** first billing or domain-specific error flow where the client needs to distinguish error subtypes beyond HTTP status.
+**Domain-specific error codes.** `ERROR_CODES` has 10 generic HTTP codes. Domain codes (SUBSCRIPTION_PAST_DUE, PAYMENT_FAILED, etc.) are premature — billing is not implemented. **Trigger:** first billing or domain-specific error flow where the client needs to distinguish error subtypes beyond HTTP status. **Resolved 2026-12-22** — `SUBSCRIPTION_INACTIVE` (403, `SubscriptionInactiveError`) is the first domain code: the client tells a write refused because the athlete's plan is closed from any other 403.
 
 ## Consequences
 

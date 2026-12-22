@@ -2,6 +2,7 @@ import { EnrollmentStatus } from "@prisma/client";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { prisma } from "../../../db/client";
+import { requireOpenPlan } from "../../../test/access-narrowing";
 import {
   cleanup,
   cleanupRaw,
@@ -45,9 +46,12 @@ describe("lmsPlanTimetableApi.getTimetable", () => {
 
       expect(result.plans).toHaveLength(1);
       expect(result.plans[0]?.planId).toBe(scenario.plan.id);
-      expect(result.plans[0]?.weeks).toHaveLength(WEEKS_BACK + 1);
 
-      for (const week of result.plans[0]?.weeks ?? []) {
+      const { weeks } = requireOpenPlan(result.plans[0]);
+
+      expect(weeks).toHaveLength(WEEKS_BACK + 1);
+
+      for (const week of weeks) {
         expect(week.days).toHaveLength(DAYS_IN_FULL_WEEK);
       }
     });
@@ -61,7 +65,7 @@ describe("lmsPlanTimetableApi.getTimetable", () => {
       const completedId = completed?.sessionId;
 
       const doneIds = new Set(
-        (result.plans[0]?.weeks ?? []).flatMap((week) =>
+        requireOpenPlan(result.plans[0]).weeks.flatMap((week) =>
           week.days.flatMap((slot) =>
             slot.sessions.filter((card) => card.done).map((card) => card.sessionId),
           ),
@@ -75,14 +79,14 @@ describe("lmsPlanTimetableApi.getTimetable", () => {
 
     it("points todayWeekIndex and landingWeekIndex at the week covering today", async () => {
       const result = await lmsPlanTimetableApi.getTimetable(scenario.athlete.id);
-      const plan = result.plans[0];
+      const plan = requireOpenPlan(result.plans[0]);
 
-      expect(plan?.todayWeekIndex).not.toBeNull();
+      expect(plan.todayWeekIndex).not.toBeNull();
 
-      const todayWeek = plan?.weeks.find((week) => week.index === plan.todayWeekIndex);
+      const todayWeek = plan.weeks.find((week) => week.index === plan.todayWeekIndex);
 
       expect(todayWeek?.days.some((slot) => slot.isToday)).toBe(true);
-      expect(plan?.landingWeekIndex).toBe(plan?.todayWeekIndex);
+      expect(plan.landingWeekIndex).toBe(plan.todayWeekIndex);
     });
   });
 
@@ -165,7 +169,7 @@ describe("lmsPlanTimetableApi.getTimetable", () => {
     it("does not mark athlete A's session done because athlete B performed it", async () => {
       const result = await lmsPlanTimetableApi.getTimetable(scenarioA.athlete.id);
 
-      const doneIds = (result.plans[0]?.weeks ?? []).flatMap((week) =>
+      const doneIds = requireOpenPlan(result.plans[0]).weeks.flatMap((week) =>
         week.days.flatMap((slot) =>
           slot.sessions.filter((card) => card.done).map((card) => card.sessionId),
         ),
@@ -203,7 +207,7 @@ describe("lmsPlanTimetableApi.getTimetable", () => {
 
     it("hides weeks fully before the boarding date and re-indexes survivors", async () => {
       const result = await lmsPlanTimetableApi.getTimetable(scenario.athlete.id);
-      const weeks = result.plans[0]?.weeks ?? [];
+      const { weeks } = requireOpenPlan(result.plans[0]);
 
       expect(weeks.length).toBeLessThan(WEEKS_BACK + 1);
       expect(weeks[0]?.index).toBe(0);

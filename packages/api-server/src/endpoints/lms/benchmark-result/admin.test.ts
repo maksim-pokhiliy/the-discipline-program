@@ -4,9 +4,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ONE_RM_MAX_KG } from "@repo/contracts/lms/_shared";
 import { createBenchmarkResultSchema } from "@repo/contracts/lms/benchmark-result";
 import { OneRMRecordSource } from "@repo/contracts/lms/one-rm-record";
+import { type OpenSessionDetailView } from "@repo/contracts/lms/session-detail";
 import { BadRequestError, NotFoundError } from "@repo/errors";
 
 import { prisma } from "../../../db/client";
+import { requireOpenSession } from "../../../test/access-narrowing";
 import {
   cleanup,
   cleanupRaw,
@@ -25,6 +27,9 @@ import { lmsSessionDetailApi } from "../session-detail/session-detail";
 import { lmsBenchmarkResultApi } from "./admin";
 
 const PERCENT_VALUE = 75;
+
+const getOpenDetail = async (userId: string, sessionId: string): Promise<OpenSessionDetailView> =>
+  requireOpenSession(await lmsSessionDetailApi.getDetail(userId, sessionId));
 
 type BenchmarkSchemaInSession = {
   schemaId: string;
@@ -227,7 +232,7 @@ describe("lmsBenchmarkResultApi.logBenchmarkResult", () => {
 
         expect(count).toBe(2);
 
-        const response = await lmsSessionDetailApi.getDetail(scenario.athlete.id, sessionId);
+        const response = await getOpenDetail(scenario.athlete.id, sessionId);
         const schema = response.blocks
           .flatMap((block) => block.items)
           .flatMap((item) => (item.kind === "schema" ? [item.schema] : []))
@@ -264,7 +269,7 @@ describe("lmsBenchmarkResultApi.logBenchmarkResult", () => {
         expect(oneRMRows).toHaveLength(1);
         expect(Number(oneRMRows[0]?.valueKg)).toBe(100);
 
-        const response = await lmsSessionDetailApi.getDetail(scenario.athlete.id, sessionId);
+        const response = await getOpenDetail(scenario.athlete.id, sessionId);
         const resolvedStatuses = response.blocks
           .flatMap((block) => block.items)
           .flatMap((item) => (item.kind === "schema" ? [item.schema] : []))
@@ -315,7 +320,7 @@ describe("lmsBenchmarkResultApi.logBenchmarkResult", () => {
 
         expect(performedCount).toBe(0);
 
-        const response = await lmsSessionDetailApi.getDetail(scenario.athlete.id, sessionId);
+        const response = await getOpenDetail(scenario.athlete.id, sessionId);
 
         expect(response.session.done).toBe(false);
         expect(response.session.completedAt).toBeNull();
@@ -457,12 +462,10 @@ describe("lmsBenchmarkResultApi.logBenchmarkResult", () => {
             ? { type: "rounds_reps", rounds: 10, reps: 1 }
             : { type: "rounds_reps", rounds: 20, reps: 2 };
 
-        const readOnce = await lmsSessionDetailApi.getDetail(scenario.athlete.id, sessionId);
-        const readTwice = await lmsSessionDetailApi.getDetail(scenario.athlete.id, sessionId);
+        const readOnce = await getOpenDetail(scenario.athlete.id, sessionId);
+        const readTwice = await getOpenDetail(scenario.athlete.id, sessionId);
 
-        const existingOf = (
-          response: Awaited<ReturnType<typeof lmsSessionDetailApi.getDetail>>,
-        ): unknown =>
+        const existingOf = (response: OpenSessionDetailView): unknown =>
           response.blocks
             .flatMap((block) => block.items)
             .flatMap((item) => (item.kind === "schema" ? [item.schema] : []))

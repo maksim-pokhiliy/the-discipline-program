@@ -4,10 +4,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import type { CreatePerformedSessionRequest } from "@repo/contracts/lms/performed-session";
-import { notifyError } from "@repo/query";
 
 import { api } from "../api";
 import { platformKeys } from "../api/keys";
+
+import { handleSessionWriteError } from "./handle-session-write-error";
 
 export const useCreatePerformedSession = () => {
   const queryClient = useQueryClient();
@@ -22,7 +23,11 @@ export const useCreatePerformedSession = () => {
       toast.success("Session logged");
     },
     onError: (error: Error) => {
-      notifyError(error, "Failed to log session");
+      handleSessionWriteError({
+        queryClient,
+        error,
+        fallback: "Failed to log session",
+      });
     },
   });
 };

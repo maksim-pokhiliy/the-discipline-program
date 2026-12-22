@@ -16,12 +16,13 @@ import {
   type CreateOneRMRecordResponse,
   OneRMRecordSource,
 } from "@repo/contracts/lms/one-rm-record";
+import { EnrollmentAccess } from "@repo/contracts/lms/plan-enrollment";
 import {
   type BlockView,
+  type OpenSessionDetailView,
   type ResolvedLoad,
   type RowView,
   type SchemaCardView,
-  type SessionDetailResponse,
 } from "@repo/contracts/lms/session-detail";
 
 import type * as ApiModule from "@app/lib/api";
@@ -41,7 +42,7 @@ const createOneRmMock =
   vi.fn<
     (data: CreateOneRMRecordRequest, idempotencyKey?: string) => Promise<CreateOneRMRecordResponse>
   >();
-const sessionViewMock = vi.fn<() => Promise<SessionDetailResponse>>();
+const sessionViewMock = vi.fn<() => Promise<OpenSessionDetailView>>();
 const recordsViewMock = vi.fn<() => Promise<{ records: [] }>>();
 const toastSuccessMock = vi.fn<(message: string) => void>();
 const toastErrorMock = vi.fn<(message: string) => void>();
@@ -282,7 +283,7 @@ const group = (label: string, members: RowView[]): SchemaItem => ({
   members,
 });
 
-const sessionOf = (items: SchemaItem[]): SessionDetailResponse => {
+const sessionOf = (items: SchemaItem[]): OpenSessionDetailView => {
   const block: BlockView = {
     blockId: "clz0000000000000000000blk1",
     label: "Strength",
@@ -307,6 +308,7 @@ const sessionOf = (items: SchemaItem[]): SessionDetailResponse => {
   };
 
   return {
+    access: EnrollmentAccess.OPEN,
     session: {
       sessionId: SESSION_ID,
       planTitle: "Performance RX",
@@ -360,7 +362,7 @@ const oneRmResponse = (valueKg: number): CreateOneRMRecordResponse => ({
 });
 
 type RenderOptions = {
-  session?: SessionDetailResponse;
+  session?: OpenSessionDetailView;
   profile?: GetAthleteProfileResponse | null;
 };
 
@@ -636,7 +638,7 @@ describe("useWeightSheet level apply — the write", () => {
 
 describe("useWeightSheet level apply — the applied moment", () => {
   it("holds the pulse and the receipt until the session refetch settles", async () => {
-    const sessionFlight = deferred<SessionDetailResponse>();
+    const sessionFlight = deferred<OpenSessionDetailView>();
 
     sessionViewMock
       .mockResolvedValueOnce(SESSION)
@@ -931,7 +933,7 @@ describe("useWeightSheet max save", () => {
   });
 
   it("writes one record however many times the athlete taps Save before the sheet closes", async () => {
-    const sessionFlight = deferred<SessionDetailResponse>();
+    const sessionFlight = deferred<OpenSessionDetailView>();
 
     sessionViewMock
       .mockResolvedValueOnce(SESSION)
@@ -1022,7 +1024,7 @@ describe("useWeightSheet max save", () => {
 
 describe("useWeightSheet sheet identity", () => {
   it("never closes a sheet the athlete opened after the save that is still settling", async () => {
-    const sessionFlight = deferred<SessionDetailResponse>();
+    const sessionFlight = deferred<OpenSessionDetailView>();
 
     sessionViewMock
       .mockResolvedValueOnce(SESSION)

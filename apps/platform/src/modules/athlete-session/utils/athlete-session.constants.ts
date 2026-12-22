@@ -148,6 +148,9 @@ export const CONTENT_MAX_WIDTH_PX = 760;
 export const CONTENT_BOTTOM_SPACER_PX = 108;
 export const CONTENT_PAD_X = 2.5;
 export const CONTENT_PAD_TOP = 3;
+export const CONTENT_SECTION_GAP = 2.5;
+
+export const SESSION_BACK_HREF = "/athlete";
 
 export const COMPLETION_EYEBROW_LABEL = "Completion";
 export const COMPLETION_READY_TITLE_LABEL = "Ready to log?";

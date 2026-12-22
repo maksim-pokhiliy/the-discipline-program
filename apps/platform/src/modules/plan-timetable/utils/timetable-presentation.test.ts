@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { EnrollmentAccess } from "@repo/contracts/lms/plan-enrollment";
 import {
   type DaySlotView,
-  type PlanTimetableView,
+  type OpenPlanTimetableView,
   TimetableSlotStatus,
   type WeekTimetableView,
 } from "@repo/contracts/lms/plan-timetable";
@@ -20,6 +21,7 @@ import {
   buildWeeksNavItems,
   countWeekProgress,
   formatWeekRangeCompact,
+  type PlanRailItem,
   resolveDotStyle,
 } from "./timetable-presentation";
 
@@ -144,7 +146,8 @@ describe("countWeekProgress", () => {
   });
 });
 
-const buildPlan = (overrides: Partial<PlanTimetableView> = {}): PlanTimetableView => ({
+const buildPlan = (overrides: Partial<OpenPlanTimetableView> = {}): OpenPlanTimetableView => ({
+  access: EnrollmentAccess.OPEN,
   planId: "plan-1",
   planTitle: "Performance RX",
   todayWeekIndex: 1,
@@ -158,6 +161,14 @@ const weekAt = (index: number, days: DaySlotView[]): WeekTimetableView => ({
   index,
 });
 
+const requireOpenItem = (item: PlanRailItem | undefined) => {
+  if (item?.access !== EnrollmentAccess.OPEN) {
+    throw new Error(`expected an open rail item, got ${item?.access ?? "none"}`);
+  }
+
+  return item;
+};
+
 describe("buildPlanRailItems", () => {
   it("formats week-of, progress and bar percent from each plan's current week", () => {
     const plan = buildPlan({
@@ -169,12 +180,12 @@ describe("buildPlanRailItems", () => {
       ],
     });
 
-    const [item] = buildPlanRailItems([plan], {}, plan.planId);
+    const item = requireOpenItem(buildPlanRailItems([plan], {}, plan.planId)[0]);
 
-    expect(item?.weekOf).toBe("Week 1 of 2");
-    expect(item?.progressText).toBe("1 / 2 done");
-    expect(item?.barPct).toBe(50);
-    expect(item?.selected).toBe(true);
+    expect(item.weekOf).toBe("Week 1 of 2");
+    expect(item.progressText).toBe("1 / 2 done");
+    expect(item.barPct).toBe(50);
+    expect(item.selected).toBe(true);
   });
 
   it("reflects the navigated week from currentWeekByPlan and marks non-selected plans", () => {
@@ -184,12 +195,12 @@ describe("buildPlanRailItems", () => {
       weeks: [weekAt(0, []), weekAt(1, [buildSlot({ sessions: [buildCard(true, "x")] })])],
     });
 
-    const [item] = buildPlanRailItems([plan], { p2: 1 }, "other");
+    const item = requireOpenItem(buildPlanRailItems([plan], { p2: 1 }, "other")[0]);
 
-    expect(item?.weekOf).toBe("Week 2 of 2");
-    expect(item?.progressText).toBe("1 / 1 done");
-    expect(item?.barPct).toBe(100);
-    expect(item?.selected).toBe(false);
+    expect(item.weekOf).toBe("Week 2 of 2");
+    expect(item.progressText).toBe("1 / 1 done");
+    expect(item.barPct).toBe(100);
+    expect(item.selected).toBe(false);
   });
 });
 

@@ -74,8 +74,8 @@ Every env var is validated by `@repo/env` (Zod via `@t3-oss/env-nextjs`) when it
 | `MOBILE_PUBLISH_ENCRYPTION_KEY` | Server | Admin, Platform | AES-256-GCM key for the legacy mobile connector token at rest; retiring at P4.1 (ADR-0043)                                                          |
 | `LEGACY_MOBILE_API_BASE_URL`    | Server | Admin, Platform | Legacy Spring backend base URL; nothing calls it for publishing since 2026-10-03 (P4.1a) — still REQUIRED at boot until P4.1b removes the connector |
 | `MOBILE_SHIM_JWT_SECRET`        | Server | Platform        | Signs the bearer token the App-Store iOS app stores for `/api/v1/*` (min 32 chars)                                                                  |
-| `MONOBANK_MERCHANT_TOKEN`       | Server | Platform        | Monobank acquiring `X-Token`; read from storefront-billing 1.1                                                                                      |
-| `BILLING_ENCRYPTION_KEY`        | Server | Platform        | Card-token cipher key, base64 of 32 random bytes (D-20); read from storefront-billing 1.1                                                           |
+| `MONOBANK_MERCHANT_TOKEN`       | Server | Platform        | Monobank acquiring `X-Token`; read from storefront-billing 1.1b                                                                                     |
+| `BILLING_ENCRYPTION_KEY`        | Server | Platform        | Card-token cipher key, base64 of 32 random bytes (D-20); read from storefront-billing 1.1b                                                          |
 
 `MONOBANK_API_URL` (defaults to `https://api.monobank.ua`) and `MONOBANK_WEBHOOK_PUBLIC_KEY` (leave it unset in deployments) are optional.
 
@@ -90,7 +90,7 @@ Every env var is validated by `@repo/env` (Zod via `@t3-oss/env-nextjs`) when it
 
 - **Marketing** — `next.config.ts` validates `@repo/env/base` + `@repo/env/sentry`; through `@repo/api-server` it also loads `blob` (the `ops` subpath) and `email` (the contact form). It no longer reaches `mobile-publish`: storefront-billing 0.5 moved the legacy token cipher out of the api-server `utils` barrel.
 - **Admin** — `next.config.ts` validates `@repo/env/base` + `@repo/env/auth` + `@repo/env/sentry`; through `@repo/api-server` it also loads `blob`, `email` and `mobile-publish` (the `coaching` subpath).
-- **Platform** — `next.config.ts` validates `@repo/env/base` + `@repo/env/auth` + `@repo/env/sentry` + `@repo/env/mobile-publish` + `@repo/env/mobile-shim`; through `@repo/api-server` it also loads `blob` and `email`. From storefront-billing 1.1 its billing routes load `monobank` and `billing` as well; nothing loads them before that step, and `next.config.ts` never imports them.
+- **Platform** — `next.config.ts` validates `@repo/env/base` + `@repo/env/auth` + `@repo/env/sentry` + `@repo/env/mobile-publish` + `@repo/env/mobile-shim`; through `@repo/api-server` it also loads `blob` and `email`. From storefront-billing 1.1b its billing routes load `monobank` and `billing` as well; nothing loads them before that step, and `next.config.ts` never imports them.
 
 Each app has its own `.env.local` for local development. The `packages/api-server` directory has its own `.env` for Prisma CLI commands and tests.
 
