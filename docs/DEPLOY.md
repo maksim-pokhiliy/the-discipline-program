@@ -138,7 +138,11 @@ CLI deployments from a clean clone of `main`, one app at a time.
 3. **Order: admin, marketing, platform.** The platform goes last because the apex serves the iOS
    app from it. Check `/api/version` and `/api/ready` on the app's host before starting the next
    one. The CLI sends the clone's Git metadata and Vercel fills `VERCEL_GIT_COMMIT_SHA` from it, so
-   the version endpoint names the commit of the clone.
+   the version endpoint names the commit of the clone. A host can answer with the old commit for some
+   seconds after the CLI reports the deployment ready: ask again before calling it a failure. The
+   release is then read twice: `vercel logs --environment production --since 15m` holds what the
+   app logged, and `vercel logs requests` with the same options holds every response with its
+   status.
 
 Choosing the project by the two variables skips the CLI's link step. The CLI connects a repository
 only when it creates a new project, so these deployments leave the projects unconnected.

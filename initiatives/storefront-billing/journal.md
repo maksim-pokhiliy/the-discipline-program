@@ -1103,3 +1103,10 @@ Production's `offer:terms` is empty, the round-2 brief draws the page with place
 - **What they left.** SB-133 to SB-138. The one that has a date is SB-136: a coach is told to chase an athlete who simply has not paid.
 - **Counts.** Points at the two boundaries: 4 and 0. Rulings between and after the reviews: 14, one of which the tester sent back with a point. Freeze violations: 0. Spec tests: 219 new, 280 aligned or preserved.
 - **A slip of the planner's own.** A ruling of the second review left an argument that nothing read; it was withdrawn and the argument removed before the handoff.
+
+## 2026-12-23 — P1.1a merged, released and closed (claude)
+
+- **The owner's look.** He walked the checklist and passed it. One finding: the wall says "paused" and offers nothing to do next. The planner proposed a step of its own for the button right after 1.2; he deferred it instead, since nobody on production can meet the wall today (SB-139). The condition that came with it: no subscription that can close is created there before the button, the cohort grant of 4.1 included, because that grant ends for every athlete on the same day.
+- **The language.** He asked whether the English interface over Ukrainian training text is something not done yet. It is a decision (D-11, Q11); the Ukrainian is our local test data, and the coach writes his programs in English.
+- **The release** ran on his word («можем двигаться к релизу и закрытию шага»), the way 0.4f1's did. The test accounts on production have no plan, so they could not show what a real athlete gets: the old and the new code were compared on the production data instead, read only, and agree. The details are in `step-1.1a-gate.md`.
+- **Next:** the contour of 1.1b in a new session. He is asked SB-131 and SB-39 first.
