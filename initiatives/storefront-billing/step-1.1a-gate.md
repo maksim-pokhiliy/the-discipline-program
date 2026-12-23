@@ -13,7 +13,8 @@
 - #504, `chore/local-db-port`: the local database on port 5460. Merged 2026-12-22 as `a693b5cf9`.
 - #505, the step's docs, first batch: the prompt, this record, the board, D-7 amended, SB-129. Merged 2026-12-22 as `05915daf0`.
 - The step's docs, second batch: the plan gate below, D-25, SB-130 to SB-132, `domain-model.md` §2 and §3. Merged 2026-12-22 as `a38f4ff47` (#506).
-- The step's docs, third batch: the spec tests, the first review and its rulings below, D-25 amended, SB-131 widened, SB-133 to SB-135.
+- The step's docs, third batch: the spec tests, both reviews and their rulings below, the handoff, D-25 amended, SB-131 widened, SB-133 to SB-138. Merged 2026-12-22 as `c3216b75b` (#507).
+- #508, the step's code. Merged 2026-12-23 as `c48bbab0d`, on the word below.
 
 ## The plan gate, 2026-12-22
 
@@ -75,15 +76,15 @@ Deep, by a reviewer with no part in the code, on the branch after the first revi
 
 **The checklist:**
 
-- [ ] `demo-athlete`, desktop: the timetable opens on the open plan; the closed one has a lock and "Inactive"; "1 active".
-- [ ] The same, pick the closed plan: its title and the wall; no weeks, no days.
-- [ ] The same at phone width: the title above the row of plans, the wall below; the row scrolls sideways and does not jump back.
-- [ ] `/athlete/session/cmxyu9zcv00q8qas89tjrde1j` as `demo-athlete`: the title, the way back, the wall.
-- [ ] `local-athlete-yivha`: the wall at once; records and profile open as usual.
-- [ ] `local-athlete-asa`: everything opens as usual.
-- [ ] The same athlete, a session on the screen, run `close.sql`, press "Mark Completed": "Not saved. Your subscription is inactive.", then the wall.
-- [ ] Run `open.sql`, open the timetable, run `close.sql`, come back to the tab after 30 seconds: the wall stands in place of the same plan.
-- [ ] `local-athlete-ihor`: nothing has changed for him.
+- [x] `demo-athlete`, desktop: the timetable opens on the open plan; the closed one has a lock and "Inactive"; "1 active".
+- [x] The same, pick the closed plan: its title and the wall; no weeks, no days.
+- [x] The same at phone width: the title above the row of plans, the wall below; the row scrolls sideways and does not jump back.
+- [x] `/athlete/session/cmxyu9zcv00q8qas89tjrde1j` as `demo-athlete`: the title, the way back, the wall.
+- [x] `local-athlete-yivha`: the wall at once; records and profile open as usual.
+- [x] `local-athlete-asa`: everything opens as usual.
+- [x] The same athlete, a session on the screen, run `close.sql`, press "Mark Completed": "Not saved. Your subscription is inactive.", then the wall.
+- [x] Run `open.sql`, open the timetable, run `close.sql`, come back to the tab after 30 seconds: the wall stands in place of the same plan.
+- [x] `local-athlete-ihor`: nothing has changed for him.
 
 **Under his veto:** the words listed at the plan gate, and the rule that the plan on the screen stays on the screen.
 
@@ -91,3 +92,13 @@ Deep, by a reviewer with no part in the code, on the branch after the first revi
 
 - **2026-12-23, the wall on both screens:** good, but it leaves the athlete with nothing to do next, since there is no way to pay. He deferred the button himself the same day (SB-139). The pull request does not wait for it.
 - **The language, asked the same day:** the English interface over Ukrainian training text is no defect. The platform is English by decision (D-11, Q11). The Ukrainian comes from the local test data: on production no plan name, session or exercise is in Cyrillic, and 5 of 4,308 exercise rows are.
+- **2026-12-23, the checklist:** passed. His words: «чек-лист я уже прошёл, можем двигаться к релизу и закрытию шага. доведёшь это до конца без меня? в этой сессии можешь пушить и мержить по готовности всё что нужно».
+
+## The merge and the release, 2026-12-23
+
+- **The go-ahead** is the quote above: the merge of #508, the release and the close-out docs, in this session only.
+- **The merge.** Squash, `c48bbab0d`. Outside `initiatives/` its tree is the verified `af1cbbec4` to the byte. Every check on `main` is green.
+- **Before the release, on production, read only.** No subscription and no enrollment with one. The code production ran (`ae6414b22`) and the new code were run side by side over the production data: 11 athletes, their timetables and 96 of the 1,007 sessions in them give the same answers but for the new `access` field, which is `OPEN` everywhere.
+- **The release.** Admin, marketing, platform, from a clean clone of `c48bbab0d`, one at a time, each checked on its host before the next. No migration, no change of an environment variable. The marketing host answered with the old commit for some seconds after the CLI said "ready", then only with the new one.
+- **After it.** The answers of the test athlete, the test coach and the iOS API are the ones taken minutes before the release, but for the commit. In the first minutes after it, 365 requests over the three apps, none answered with a 5xx, and no error in what the apps logged.
+- **Not checked on production:** the wall itself, since nobody there has a subscription, and the admin behind sign-in (SB-28).
