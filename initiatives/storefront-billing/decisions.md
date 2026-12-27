@@ -34,6 +34,8 @@ cross-initiative architecture calls go to `docs/adr/` (ADR-0044 is this initiati
 | D-22 | 0.4 runs as steps; marketing screens via Claude Design, admin screens specced by the planner    | RATIFIED |
 | D-23 | Every product carries a photo                                                                   | RATIFIED |
 | D-24 | Translating a section or a product: words are written, the rest is taken from English           | RATIFIED |
+| D-25 | The answers of the subscription state machine where `domain-model.md` §2 is silent              | RATIFIED |
+| D-26 | One subscription per program; a payment while it lives; the test token stays local              | RATIFIED |
 
 ---
 
@@ -247,3 +249,15 @@ cross-initiative architecture calls go to `docs/adr/` (ADR-0044 is this initiati
 - **Rationale.** The row stores no event id, so a repeat is recognised by its period. A refusal is a value and not an exception, because a repeated webhook is normal and money without a home is not.
 - **Consequences.** The callers of 1.1b to 1.3 owe the machine six things, listed in `packages/api-server/src/endpoints/billing/README.md`. The one easiest to forget: before a purchase or a cancel on a row the gate already closes and that is not `EXPIRED` yet, apply `period-ended` or `grace-ended` first; it also keeps `endedAt` at the instant access closed. The newest: a `MANUAL` or `FREE` row is created with `autoRenew: false`, or it never ends by itself. The cancel dialog of 1.1b says "access ends now" when the athlete is in the grace.
 - **Links.** D-2, D-3, D-7, D-11 (Q4, Q5), D-15; `domain-model.md` §2; deferred SB-130, SB-131.
+
+### D-26 — One subscription per program; what a payment does while it lives; the test token stays local
+
+- **Status:** RATIFIED (owner 2026-12-27, ahead of the contour of 1.1b).
+- **His words.** «соглашусь. только нужно учесть, что в проекте может быть сколько угодно тренировочных программ […], и каждая из них оплачивается отдельно, каждая должна быть доступна юзеру для покупки и естественно для каждой своя отдельная подписка. неудачное списание должно быть юзеру видно - на почту и в интерфейсе, нужно предлагать обновить способ оплаты, где он сможет ввести новую карту либо повторить ещё раз с текущей […]. второй раз на одну программу подписка не может быть оформлена.» On the token: «локально».
+- **Decision.**
+  - Every program is sold and subscribed to apart, and their number has no limit (D-2 stands). A second subscription to the same program is never opened.
+  - An auto-renewing `ACTIVE` subscription opens no checkout. Where the subscription does not renew, a new payment extends the same row: the period is appended to its current end.
+  - A declined renewal is shown to the athlete by email and in the interface, with two ways out: pay with a new card, or retry the current one.
+  - The owner's personal monobank token stands in his local environment only, neither in preview nor in production.
+- **Consequences.** The payment seam reads its environment eagerly at import, so a platform route that imports it needs a form that starts without the variables and refuses a purchase. A live request to monobank is made on the owner's machine only.
+- **Links.** D-2, D-5, D-15, D-25; deferred SB-39, SB-131.
