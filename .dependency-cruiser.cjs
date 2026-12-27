@@ -349,10 +349,12 @@ module.exports = {
       severity: "error",
       comment:
         "apps/platform is the coach + athlete product surface. It does not render CMS " +
-        "content or process billing. Its allowed backend surface is LMS + Coaching + IAM.",
+        "content. Its allowed backend surface is LMS + Coaching + IAM, plus the Billing " +
+        "endpoints through their barrel only; Billing mappers and the payment port stay closed.",
       from: { path: "^apps/platform/" },
       to: {
         path: "^packages/api-server/src/(endpoints|mappers)/(cms|billing)/|^packages/api-server/src/infrastructure/payment/",
+        pathNot: "^packages/api-server/src/endpoints/billing/index\\.ts$",
       },
     },
 

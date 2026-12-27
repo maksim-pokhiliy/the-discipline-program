@@ -27,6 +27,7 @@ model User {
   coachProfile             CoachProfile?
   subscriptions            Subscription[]
   transactions             Transaction[]
+  purchases                Purchase[]
   trainingPlansCreated     TrainingPlan[]           @relation("PlanCreator")
   coachNotes               CoachNote[]
   actionItems              CoachActionItem[]        @relation("ActionItemAthlete")
@@ -244,6 +245,7 @@ model Product {
   prices         Price[]
   plans          ProductPlan[]
   subscriptions  Subscription[]
+  purchases      Purchase[]
   translations   ProductTranslation[]
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
@@ -300,6 +302,7 @@ model Price {
   autoRenew     Boolean        @default(true)
   isActive      Boolean        @default(true)
   subscriptions Subscription[]
+  purchases     Purchase[]
 
   @@index([productId, isActive])
   @@map("app_prices")
@@ -367,6 +370,33 @@ model Transaction {
   @@map("app_transactions")
 }
 
+model Purchase {
+  id          String        @id @default(cuid())
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  productId   String
+  product     Product       @relation(fields: [productId], references: [id], onDelete: Restrict)
+  priceId     String
+  price       Price         @relation(fields: [priceId], references: [id], onDelete: Restrict)
+  kind        PurchaseKind
+  autoRenew   Boolean
+  amountCents Int
+  currency    Currency
+  periodCount Int
+  periodUnit  PeriodUnit
+  stage       PurchaseStage
+  providerRef String?       @unique
+  pageUrl     String?
+  expiresAt   DateTime
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([userId, stage])
+  @@index([productId])
+  @@index([priceId])
+  @@map("app_purchases")
+}
+
 model BillingWebhookEvent {
   id          String          @id @default(cuid())
   provider    BillingProvider
@@ -386,6 +416,20 @@ enum BillingProvider {
   MONOBANK
   MANUAL
   FREE
+}
+
+enum PurchaseKind {
+  NEW
+  EXTENSION
+  PAY_NOW
+}
+
+enum PurchaseStage {
+  CLAIMED
+  OPEN
+  UNCONFIRMED
+  CLOSED
+  PAID
 }
 
 enum PlanDelivery {
