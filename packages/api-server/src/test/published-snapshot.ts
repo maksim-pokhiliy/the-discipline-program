@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 
-import { type LegacyDailyProgram } from "../infrastructure/legacy-mobile";
+import type { LegacyDailyProgram } from "../infrastructure/legacy-mobile";
 import { toInputJson } from "../utils/to-input-json";
 
 import { cleanupRaw, createTestCoach, createTestPlan, createTestUser } from "./helpers";
