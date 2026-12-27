@@ -1,8 +1,9 @@
 import { type Prisma } from "@prisma/client";
 
-import { type AthleteSubscription } from "@repo/contracts/billing/subscription";
+import { type AthleteSubscription, type CurrentPrice } from "@repo/contracts/billing/subscription";
+import { periodSchema } from "@repo/contracts/common";
 
-import { notImplemented } from "../../utils/not-implemented";
+import { CURRENCY_MAP } from "../common";
 
 export type AthleteSubscriptionRow = Prisma.SubscriptionGetPayload<{
   select: { id: true; productId: true; product: { select: { title: true } } };
@@ -36,7 +37,30 @@ export type AthleteSubscriptionAnswers = Pick<
   currentPrice: AthleteSubscriptionPriceRow | null;
 };
 
+const mapToCurrentPrice = (price: AthleteSubscriptionPriceRow): CurrentPrice => ({
+  ...periodSchema.parse({ periodCount: price.periodCount, periodUnit: price.periodUnit }),
+  id: price.id,
+  amountCents: price.amountCents,
+  currency: CURRENCY_MAP[price.currency],
+  isAutoRenewOffered: price.autoRenew,
+});
+
 export const mapToAthleteSubscription = (
-  _subscription: AthleteSubscriptionRow,
-  _answers: AthleteSubscriptionAnswers,
-): AthleteSubscription => notImplemented("mapToAthleteSubscription");
+  subscription: AthleteSubscriptionRow,
+  { state, currentPrice, isAccessOpen, canCancel, canPay }: AthleteSubscriptionAnswers,
+): AthleteSubscription => ({
+  id: subscription.id,
+  productId: subscription.productId,
+  productTitle: subscription.product.title,
+  status: state.status,
+  autoRenew: state.autoRenew,
+  currentPeriodStart: state.currentPeriodStart,
+  currentPeriodEnd: state.currentPeriodEnd,
+  graceEndsAt: state.graceEndsAt,
+  canceledAt: state.canceledAt,
+  endedAt: state.endedAt,
+  currentPrice: currentPrice === null ? null : mapToCurrentPrice(currentPrice),
+  isAccessOpen,
+  canCancel,
+  canPay,
+});
