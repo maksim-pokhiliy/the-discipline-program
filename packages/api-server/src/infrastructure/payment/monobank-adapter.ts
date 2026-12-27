@@ -1,5 +1,3 @@
-import { notImplemented } from "../../utils/not-implemented";
-
 import { createMonobankHttp, type MonobankHttp } from "./monobank-http";
 import {
   checkOutgoing,
@@ -16,6 +14,7 @@ import {
   INITIATION_KIND_MERCHANT,
   type InvoiceCreateRequest,
   invoiceCreateRequestSchema,
+  invoiceRemoveRequestSchema,
   invoiceStatusQuerySchema,
   MONOBANK_PATH,
   PAYMENT_TYPE_DEBIT,
@@ -127,8 +126,12 @@ export const createMonobankAdapter = (config: MonobankAdapterConfig): PaymentPor
     return readPurchaseState(await http.send({ method: "GET", path, query }));
   };
 
-  const removePurchase = async (_providerRef: string): Promise<void> =>
-    notImplemented("removePurchase");
+  const removePurchase = async (providerRef: string): Promise<void> => {
+    const path = MONOBANK_PATH.invoiceRemove;
+    const body = checkOutgoing(invoiceRemoveRequestSchema, { invoiceId: providerRef }, path);
+
+    await http.send({ method: "POST", path, body });
+  };
 
   const forgetStoredCard = async (cardToken: string): Promise<void> => {
     const path = MONOBANK_PATH.walletCard;
