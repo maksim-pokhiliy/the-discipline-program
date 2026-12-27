@@ -14,6 +14,7 @@ import { handlePrismaError } from "../../utils/prisma-error-handler";
 import {
   findAlreadyPaidPlans,
   isEveryPlanPaid,
+  productForSaleSelect,
   purchaseKindOf,
   saleRefusalOf,
 } from "./purchase-rules";
@@ -55,16 +56,7 @@ const ownSubscriptionSelect = {
   price: { select: currentPriceSelect },
   product: {
     select: {
-      title: true,
-      isActive: true,
-      deletedAt: true,
-      plans: {
-        select: {
-          planId: true,
-          delivery: true,
-          plan: { select: { name: true, status: true, deletedAt: true } },
-        },
-      },
+      ...productForSaleSelect,
       prices: {
         where: { isActive: true },
         orderBy: { id: "asc" },

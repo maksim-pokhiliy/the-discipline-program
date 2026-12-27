@@ -50,6 +50,19 @@ export type CoverCandidate = Prisma.SubscriptionGetPayload<{
   };
 }>;
 
+export const productForSaleSelect = {
+  title: true,
+  isActive: true,
+  deletedAt: true,
+  plans: {
+    select: {
+      planId: true,
+      delivery: true,
+      plan: { select: { name: true, status: true, deletedAt: true } },
+    },
+  },
+} satisfies Prisma.ProductSelect;
+
 type BoundPlan = PriceForSale["product"]["plans"][number];
 
 export const purchaseKindOf = (state: SubscriptionState | null, now: Date): PurchaseKind | null => {
