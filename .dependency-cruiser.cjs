@@ -158,8 +158,7 @@ module.exports = {
       comment:
         "BOUNDED-CONTEXTS.md §8: Coaching does not render marketing content or manage " +
         "subscriptions. Coaching depends on IAM + LMS only. Closes the rule-catalog gap " +
-        "for the Coaching → CMS / Billing direction (no Coaching → CMS / Billing imports " +
-        "exist today, but the rule must land before Billing endpoints do).",
+        "for the Coaching → CMS / Billing direction.",
       from: { path: "^packages/api-server/src/(endpoints|mappers)/coaching/" },
       to: {
         path: "^packages/api-server/src/(endpoints|mappers)/(cms|billing)/|^packages/api-server/src/infrastructure/payment/|^packages/env/src/(billing|monobank)\\.ts$",
