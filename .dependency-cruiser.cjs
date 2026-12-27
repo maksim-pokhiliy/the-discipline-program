@@ -216,7 +216,7 @@ module.exports = {
         "ADR-0044 / storefront-billing D-1: exactly one adapter speaks Monobank. The " +
         "infrastructure/payment/monobank-* files (transport, wire schemas, signature, adapter) " +
         "are private to infrastructure/payment/; consumers import the port types and " +
-        "defaultPayment from the directory's index.ts. The rule sees only the imports that " +
+        "getDefaultPayment from the directory's index.ts. The rule sees only the imports that " +
         "survive dependency-cruiser's own TypeScript emit, so it misses type-only ones; " +
         "packages/api-server/src/infrastructure/payment/README.md ('Files and wiring') has " +
         "the caveat in full.",
@@ -356,6 +356,21 @@ module.exports = {
         path: "^packages/api-server/src/(endpoints|mappers)/(cms|billing)/|^packages/api-server/src/infrastructure/payment/",
         pathNot: "^packages/api-server/src/endpoints/billing/index\\.ts$",
       },
+    },
+
+    {
+      name: "platform-billing-only-from-api-routes",
+      severity: "error",
+      comment:
+        "The Billing barrel reaches the database and the payment port, so in apps/platform " +
+        "only the route handlers under src/app/api/ may import it: a page or a component calls " +
+        "the route instead. The legacy iOS routes under src/app/api/v1/ stay outside, because " +
+        "the mobile-compat surface has no business in Billing.",
+      from: {
+        path: "^apps/platform/",
+        pathNot: "^apps/platform/src/app/api/(?!v1/)",
+      },
+      to: { path: "^packages/api-server/src/endpoints/billing/index\\.ts$" },
     },
 
     {
