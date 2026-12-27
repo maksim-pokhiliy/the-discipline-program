@@ -53,6 +53,5 @@
 - Respect workspace boundaries: don't add deps to the wrong package; use `catalog:` versions.
 - Installing dependencies, moving local ports and anything on the local Docker stack need no confirmation: do it the moment the work needs it (owner, 2026-12-22).
 - Don't run build/test at workspace level without confirmation.
-- Test runs require approval gating. Per-package runs (`pnpm --filter <pkg> test`) are fine without approval. The full root suite (`pnpm test` / `task test` / `turbo test`) and ANY `@repo/api-server` test run (`pnpm --filter @repo/api-server test`, `pnpm test:integration` against it) require explicit user approval — both are long (~10 min serial for api-server) and burn the cache window.
 - Don't modify lock files, Prisma migrations, or CI configs without confirmation. (.gitignore is freely editable — user granted standing permission 2026-06-27.)
 - Be concise. Senior developer context. Russian for explanations, English for code.
