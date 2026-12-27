@@ -206,7 +206,9 @@ server on 4711 needs a public HTTPS address. `cloudflared` (installed 2026-09-25
   tunnel when the initiative closes.
 
 `NEXTAUTH_URL` stays `http://localhost:4711` — webhooks carry no session, and Next's
-`allowedDevOrigins` only concerns browser asset requests, not server-to-server POSTs.
+`allowedDevOrigins` only concerns browser asset requests, not server-to-server POSTs. The platform builds an
+invoice's webhook and return addresses from `NEXT_PUBLIC_PLATFORM_URL`, so set it to the tunnel's
+address in `apps/platform/.env.local` and restart the dev server while Monobank has to reach it.
 
 ## Troubleshooting
 

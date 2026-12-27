@@ -21,7 +21,7 @@ Required in this app:
 - `BLOB_READ_WRITE_TOKEN` — Vercel Blob token for coach avatar uploads ([ADR 0013](../../docs/adr/0013-vercel-blob-for-image-storage.md)).
 - `MOBILE_PUBLISH_ENCRYPTION_KEY`, `LEGACY_MOBILE_API_BASE_URL` — legacy mobile connector, no longer on the publish path: the iOS app is served by this platform since the 2026-09-17 apex cutover (`/api/v1/*`) and publish writes its own snapshot since 2026-10-03. Retiring at P4.1b (ADR-0043); until then the vars stay REQUIRED — `/api/v1/program` module-initialises them. Validated at boot via `next.config.ts`, consumed server-side in `@repo/api-server`.
 
-Storefront billing, read from step 1.1b (set them before that step ships; nothing reads them before then): `MONOBANK_MERCHANT_TOKEN`, `BILLING_ENCRYPTION_KEY`, optional `MONOBANK_API_URL`, `MONOBANK_WEBHOOK_PUBLIC_KEY`.
+Storefront billing, all optional: `MONOBANK_MERCHANT_TOKEN`, `MONOBANK_API_URL`, `MONOBANK_WEBHOOK_PUBLIC_KEY`. The first purchase reads them; without a token it answers 503 `PAYMENTS_UNAVAILABLE` and everything else works. `BILLING_ENCRYPTION_KEY` has no reader in a route yet.
 
 Optional: `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` (rate limiting on writes), Sentry tokens.
 
@@ -33,7 +33,7 @@ src/
     (auth)/             Auth route group (login, accept-invite)
     athlete/            Athlete-facing routes (today's session, profile)
     coach/              Coach-facing routes (athletes, plans, profile)
-    api/                Route handlers covering coaching, IAM, storage, ops surfaces
+    api/                Route handlers covering coaching, billing, IAM, storage, ops surfaces
   modules/              Feature modules — one per top-level concern
   lib/                  App-local helpers (auth wrappers, query client, role guards)
   proxy.ts              Next.js middleware (auth gate + role split + CSP nonce)
@@ -46,7 +46,7 @@ Modules:
 - `athletes`, `plans` — coach console (browse athletes, list plans)
 - `plan-detail` — per-plan calendar viewport (week-by-week navigation, week notes)
 
-The athlete vs coach surface split is enforced at the route level (`app/athlete/*` vs `app/coach/*`) and at the proxy level (role-based redirect). Platform consumes the coaching, IAM, and storage contexts — see [`docs/BOUNDED-CONTEXTS.md`](../../docs/BOUNDED-CONTEXTS.md).
+The athlete vs coach surface split is enforced at the route level (`app/athlete/*` vs `app/coach/*`) and at the proxy level (role-based redirect). Platform consumes the coaching, billing, IAM, and storage contexts — see [`docs/BOUNDED-CONTEXTS.md`](../../docs/BOUNDED-CONTEXTS.md).
 
 ## Conventions
 

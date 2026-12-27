@@ -44,7 +44,7 @@ New ports follow this shape. When adding one:
 | queue   | Scaffold only | —                                               |
 | cache   | Scaffold only | —                                               |
 
-`payment` counts as live because its adapter and its default instance `defaultPayment` exist, although no endpoint injects it yet. "Scaffold only" means the `port.ts` interface exists and is considered stable for a first adapter, but no adapter has landed yet. Consumers may import the type for design purposes, but there is no default instance to inject at runtime. Adding an adapter requires:
+`payment` departs from the convention above in one way: its barrel exports the function `getDefaultPayment` instead of a module-level singleton, so that a server without the Monobank variables still loads, and `endpoints/billing/index.ts` injects that function. "Scaffold only" means the `port.ts` interface exists and is considered stable for a first adapter, but no adapter has landed yet. Consumers may import the type for design purposes, but there is no default instance to inject at runtime. Adding an adapter requires:
 
 1. A vendor selection (technical + business decision).
 2. A `<vendor>-adapter.ts` implementing `<Port>`.

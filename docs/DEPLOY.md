@@ -58,26 +58,31 @@ Use `/api/ready` for load balancer health checks. Use `/api/version` to verify w
 
 ## Environment variables
 
-Every env var is validated by `@repo/env` (Zod via `@t3-oss/env-nextjs`) when its module loads. For most that happens at boot, and a missing or malformed variable crashes the app on startup, not at request time. The Monobank and billing variables are validated only when a billing route first imports them, never from `next.config.ts`.
+Every env var is validated by `@repo/env` (Zod via `@t3-oss/env-nextjs`) when its module loads. For most that happens at boot, and a missing or malformed variable crashes the app on startup, not at request time. The Monobank variables are validated when a billing route first loads, never from `next.config.ts`; `BILLING_ENCRYPTION_KEY` when the card-token cipher does, which no route imports yet.
 
 ### Required variables
 
-| Variable                        | Scope  | Used by         | Description                                                                                                                                         |
-| ------------------------------- | ------ | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                  | Server | All apps        | PostgreSQL connection string (Neon; direct/non-pooler for migrations)                                                                               |
-| `NEXTAUTH_SECRET`               | Server | Admin, Platform | JWT signing secret for NextAuth                                                                                                                     |
-| `NEXTAUTH_URL`                  | Server | Admin, Platform | Canonical URL of the app (e.g., `https://admin.example.com`)                                                                                        |
-| `NEXT_PUBLIC_APP_URL`           | Client | All apps        | Admin app public URL                                                                                                                                |
-| `NEXT_PUBLIC_MARKETING_URL`     | Client | All apps        | Marketing app public URL                                                                                                                            |
-| `NEXT_PUBLIC_PLATFORM_URL`      | Client | All apps        | Platform app public URL                                                                                                                             |
-| `BLOB_READ_WRITE_TOKEN`         | Server | Admin, Platform | Vercel Blob read/write token for file uploads                                                                                                       |
-| `MOBILE_PUBLISH_ENCRYPTION_KEY` | Server | Admin, Platform | AES-256-GCM key for the legacy mobile connector token at rest; retiring at P4.1 (ADR-0043)                                                          |
-| `LEGACY_MOBILE_API_BASE_URL`    | Server | Admin, Platform | Legacy Spring backend base URL; nothing calls it for publishing since 2026-10-03 (P4.1a) — still REQUIRED at boot until P4.1b removes the connector |
-| `MOBILE_SHIM_JWT_SECRET`        | Server | Platform        | Signs the bearer token the App-Store iOS app stores for `/api/v1/*` (min 32 chars)                                                                  |
-| `MONOBANK_MERCHANT_TOKEN`       | Server | Platform        | Monobank acquiring `X-Token`; read from storefront-billing 1.1b                                                                                     |
-| `BILLING_ENCRYPTION_KEY`        | Server | Platform        | Card-token cipher key, base64 of 32 random bytes (D-20); read from storefront-billing 1.1b                                                          |
+| Variable                        | Scope  | Used by         | Description                                                                                                                                           |
+| ------------------------------- | ------ | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                  | Server | All apps        | PostgreSQL connection string (Neon; direct/non-pooler for migrations)                                                                                 |
+| `NEXTAUTH_SECRET`               | Server | Admin, Platform | JWT signing secret for NextAuth                                                                                                                       |
+| `NEXTAUTH_URL`                  | Server | Admin, Platform | Canonical URL of the app (e.g., `https://admin.example.com`)                                                                                          |
+| `NEXT_PUBLIC_APP_URL`           | Client | All apps        | Admin app public URL                                                                                                                                  |
+| `NEXT_PUBLIC_MARKETING_URL`     | Client | All apps        | Marketing app public URL                                                                                                                              |
+| `NEXT_PUBLIC_PLATFORM_URL`      | Client | All apps        | Platform app public URL; a Monobank invoice's return and webhook addresses are built from it, so production needs the `www` host (the apex redirects) |
+| `BLOB_READ_WRITE_TOKEN`         | Server | Admin, Platform | Vercel Blob read/write token for file uploads                                                                                                         |
+| `MOBILE_PUBLISH_ENCRYPTION_KEY` | Server | Admin, Platform | AES-256-GCM key for the legacy mobile connector token at rest; retiring at P4.1 (ADR-0043)                                                            |
+| `LEGACY_MOBILE_API_BASE_URL`    | Server | Admin, Platform | Legacy Spring backend base URL; nothing calls it for publishing since 2026-10-03 (P4.1a) — still REQUIRED at boot until P4.1b removes the connector   |
+| `MOBILE_SHIM_JWT_SECRET`        | Server | Platform        | Signs the bearer token the App-Store iOS app stores for `/api/v1/*` (min 32 chars)                                                                    |
 
-`MONOBANK_API_URL` (defaults to `https://api.monobank.ua`) and `MONOBANK_WEBHOOK_PUBLIC_KEY` (leave it unset in deployments) are optional.
+### Billing variables
+
+All optional, platform only:
+
+- `MONOBANK_MERCHANT_TOKEN` is the acquiring `X-Token`, read by the first purchase. Without it a purchase answers 503 `PAYMENTS_UNAVAILABLE` and writes nothing, and everything else works. Production takes the merchant token only; the test-mode token is a personal bank credential and belongs in neither preview nor production. The migration `20261227225222_storefront_billing_purchases` must be applied to a database before its app gets a token.
+- `MONOBANK_API_URL` defaults to `https://api.monobank.ua`. A value that is not a URL fails the import of every billing route.
+- `MONOBANK_WEBHOOK_PUBLIC_KEY` stays unset in deployments: the adapter fetches the key.
+- `BILLING_ENCRYPTION_KEY` is the card-token cipher key, base64 of 32 random bytes (D-20). Nothing stores a card token yet, so no route reads it.
 
 ### Build-time variables
 
@@ -90,7 +95,7 @@ Every env var is validated by `@repo/env` (Zod via `@t3-oss/env-nextjs`) when it
 
 - **Marketing** — `next.config.ts` validates `@repo/env/base` + `@repo/env/sentry`; through `@repo/api-server` it also loads `blob` (the `ops` subpath) and `email` (the contact form). It no longer reaches `mobile-publish`: storefront-billing 0.5 moved the legacy token cipher out of the api-server `utils` barrel.
 - **Admin** — `next.config.ts` validates `@repo/env/base` + `@repo/env/auth` + `@repo/env/sentry`; through `@repo/api-server` it also loads `blob`, `email` and `mobile-publish` (the `coaching` subpath).
-- **Platform** — `next.config.ts` validates `@repo/env/base` + `@repo/env/auth` + `@repo/env/sentry` + `@repo/env/mobile-publish` + `@repo/env/mobile-shim`; through `@repo/api-server` it also loads `blob` and `email`. From storefront-billing 1.1b its billing routes load `monobank` and `billing` as well; nothing loads them before that step, and `next.config.ts` never imports them.
+- **Platform** — `next.config.ts` validates `@repo/env/base` + `@repo/env/auth` + `@repo/env/sentry` + `@repo/env/mobile-publish` + `@repo/env/mobile-shim`; through `@repo/api-server` it also loads `blob` and `email`. Its billing routes also load `monobank`, which `next.config.ts` never imports; nothing loads `billing` yet.
 
 Each app has its own `.env.local` for local development. The `packages/api-server` directory has its own `.env` for Prisma CLI commands and tests.
 

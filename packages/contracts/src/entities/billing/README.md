@@ -1,14 +1,15 @@
 # Billing context contracts
 
-The Billing context's shapes, in the bounded-context layout of `docs/BOUNDED-CONTEXTS.md` (section 5). The model is ADR-0044's and its W0 schema is in place (migration `20260928120000_storefront_billing_w0`). Three entities live here, each in the `cms/product` layout: `<entity>.constants.ts` for the enums, `<entity>.schema.ts`, `<entity>.types.ts` for the inferred types, and an `index.ts` barrel behind its own subpath export.
+The Billing context's shapes, in the bounded-context layout of `docs/BOUNDED-CONTEXTS.md` (section 5). The model is ADR-0044's and its W0 schema is in place (migration `20260928120000_storefront_billing_w0`). Three entities live here, each in the `cms/product` layout: `<entity>.constants.ts` for the enums, `<entity>.schema.ts`, `<entity>.types.ts` for the inferred types, and an `index.ts` barrel behind its own subpath export. The shapes a route exchanges are in `<entity>-api.schema.ts` and `<entity>-api.types.ts`; `purchase/` has only those.
 
 ## The entities
 
-- **`subscription/`**, imported from `@repo/contracts/billing/subscription`. `BillingProvider` (`MONOBANK`, `MANUAL`, `FREE`) and `SubscriptionStatus` (`ACTIVE`, `PAST_DUE`, `CANCELED`, `EXPIRED`), parsed by `billingProviderSchema` and `subscriptionStatusSchema`. `subscriptionSchema` and its type `Subscription` carry `id`, `userId`, `productId`, `priceId` (nullable: a `MANUAL` grant has no price), `provider`, `status`, `autoRenew` (the form the buyer chose), `currentPeriodStart`, `currentPeriodEnd`, the nullable `graceEndsAt`, `canceledAt` and `endedAt`, `createdAt` and `updatedAt`.
+- **`subscription/`**, imported from `@repo/contracts/billing/subscription`. `BillingProvider` (`MONOBANK`, `MANUAL`, `FREE`) and `SubscriptionStatus` (`ACTIVE`, `PAST_DUE`, `CANCELED`, `EXPIRED`), parsed by `billingProviderSchema` and `subscriptionStatusSchema`. `subscriptionSchema` and its type `Subscription` carry `id`, `userId`, `productId`, `priceId` (nullable: a `MANUAL` grant has no price), `provider`, `status`, `autoRenew` (the form the buyer chose), `currentPeriodStart`, `currentPeriodEnd`, the nullable `graceEndsAt`, `canceledAt` and `endedAt`, `createdAt` and `updatedAt`. The API side is what the athlete's subscriptions and the cancel answer: `athleteSubscriptionSchema` (the state as of now, `productTitle`, the nullable `currentPrice`, `isAccessOpen`, `canCancel`, `canPay`) and `athleteSubscriptionsResponseSchema`, with `subscriptionIdParamsSchema` for the cancel's path.
+- **`purchase/`**, imported from `@repo/contracts/billing/purchase`. `startPurchaseRequestSchema` carries `priceId` and `autoRenew`; `startPurchaseResponseSchema` carries `pageUrl`, `expiresAt` and `alreadyPaid`, a list of `alreadyPaidPlanSchema` (the plan, and the subscription and product that already cover it). The `Purchase` record, its kind and its stage stay inside api-server.
 - **`transaction/`**, imported from `@repo/contracts/billing/transaction`. `TransactionKind` (`INITIAL`, `RENEWAL`, `ONE_OFF`, `REFUND`) and `TransactionStatus` (`PENDING`, `SUCCEEDED`, `FAILED`), parsed by `transactionKindSchema` and `transactionStatusSchema`. `transactionSchema` and `Transaction` carry `id`, `userId`, the nullable `subscriptionId`, `provider` (the subscription's `billingProviderSchema`), `kind`, `amountCents`, `currency`, `status`, `providerTxId`, the nullable `periodStart` and `periodEnd`, `createdAt` and `updatedAt`.
 - **`product-plan/`**, imported from `@repo/contracts/billing/product-plan`. `PlanDelivery` (`JOIN` enrolls the buyer into the bound plan, `COPY` clones the plan for the buyer and enrolls them into the copy), parsed by `planDeliverySchema`. `productPlanSchema` and `ProductPlan` carry `id`, `productId`, `planId`, `delivery`, `createdAt` and `updatedAt`.
 
-Ids are cuids and dates are `Date` objects. The schemas are response shapes: they strip any key they do not declare instead of refusing the object.
+Ids are cuids and dates are `Date` objects. The schemas strip any key they do not declare instead of refusing the object, except `startPurchaseRequestSchema`, which is strict: a request that names an amount, a currency or a period is refused. The API responses coerce their dates, so they parse from JSON as well.
 
 ## Rules
 
@@ -27,8 +28,9 @@ Ids are cuids and dates are `Date` objects. The schemas are response shapes: the
 
 Step numbers follow `initiatives/storefront-billing/plan.md`.
 
-- **1.1b and 1.2**: request and response schemas for start purchase, cancel and my subscriptions. The subscription state machine and the webhook ledger run inside api-server; this folder only carries the shapes the apps exchange with them.
 - **3.1 and 3.2**: the admin shapes (plan bindings, prices, `MANUAL` grants) and the payment state the coach roster reads.
+
+The subscription state machine, the purchase record and the webhook ledger run inside api-server; this folder only carries the shapes the apps exchange with them.
 
 Access, open or closed per enrollment, is resolved by the gate in `api-server/src/authz/enrollment-access.ts`; its answer, `EnrollmentAccess`, is an LMS contract in `lms/plan-enrollment/`. LMS and Coaching contracts may not import from this folder, so any shape they share with Billing goes to `src/common/`, as the period and `Currency` did.
 
@@ -36,7 +38,7 @@ Access, open or closed per enrollment, is resolved by the gate in `api-server/sr
 
 - `docs/BOUNDED-CONTEXTS.md` (section 5) is the canonical record of the Billing model and its invariants.
 - ADR-0044 sets the current product decisions and supersedes ADR 0008 and ADR 0014; ADR 0036 covers the `Idempotency-Key` every billing mutation carries.
-- `packages/api-server/src/infrastructure/payment/README.md` describes the payment port and its Monobank adapter, and `packages/api-server/src/endpoints/billing/README.md` the endpoints that will use them.
-- `initiatives/storefront-billing/domain-model.md` sketches the subscription state machine and access resolution, both built in step 1.1a, and the purchase flows the later steps build.
+- `packages/api-server/src/infrastructure/payment/README.md` describes the payment port and its Monobank adapter, and `packages/api-server/src/endpoints/billing/README.md` the endpoints that use them.
+- `initiatives/storefront-billing/domain-model.md` sketches the subscription state machine and access resolution, both built in step 1.1a, and the purchase flows, of which the start is built.
 
 **Do not put non-Billing contracts here.** If you have a CMS product contract, it lives in `cms/product/`. If you have a user contract, it lives in `iam/user/`. Billing is exclusively payment-adjacent domain data.
