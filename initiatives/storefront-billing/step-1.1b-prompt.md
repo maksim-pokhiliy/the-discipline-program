@@ -73,17 +73,21 @@ and coach side (3.1, 3.2).
   | `CANCELED`, still open                                 | opens as an extension, so paid days are never lost        |
   | `PAST_DUE`, inside the grace                           | opens as "pay now" with any card, for the period owed     |
 
-- **R2 — one program is never paid for twice.** A purchase is refused when any plan bound to the
-  product is also bound to ANOTHER product to which the athlete has a subscription that is paid
-  (`MONOBANK`) and still open. The refusal names the covering product. `FREE` and `MANUAL` rows on
-  another product do not block: a trial or a gift must not stop a sale.
+- **R2 — a program already paid for inside another product: OPEN with the owner** (2026-12-27, he
+  doubts that the business should refuse the money). Until he rules, the purchase flow asks one
+  isolated policy: given the plans of the product and the plans the athlete already pays for
+  through other products (`MONOBANK`, still open), may he buy. The planner's proposal, and the
+  default to design for: refuse only when the product adds no plan he does not already pay for;
+  on a partial overlap sell, and return the covered plans so that a screen can show them. `FREE`
+  and `MANUAL` rows never count as cover. Changing the policy must touch one function and its
+  tests. A second subscription to the SAME product stays impossible in every case (D-26).
 - **R3 — what is for sale.** The product is active and not deleted, has at least one bound plan,
   the price is active and belongs to it, the amount is above zero, the currency is `UAH`, and the
   auto-renewing form is asked for only where the price offers it (D-15). The amount, the currency
   and the period come from the database, never from the request.
 - **R4 — two requests never leave two payable invoices.** Parallel requests, a repeated click, a
-  second tab, another form or price of the same product, and two products that share a plan are all
-  this case. A record of the started purchase is written before Monobank is called; it holds what
+  second tab and another form or price of the same product are all this case; so are two products where
+  R2 would refuse the second. A record of the started purchase is written before Monobank is called; it holds what
   1.2 needs to apply the payment without reading a price again (user, product, price, form,
   amount, currency, period, what the purchase is: new, extension or pay now, our reference,
   Monobank's invoice id, the page address, the expiry). No database lock is held over the network
@@ -160,7 +164,7 @@ else, `infrastructure/payment` stays closed to them.
   without them. The migration applies on an empty database and on one that stands at `main`, and
   Prisma reports no drift.
 - Held by spec tests, so each is an acceptance criterion with its edges: every row of R1 with the
-  instant of the boundary; R2 with a shared plan, a cancelled but open cover, an expired cover, a
+  instant of the boundary; R2 with a full and a partial overlap, a cancelled but open cover, an expired cover, a
   `FREE` and a `MANUAL` cover; every clause of R3; R4 under real parallel requests against the
   database with a fake port that counts invoices; a request that tries to set an amount; R6 without
   variables; cancel in every state and repeated; another athlete's subscription is a 404; the
