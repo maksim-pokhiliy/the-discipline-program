@@ -36,6 +36,7 @@ cross-initiative architecture calls go to `docs/adr/` (ADR-0044 is this initiati
 | D-24 | Translating a section or a product: words are written, the rest is taken from English           | RATIFIED |
 | D-25 | The answers of the subscription state machine where `domain-model.md` §2 is silent              | RATIFIED |
 | D-26 | One subscription per program; a payment while it lives; the test token stays local              | RATIFIED |
+| D-27 | A purchase that overlaps a paid subscription is sold when it adds a program                     | RATIFIED |
 
 ---
 
@@ -261,3 +262,12 @@ cross-initiative architecture calls go to `docs/adr/` (ADR-0044 is this initiati
   - The owner's personal monobank token stands in his local environment only, neither in preview nor in production.
 - **Consequences.** The payment seam reads its environment eagerly at import, so a platform route that imports it needs a form that starts without the variables and refuses a purchase. A live request to monobank is made on the owner's machine only.
 - **Links.** D-2, D-5, D-15, D-25; deferred SB-39, SB-131.
+
+### D-27 — A purchase that overlaps a paid subscription is sold when it adds a program
+
+- **Status:** RATIFIED (owner 2026-12-27: «да, берём»).
+- **Fork.** One plan may be bound to several products (D-2), so a program can be inside two of them. (a) Refuse every overlap. (b) Sell whatever is asked for. (c) Refuse only a purchase that adds nothing.
+- **Decision.** (c). A purchase whose every program the athlete already pays for is refused, and he is shown the subscription that covers it. A purchase that adds at least one program is sold, and he sees before paying what he already has. The rest of the old subscription is credited in a step of its own, before 3.1 makes such products possible (SB-140).
+- **Rationale.** (a) was the planner's first proposal and it forbids the upsell: whoever has one program could not buy the bundle. (b) charges twice for the same thing, which comes back as refunds and chargebacks. A `FREE` or a `MANUAL` subscription is no cover: a trial or a gift must not stop a sale.
+- **D-3 was asked again and stands:** renewals are our own charges on a tokenized card, not monobank's native subscriptions.
+- **Links.** D-2, D-3, D-26; `step-1.1b-prompt.md` R2.

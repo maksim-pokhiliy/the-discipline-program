@@ -73,18 +73,19 @@ and coach side (3.1, 3.2).
   | `CANCELED`, still open                                 | opens as an extension, so paid days are never lost        |
   | `PAST_DUE`, inside the grace                           | opens as "pay now" with any card, for the period owed     |
 
-- **R2 — a program already paid for inside another product: OPEN with the owner** (2026-12-27, he
-  doubts that the business should refuse the money). Until he rules, the purchase flow asks one
-  isolated policy: given the plans of the product and the plans the athlete already pays for
-  through other products (`MONOBANK`, still open), may he buy. The planner's proposal, and the
-  default to design for: refuse only when the product adds no plan he does not already pay for;
-  on a partial overlap sell, and return the covered plans so that a screen can show them. `FREE`
-  and `MANUAL` rows never count as cover. Changing the policy must touch one function and its
-  tests. A second subscription to the SAME product stays impossible in every case (D-26).
+- **R2 — programs already paid for inside another product** (owner, 2026-12-27, D-27). Cover is a
+  plan bound to another product to which the athlete has a `MONOBANK` subscription that is still
+  open; `FREE` and `MANUAL` rows never count. A purchase that adds no plan he does not already pay
+  for is refused, and the refusal names the subscription that covers it. A purchase that adds at
+  least one plan is sold, and what is already paid for can be shown BEFORE he pays: say at the gate
+  which answer carries it. Crediting the rest of the old subscription is a step of its own, not
+  yours. A second subscription to the SAME product stays impossible in every case (D-26).
 - **R3 — what is for sale.** The product is active and not deleted, has at least one bound plan,
   the price is active and belongs to it, the amount is above zero, the currency is `UAH`, and the
   auto-renewing form is asked for only where the price offers it (D-15). The amount, the currency
   and the period come from the database, never from the request.
+  Every bound plan must be deliverable: not deleted, `ACTIVE` for `JOIN`, not `ARCHIVED` for
+  `COPY` (its template may be a `DRAFT`). One that is not makes the product not for sale.
 - **R4 — two requests never leave two payable invoices.** Parallel requests, a repeated click, a
   second tab and another form or price of the same product are all this case; so are two products where
   R2 would refuse the second. A record of the started purchase is written before Monobank is called; it holds what
@@ -127,7 +128,8 @@ and coach side (3.1, 3.2).
   address, from its docs or as an open point for the owner's check.
 - **R12 — refusals** are typed errors with codes a client can tell apart; existing classes first.
 - **R13 — documents that become false**: the billing README, the payment README,
-  `docs/BOUNDED-CONTEXTS.md`, the two comments of `.env.example` (SB-39).
+  `docs/BOUNDED-CONTEXTS.md`, the two comments of `.env.example` (SB-39), `docs/DEPLOY.md`,
+  `packages/env/README.md`.
 
 ## Scope fence
 
@@ -139,7 +141,9 @@ and coach side (3.1, 3.2).
   `packages/shared/src/sentry/**`, `packages/shared/src/logger.ts`; `packages/eslint-config/**` or
   the config the rule of SB-46 belongs to; `.dependency-cruiser.cjs`;
   `apps/platform/src/app/api/platform/athlete/**` (new routes); `.env.example`;
-  `docs/BOUNDED-CONTEXTS.md`. A direct consumer of a granted change may change with it, recorded
+  `docs/BOUNDED-CONTEXTS.md`, `docs/DEPLOY.md`; the one import line of
+  `endpoints/coaching/mobile-publish/connections.test.ts` if the lint rule reports it. A direct
+  consumer of a granted change may change with it, recorded
   as a `fence` deviation.
 - **Do NOT touch:** `packages/api-server/src/endpoints/{lms,coaching,cms,iam,mobile-compat}/**`;
   `apps/platform/src/app/api/v1/**`; `apps/{admin,marketing,storybook}/**`; existing migrations;
