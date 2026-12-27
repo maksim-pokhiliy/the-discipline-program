@@ -1,9 +1,9 @@
 import { type Prisma, type PurchaseKind } from "@prisma/client";
 
 import { type AlreadyPaidPlan } from "@repo/contracts/billing/purchase";
+import { SubscriptionStatus } from "@repo/contracts/billing/subscription";
 
-import { notImplemented } from "../../utils/not-implemented";
-
+import { isSubscriptionOpen, settleSubscription } from "./subscription-now";
 import { type SubscriptionState } from "./subscription-state-machine.types";
 
 export type SaleRefusal =
@@ -50,15 +50,97 @@ export type CoverCandidate = Prisma.SubscriptionGetPayload<{
   };
 }>;
 
-export const purchaseKindOf = (_state: SubscriptionState | null, _now: Date): PurchaseKind | null =>
-  notImplemented("purchaseKindOf");
+type BoundPlan = PriceForSale["product"]["plans"][number];
 
-export const saleRefusalOf = (_price: PriceForSale, _autoRenew: boolean): SaleRefusal | null =>
-  notImplemented("saleRefusalOf");
+export const purchaseKindOf = (state: SubscriptionState | null, now: Date): PurchaseKind | null => {
+  if (state === null) {
+    return "NEW";
+  }
+
+  const settled = settleSubscription(state, now);
+
+  switch (settled.status) {
+    case SubscriptionStatus.ACTIVE:
+      return settled.autoRenew ? null : "EXTENSION";
+    case SubscriptionStatus.CANCELED:
+      return "EXTENSION";
+    case SubscriptionStatus.PAST_DUE:
+      return "PAY_NOW";
+    case SubscriptionStatus.EXPIRED:
+      return "NEW";
+  }
+};
+
+const isDeliverable = ({ delivery, plan }: BoundPlan): boolean => {
+  if (plan.deletedAt !== null) {
+    return false;
+  }
+
+  switch (delivery) {
+    case "JOIN":
+      return plan.status === "ACTIVE";
+    case "COPY":
+      return plan.status !== "ARCHIVED";
+  }
+};
+
+export const saleRefusalOf = (price: PriceForSale, autoRenew: boolean): SaleRefusal | null => {
+  const { product } = price;
+
+  if (!product.isActive || product.deletedAt !== null) {
+    return "PRODUCT_INACTIVE";
+  }
+
+  if (product.plans.length === 0) {
+    return "NO_PLAN";
+  }
+
+  if (!product.plans.every(isDeliverable)) {
+    return "PLAN_NOT_DELIVERABLE";
+  }
+
+  if (!price.isActive) {
+    return "PRICE_INACTIVE";
+  }
+
+  if (price.amountCents <= 0) {
+    return "AMOUNT_NOT_POSITIVE";
+  }
+
+  if (price.currency !== "UAH") {
+    return "CURRENCY_NOT_SUPPORTED";
+  }
+
+  return autoRenew && !price.autoRenew ? "AUTO_RENEW_NOT_OFFERED" : null;
+};
 
 export const findAlreadyPaidPlans = (
-  _plans: ProductPlanToPay[],
-  _subscriptions: CoverCandidate[],
-  _productId: string,
-  _now: Date,
-): AlreadyPaidPlan[] => notImplemented("findAlreadyPaidPlans");
+  plans: ProductPlanToPay[],
+  subscriptions: CoverCandidate[],
+  productId: string,
+  now: Date,
+): AlreadyPaidPlan[] => {
+  const covers = subscriptions.filter(
+    (subscription) =>
+      subscription.provider === "MONOBANK" &&
+      subscription.productId !== productId &&
+      isSubscriptionOpen(subscription, now),
+  );
+
+  return plans.flatMap(({ planId, plan }) =>
+    covers
+      .filter(({ product }) => product.plans.some((covered) => covered.planId === planId))
+      .map((cover) => ({
+        planId,
+        planName: plan.name,
+        subscriptionId: cover.id,
+        productId: cover.productId,
+        productTitle: cover.product.title,
+      })),
+  );
+};
+
+export const isEveryPlanPaid = (
+  plans: Pick<ProductPlanToPay, "planId">[],
+  alreadyPaid: AlreadyPaidPlan[],
+): boolean => plans.every(({ planId }) => alreadyPaid.some((paid) => paid.planId === planId));
