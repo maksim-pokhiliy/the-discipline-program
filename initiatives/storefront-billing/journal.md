@@ -1110,3 +1110,9 @@ Production's `offer:terms` is empty, the round-2 brief draws the page with place
 - **The language.** He asked whether the English interface over Ukrainian training text is something not done yet. It is a decision (D-11, Q11); the Ukrainian is our local test data, and the coach writes his programs in English.
 - **The release** ran on his word («можем двигаться к релизу и закрытию шага»), the way 0.4f1's did. The test accounts on production have no plan, so they could not show what a real athlete gets: the old and the new code were compared on the production data instead, read only, and agree. The details are in `step-1.1a-gate.md`.
 - **Next:** the contour of 1.1b in a new session. He is asked SB-131 and SB-39 first.
+
+## 2026-12-27 — P1 goes on: the contour of 1.1b (claude)
+
+- **Ruled by the owner:** one subscription per program, however many programs there are; what a payment does while a subscription lives; a declined charge is shown by email and on the screen with two ways out; the test token on his machine only. All of it is D-26. The email and the retry with the current card are 1.3's, the screen is 2.3's.
+- **Found by the planner:** one plan may be bound to several products, so one program could be paid for twice once 3.1 lets the coach bind them. The step refuses it.
+- **The run.** Mode full, in a cloud container. The answers are quoted in `step-1.1b-gate.md`.
