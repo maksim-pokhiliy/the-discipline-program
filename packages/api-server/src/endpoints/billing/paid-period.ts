@@ -2,14 +2,19 @@ import { SubscriptionStatus } from "@repo/contracts/billing/subscription";
 import { type Period } from "@repo/contracts/common";
 import { InternalServerError } from "@repo/errors";
 
+import { MS_PER_DAY } from "../../utils/date-helpers";
+
 import { addPeriodInKyiv } from "./kyiv-calendar";
 import { settleSubscription } from "./subscription-now";
 import {
   applySubscriptionEvent,
   canceledAccessEnd,
   isRealDate,
+  SUBSCRIPTION_GRACE_DAYS,
 } from "./subscription-state-machine";
 import { type PaidPeriod, type SubscriptionState } from "./subscription-state-machine.types";
+
+const GRACE_MS = SUBSCRIPTION_GRACE_DAYS * MS_PER_DAY;
 
 export type Payment = { paidAt: Date; period: Period } & (
   | { kind: "purchase"; autoRenew: boolean }
@@ -42,16 +47,59 @@ export const isEndingLater = (state: SubscriptionState, other: SubscriptionState
   return otherEnd !== null && (end === null || end > otherEnd);
 };
 
-const paidPeriodStart = (state: SubscriptionState | null, paidAt: Date): Date => {
+const firstDeclineOf = ({
+  status,
+  graceEndsAt,
+  canceledAt,
+  endedAt,
+}: SubscriptionState): Date | null => {
+  const graceEnd = status === SubscriptionStatus.PAST_DUE ? graceEndsAt : endedAt;
+
+  return graceEnd === null || canceledAt !== null ? null : new Date(graceEnd.getTime() - GRACE_MS);
+};
+
+const isTooLate = (state: SubscriptionState, paidAt: Date): boolean => {
+  const lateSince = state.status === SubscriptionStatus.ACTIVE ? paidAt : firstDeclineOf(state);
+
+  return lateSince !== null && lateSince.getTime() - state.currentPeriodEnd.getTime() > GRACE_MS;
+};
+
+const paidPeriodStart = (
+  state: SubscriptionState | null,
+  { kind, paidAt, period }: Payment,
+): Date => {
   if (state === null) {
     return paidAt;
   }
 
-  const accessEnd = accessEndOf(state);
-  const isOpen = accessEnd === null || paidAt < accessEnd;
+  const { status, currentPeriodEnd } = state;
 
-  return isOpen || paidAt < state.currentPeriodEnd ? state.currentPeriodEnd : paidAt;
+  if (paidAt < currentPeriodEnd) {
+    return currentPeriodEnd;
+  }
+
+  const accessEnd = accessEndOf(state);
+
+  if (accessEnd !== null && paidAt >= accessEnd) {
+    return paidAt;
+  }
+
+  if (status === SubscriptionStatus.ACTIVE && kind === "purchase") {
+    return currentPeriodEnd;
+  }
+
+  const isOverAtPayment = addPeriodInKyiv(currentPeriodEnd, period) <= paidAt;
+
+  return isOverAtPayment || isTooLate(state, paidAt) ? paidAt : currentPeriodEnd;
 };
+
+const stateToExtend = (
+  state: SubscriptionState | null,
+  periodStart: Date,
+): SubscriptionState | null =>
+  state?.status === SubscriptionStatus.PAST_DUE && periodStart > state.currentPeriodEnd
+    ? { ...state, status: SubscriptionStatus.EXPIRED, endedAt: periodStart }
+    : state;
 
 const applyPaidPeriod = (state: SubscriptionState | null, payment: Payment, paid: PaidPeriod) => {
   const { paidAt } = payment;
@@ -74,9 +122,12 @@ export const applyPayment = (state: SubscriptionState | null, payment: Payment):
   }
 
   const settled = state === null ? null : settleSubscription(state, paidAt);
-  const periodStart = paidPeriodStart(settled, paidAt);
+  const periodStart = paidPeriodStart(settled, payment);
   const periodEnd = addPeriodInKyiv(periodStart, period);
-  const transition = applyPaidPeriod(settled, payment, { periodStart, periodEnd });
+  const transition = applyPaidPeriod(stateToExtend(settled, periodStart), payment, {
+    periodStart,
+    periodEnd,
+  });
 
   if (transition.kind === "refused") {
     throw new InternalServerError("Payment cannot be applied to the subscription", {
