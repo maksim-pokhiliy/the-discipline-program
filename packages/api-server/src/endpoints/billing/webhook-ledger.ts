@@ -135,10 +135,12 @@ const updateEvents = async (
   }
 };
 
+type FinishedWith = "UNKNOWN_PURCHASE" | "INVOICE_MISMATCH" | null;
+
 export const finishWebhookEvent = (
   eventId: string,
   now: Date,
-  error: "UNKNOWN_PURCHASE" | "INVOICE_MISMATCH" | null,
+  error: FinishedWith,
 ): Promise<void> => updateEvents({ id: eventId }, { processedAt: now, error });
 
 export const failWebhookEvent = (eventId: string, error: string): Promise<void> =>
@@ -148,10 +150,22 @@ export const finishEventsOfPurchase = (
   purchaseId: string,
   receivedBefore: Date,
   now: Date,
+  error: FinishedWith = null,
 ): Promise<void> =>
   updateEvents(
     { purchaseId, processedAt: null, receivedAt: { lte: receivedBefore } },
-    { processedAt: now, error: null },
+    { processedAt: now, error },
+  );
+
+export const finishUnknownEvents = (receivedBefore: Date, now: Date): Promise<void> =>
+  updateEvents(
+    {
+      provider: PROVIDER,
+      purchaseId: null,
+      processedAt: null,
+      receivedAt: { lte: receivedBefore },
+    },
+    { processedAt: now, error: "UNKNOWN_PURCHASE" },
   );
 
 export const readToldPaymentInstant = async (
