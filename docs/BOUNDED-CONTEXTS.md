@@ -331,7 +331,7 @@ This is enforced mechanically by the dep-cruiser rule `api-server-storage-is-lea
 
 ## 7. Shared entities: the Product model
 
-`Product` is the only entity in the repo that lives in two contexts simultaneously. The table holds both marketing fields and billing fields, and the billing facet adds three relations: prices, plan bindings and subscriptions.
+`Product` is the only entity in the repo that lives in two contexts simultaneously. The table holds both marketing fields and billing fields, and the billing facet adds four relations: prices, plan bindings, subscriptions and purchases.
 
 **How to decide which context owns a read or a write.** The rule is: **does the operation affect money?** If yes, it is Billing. If no, it is CMS.
 

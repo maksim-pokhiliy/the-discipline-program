@@ -1,6 +1,6 @@
 # Billing context contracts
 
-The Billing context's shapes, in the bounded-context layout of `docs/BOUNDED-CONTEXTS.md` (section 5). The model is ADR-0044's and its W0 schema is in place (migration `20260928120000_storefront_billing_w0`). Three entities live here, each in the `cms/product` layout: `<entity>.constants.ts` for the enums, `<entity>.schema.ts`, `<entity>.types.ts` for the inferred types, and an `index.ts` barrel behind its own subpath export. The shapes a route exchanges are in `<entity>-api.schema.ts` and `<entity>-api.types.ts`; `purchase/` has only those.
+The Billing context's shapes, in the bounded-context layout of `docs/BOUNDED-CONTEXTS.md` (section 5). The model is ADR-0044's and its W0 schema is in place (migration `20260928120000_storefront_billing_w0`). Three entities live here, `subscription/`, `transaction/` and `product-plan/`, each in the `cms/product` layout: `<entity>.constants.ts` for the enums, `<entity>.schema.ts`, `<entity>.types.ts` for the inferred types, and an `index.ts` barrel behind its own subpath export. The shapes a route exchanges are in `<entity>-api.schema.ts` and `<entity>-api.types.ts`. The fourth folder, `purchase/`, has only those.
 
 ## The entities
 
