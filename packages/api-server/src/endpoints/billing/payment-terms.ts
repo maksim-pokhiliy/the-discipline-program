@@ -72,7 +72,7 @@ export const fillMissingCard = async (
   }
 
   const latestPurchase = await tx.transaction.findFirst({
-    where: { subscription: { userId, productId }, kind: { notIn: ["REFUND", "RENEWAL"] } },
+    where: { subscription: { userId, productId }, kind: "INITIAL" },
     orderBy: [{ paidAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
     select: { providerTxId: true },
   });

@@ -1,16 +1,184 @@
-import { type ClaimedPurchase } from "./purchase-claim";
+import { type Subscription } from "@prisma/client";
+
+import { InternalServerError } from "@repo/errors";
+
+import { prisma } from "../../db/client";
+import { TX_BUDGET_DEFAULT } from "../../db/transaction-config";
+import { type TxClient } from "../../db/tx";
+import { withMappedErrors } from "../../utils";
+import { MS_PER_DAY } from "../../utils/date-helpers";
+
+import { reportBillingProblem } from "./billing-report";
+import { moveEnrollmentsToLaterCover } from "./enrollment-cover";
+import {
+  type ClaimedPurchase,
+  insertClaim,
+  lockAthletePurchases,
+  START_LOCK_WAIT_MS,
+} from "./purchase-claim";
+import { readPurchasesInTheWay } from "./purchase-in-the-way";
+import {
+  findDoubtfulCharge,
+  findPurchaseWithCard,
+  findSoldTerms,
+  readRenewed,
+  type RenewedPurchase,
+} from "./renewal-reads";
+import { isChargeDue, isClosedForGood } from "./renewal-rules";
+import { hasClaimedCharge } from "./subscription-end";
+import { lockSubscription, settleSubscription, toSubscriptionState } from "./subscription-now";
+
+const NEXT_CHARGE_MS = MS_PER_DAY;
+const CHARGE_LIFE_MS = MS_PER_DAY;
+const IN_THE_WAY_MS = 30 * 60_000;
 
 export type NotCharged = "NOT_DUE" | "CLOSED_FOR_GOOD" | "ATHLETE_DELETED" | "IN_THE_WAY" | "HELD";
 
 export type RenewalClaim =
   | { kind: "claimed"; purchase: ClaimedPurchase; encryptedCard: string }
-  | { kind: "card-missing"; lastPurchase: { purchaseId: string; providerRef: string } | null }
+  | { kind: "card-missing"; lastPurchase: RenewedPurchase | null }
   | { kind: "not-charged"; reason: NotCharged };
 
-export const claimRenewal = async (_input: {
-  userId: string;
-  productId: string;
-  now: Date;
-}): Promise<RenewalClaim> => {
-  throw new Error("claimRenewal is not implemented");
+type ClaimInput = { userId: string; productId: string; now: Date };
+
+type Hold = { subscriptionId: string } & (
+  | { cause: "UNCONFIRMED_CHARGE"; purchaseId: string }
+  | { cause: "NO_SOLD_TERMS" }
+);
+
+type ClaimResult = { claim: RenewalClaim; hold: Hold | null };
+
+const notCharged = (reason: NotCharged, hold: Hold | null = null): ClaimResult => ({
+  claim: { kind: "not-charged", reason },
+  hold,
+});
+
+const putOff = async (
+  tx: TxClient,
+  { id }: Subscription,
+  now: Date,
+  pauseMs: number,
+): Promise<void> => {
+  await tx.subscription.update({
+    where: { id },
+    data: { nextChargeAt: new Date(now.getTime() + pauseMs) },
+  });
+};
+
+const stopRenewal = async (tx: TxClient, subscription: Subscription, now: Date): Promise<void> => {
+  const stopped = { ...toSubscriptionState(subscription), autoRenew: false };
+
+  await tx.subscription.update({
+    where: { id: subscription.id },
+    data: { ...settleSubscription(stopped, now), cardToken: null, nextChargeAt: null },
+  });
+  await moveEnrollmentsToLaterCover(tx, subscription, now);
+};
+
+const claimCharge = async (
+  tx: TxClient,
+  subscription: Subscription,
+  productTitle: string,
+  now: Date,
+): Promise<ClaimResult> => {
+  const { id: subscriptionId, userId, productId, cardToken } = subscription;
+  const doubtful = await findDoubtfulCharge(tx, subscription);
+
+  if (doubtful !== null) {
+    await putOff(tx, subscription, now, NEXT_CHARGE_MS);
+
+    const { id: purchaseId } = doubtful;
+
+    return notCharged("HELD", { subscriptionId, cause: "UNCONFIRMED_CHARGE", purchaseId });
+  }
+
+  const sold = await findSoldTerms(tx, subscription);
+
+  if (sold === null) {
+    await putOff(tx, subscription, now, NEXT_CHARGE_MS);
+
+    return notCharged("HELD", { subscriptionId, cause: "NO_SOLD_TERMS" });
+  }
+
+  if (cardToken === null) {
+    const lastPurchase = await findPurchaseWithCard(tx, subscription);
+
+    return { claim: { kind: "card-missing", lastPurchase }, hold: null };
+  }
+
+  const terms = { ...sold, productId, kind: "RENEWAL", autoRenew: true } as const;
+  const purchase = await insertClaim(tx, userId, terms, now, CHARGE_LIFE_MS);
+
+  await putOff(tx, subscription, now, NEXT_CHARGE_MS);
+
+  return {
+    claim: {
+      kind: "claimed",
+      purchase: { ...purchase, productTitle },
+      encryptedCard: cardToken,
+    },
+    hold: null,
+  };
+};
+
+const claimInTx = async (
+  tx: TxClient,
+  { userId, productId, now }: ClaimInput,
+): Promise<ClaimResult> => {
+  await lockAthletePurchases(tx, userId, START_LOCK_WAIT_MS);
+
+  const subscription = await lockSubscription(tx, userId, productId);
+
+  if (subscription === null || !isChargeDue(subscription, now)) {
+    return notCharged("NOT_DUE");
+  }
+
+  if (await hasClaimedCharge(tx, subscription)) {
+    await putOff(tx, subscription, now, IN_THE_WAY_MS);
+
+    return notCharged("IN_THE_WAY");
+  }
+
+  const { isAthleteDeleted, product, plans, programs } = await readRenewed(tx, subscription);
+
+  if (isAthleteDeleted) {
+    await stopRenewal(tx, subscription, now);
+
+    return notCharged("ATHLETE_DELETED");
+  }
+
+  if (isClosedForGood(product, programs)) {
+    await stopRenewal(tx, subscription, now);
+
+    return notCharged("CLOSED_FOR_GOOD");
+  }
+
+  const inTheWay = await readPurchasesInTheWay(tx, userId, productId, plans, now);
+
+  if (inTheWay.length > 0) {
+    await putOff(tx, subscription, now, IN_THE_WAY_MS);
+
+    return notCharged("IN_THE_WAY");
+  }
+
+  return claimCharge(tx, subscription, product.title, now);
+};
+
+export const claimRenewal = async (input: ClaimInput): Promise<RenewalClaim> => {
+  const { claim, hold } = await withMappedErrors(
+    prisma.$transaction((tx) => claimInTx(tx, input), TX_BUDGET_DEFAULT),
+    "Renewal",
+  );
+
+  if (hold !== null) {
+    const { userId, productId } = input;
+
+    reportBillingProblem(
+      "billing.renewal.held",
+      { ...hold, userId, productId },
+      new InternalServerError("A renewal waits for a person"),
+    );
+  }
+
+  return claim;
 };

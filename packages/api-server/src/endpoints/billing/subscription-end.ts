@@ -39,9 +39,9 @@ const readDueSubscriptions = async (now: Date): Promise<DueSubscription[]> => {
   });
 };
 
-const hasClaimedCharge = async (
+export const hasClaimedCharge = async (
   tx: TxClient,
-  { userId, productId }: DueSubscription,
+  { userId, productId }: Pick<DueSubscription, "userId" | "productId">,
 ): Promise<boolean> =>
   (await tx.purchase.findFirst({
     where: { ...CLAIMED_CHARGE, userId, productId },

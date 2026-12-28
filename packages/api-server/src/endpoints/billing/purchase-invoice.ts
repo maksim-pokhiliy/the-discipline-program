@@ -3,6 +3,7 @@ import { baseEnv } from "@repo/env/base";
 import { logger } from "@repo/shared";
 
 import type {
+  ChargeStoredCardInput,
   CreatePurchaseInput,
   CreatePurchaseResult,
   PaymentPort,
@@ -41,7 +42,7 @@ const READING_BY_STATUS: Record<PurchaseStatus, InvoiceReading> = {
 const platformUrl = (path: string): string =>
   new URL(path, baseEnv.NEXT_PUBLIC_PLATFORM_URL).toString();
 
-const toInvoiceInput = (purchase: ClaimedPurchase): CreatePurchaseInput => {
+const toPaymentInput = (purchase: ClaimedPurchase): Omit<ChargeStoredCardInput, "cardToken"> => {
   const { periodCount, periodUnit, productTitle } = purchase;
   const period = formatPeriod(periodSchema.parse({ periodCount, periodUnit }), DESCRIPTION_LOCALE);
 
@@ -51,12 +52,21 @@ const toInvoiceInput = (purchase: ClaimedPurchase): CreatePurchaseInput => {
     reference: purchase.id,
     description: `${productTitle}, ${period}`,
     basketLine: { name: productTitle, code: purchase.productId },
-    redirectUrl: platformUrl(RETURN_PATH),
     webhookUrl: platformUrl(BILLING_WEBHOOK_PATH),
-    validitySeconds: INVOICE_VALIDITY_SECONDS,
-    storeCard: purchase.autoRenew ? { walletId: purchase.userId } : null,
   };
 };
+
+const toInvoiceInput = (purchase: ClaimedPurchase): CreatePurchaseInput => ({
+  ...toPaymentInput(purchase),
+  redirectUrl: platformUrl(RETURN_PATH),
+  validitySeconds: INVOICE_VALIDITY_SECONDS,
+  storeCard: purchase.autoRenew ? { walletId: purchase.userId } : null,
+});
+
+export const toChargeInput = (
+  purchase: ClaimedPurchase,
+  cardToken: string,
+): ChargeStoredCardInput => ({ ...toPaymentInput(purchase), cardToken });
 
 export const createInvoice = async (
   payment: PaymentPort,
