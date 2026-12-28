@@ -77,12 +77,13 @@ Every env var is validated by `@repo/env` (Zod via `@t3-oss/env-nextjs`) when it
 
 ### Billing variables
 
-All optional, platform only. A purchase with a price above 0 and the Monobank webhook need both `MONOBANK_MERCHANT_TOKEN` and `BILLING_ENCRYPTION_KEY`: without either they answer 503 `PAYMENTS_UNAVAILABLE` and write nothing. Everything else works, a free product included.
+All optional, platform only. A purchase with a price above 0 and the Monobank webhook need both `MONOBANK_MERCHANT_TOKEN` and `BILLING_ENCRYPTION_KEY`: without either they answer 503 `PAYMENTS_UNAVAILABLE` and write nothing, and the hourly run charges nobody. Everything else works, a free product included.
 
 - `MONOBANK_MERCHANT_TOKEN` is the acquiring `X-Token`. It is trimmed and must then be printable ASCII without spaces; a malformed one fails the import of every billing route. Production takes the merchant token only; the test-mode token is a personal bank credential and belongs in neither preview nor production.
 - `MONOBANK_API_URL` defaults to `https://api.monobank.ua`. A value that is not a URL fails the import of every billing route.
 - `MONOBANK_WEBHOOK_PUBLIC_KEY` stays unset in deployments: the adapter fetches the key.
 - `BILLING_ENCRYPTION_KEY` is the card-token cipher key, base64 of 32 random bytes (D-20): `openssl rand -base64 32`. A malformed one fails the import of every billing route. It is never the value of `MOBILE_PUBLISH_ENCRYPTION_KEY`, each environment has its own, and it stays the same for the life of its database: a card stored under another key does not decrypt.
+- `CRON_SECRET` lets Vercel call the hourly run ("The hourly run" below). Without it every call answers 401: nobody is charged and no subscription is ended. The admin project has a `CRON_SECRET` of its own for the retention sweep; use another value here. On the platform it opens `/api/cron/billing` and nothing else.
 
 `NEXT_PUBLIC_PLATFORM_URL` must be the platform's own host, reached without a redirect: every invoice carries the webhook address built from it.
 
@@ -90,21 +91,32 @@ All optional, platform only. A purchase with a price above 0 and the Monobank we
 
 The order is migration, code, variables:
 
-1. **Migration.** `20261228034658_storefront_billing_payments`, after `20261227225222_storefront_billing_purchases`, through the `db-migrate` workflow (`docs/runbooks/db-migrate-dispatch.md`). It only adds nullable columns, indexes and foreign keys, so the code that is live keeps working on it. The other way round does not work: the new Prisma client names the new `PlanEnrollment` column in every query that reads or writes a whole enrollment, so without the migration more than billing fails.
+1. **Migration.** `20261227225222_storefront_billing_purchases`, `20261228034658_storefront_billing_payments`, then `20261228150512_storefront_billing_renewals`, through the `db-migrate` workflow (`docs/runbooks/db-migrate-dispatch.md`). The last two only add nullable columns, indexes, foreign keys and one enum value, so the code that is live keeps working on them. The other way round does not work: the new Prisma client names the new `PlanEnrollment` column in every query that reads or writes a whole enrollment, so without the payments migration more than billing fails; without the renewals one, billing does.
 2. **Code.** The release below. Without the variables a priced purchase and the webhook answer 503. A free product needs none of them: one that is on sale with a plan bound to it can be taken as soon as the platform is live.
-3. **Variables.** Set `BILLING_ENCRYPTION_KEY` and `MONOBANK_MERCHANT_TOKEN` on the platform project, then deploy the platform again: a deployment keeps the variables it was made with.
-
-Until step 1.3 is live nothing charges a renewal, and nothing ends a subscription that renews itself: it stays `ACTIVE` and its access stays open after its period, unpaid. A price whose `autoRenew` is `false` avoids it: a one-off period ends by itself.
+3. **Variables.** Set `BILLING_ENCRYPTION_KEY`, `MONOBANK_MERCHANT_TOKEN` and `CRON_SECRET` on the platform project for Production, then deploy the platform again: a deployment keeps the variables it was made with.
 
 To check, post to the webhook without a signature: `curl -i -X POST https://platform.thedisciplineprogram.com/api/billing/monobank/webhook`. A 503 means that a variable is missing, a 401 that both are read and an unsigned message is refused. Neither writes a row.
 
+#### The hourly run
+
+Vercel calls `GET /api/cron/billing` of the platform's production deployment at the start of every hour (`apps/platform/vercel.json`). What it does, every error it sends and what a person does about it: `packages/api-server/src/endpoints/billing/README.md`, "The hourly run" and "What the log says".
+
+- **The plan.** Vercel's documentation (read 2026-12-28) allows an hourly cron from the Pro plan on; on Hobby the deployment itself fails. Check the plan of the platform's team before the release.
+- **The first call.** After the next full hour open the project's Cron Jobs in the Vercel dashboard and "View Logs", or read `vercel logs requests` ("Releasing to production" below). A 200 comes with the line `billing.run.completed`; `isPaymentsAvailable` is `true` when the token and the key are both read. A 401 means that `CRON_SECRET` is missing in that deployment. A redirect means that the call never reached the route: Vercel does not follow it.
+- **By hand**, at any time and as often as you like: `curl -sS -H "Authorization: Bearer <CRON_SECRET>" https://platform.thedisciplineprogram.com/api/cron/billing`. With both variables set it charges the rows that are due.
+- **When it stands still** nothing tells of it, so look at that log. A subscription that renews itself stays open and unpaid for as long as no run comes. The next run charges one period, never the missed ones; when it comes more than 48 hours late, that period starts at the payment.
+- **To stop it** without a deployment, use "Disable Cron Jobs" on the same page. Then nothing is charged, ended or reconciled until it is enabled again.
+- **No rollback of the platform's code after the first renewal.** The code before step 1.3a cannot read a `Purchase` of kind `RENEWAL`: the starts and the webhook of those athletes fail. Fix forward. Before the first renewal a rollback is free.
+
 #### Function duration
 
-The webhook and `POST /api/platform/athlete/purchases` export `maxDuration = 300`; no other route sets one. The slowest webhook adds up to about 180 s: 35 s for Monobank's key, 35 s for the status, then two transactions of up to 40 s and 70 s, waiting for a connection included. A transaction that waits for the athlete's lock is cut after 30 s and answers 503, so parallel messages of one athlete do not pile up behind a long delivery. Whether the plan of the Vercel project allows 300 s has not been tried; the first deployment shows it. A webhook that is cut off is not lost: Monobank repeats it, and the athlete's next priced start applies what is paid.
+The webhook, `POST /api/platform/athlete/purchases` and `GET /api/cron/billing` export `maxDuration = 300`; no other route sets one. The slowest webhook adds up to about 180 s: 35 s for Monobank's key, 35 s for the status, then two transactions of up to 40 s and 70 s, waiting for a connection included. A transaction that waits for the athlete's lock is cut after 30 s and answers 503, so parallel messages of one athlete do not pile up behind a long delivery. Whether the plan of the Vercel project allows 300 s has not been tried; the first deployment shows it. A webhook that is cut off is not lost: Monobank repeats it, and the athlete's next priced start or the hourly run applies what is paid.
 
 The limits of a purchase start add up to more than 300 s. It first works at most five earlier purchases, each up to 35 s for the status and 110 s for two transactions, and then makes at most three rounds over the open pages in its way, each page up to 80 s (status, removal, status again) and the same two transactions. That takes many unfinished purchases and a Monobank that answers at the last moment every time. In an outage it is short: the first failed status read ends the work on earlier purchases after 35 s, and the start then ends with the first failed read of a page in its way (35 s, also when the sale is refused) or with a failed new invoice (10 s). A start waits at most 4 s for the athlete's lock when it claims its purchase.
 
 A start that is cut off loses no payment. What it recorded stays, a transaction that was open rolls back, and the next start or a webhook goes on from there. Cut off while it opens an invoice, it leaves a purchase that blocks the next start for 30 s; the page of that invoice was never shown to anyone.
+
+The run starts no question, charge or check later than 150 s after it began. The limits of the longest one, a charge of a row without a card, add up to about 180 s, so a run could be cut off at 300 s when Monobank and the database both answer at the last moment. That loses nothing: every step is recorded before the call, and the next run goes on from there.
 
 ### Build-time variables
 
@@ -206,7 +218,8 @@ There is **no automated database rollback**. Prisma does not generate down-migra
 1. Verify which commit is live: `curl https://<app-url>/api/version`
 2. Check database connectivity: `curl https://<app-url>/api/ready`
 3. If app-only issue: Vercel instant rollback to previous deployment.
-4. If database issue: do NOT roll back the app without first assessing schema compatibility. A rolled-back app may not work with a forward-migrated schema.
+4. If the platform has charged a renewal: do NOT roll it back to code from before step 1.3a ("The hourly run" above).
+5. If database issue: do NOT roll back the app without first assessing schema compatibility. A rolled-back app may not work with a forward-migrated schema.
 
 ## Deployment topology
 

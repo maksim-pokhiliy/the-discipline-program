@@ -35,7 +35,7 @@ _Amended 2026-10-08._ The contract half landed as `20261008120000_storefront_bil
 
 - **Positive:** the provider that can actually pay a Ukrainian FOP, at 1.3% instead of 15%; Denys's 4-week periods and per-product pricing map 1:1 onto the model and onto the provider; one gate in `authz/` serves the web and the unchanged App-Store app; the seam keeps an Apple IAP adapter (or any second acquirer) a bolt-on with no schema change; the fiscal switch costs nothing later.
 - **Negative:** the platform owns more of the billing lifecycle than a Stripe-Billing integration would (grace, dunning, reconciliation, possibly the renewal scheduler itself); Monobank cannot change a subscription's amount, so price changes reach existing auto-renew subscribers only through cancel + re-subscribe (one-off buyers absorb them naturally); no merchant-of-record — selling to EU consumers would need our own VAT handling; the per-product model puts several charge dates on one athlete.
-- **Neutral:** billing endpoints and contracts finally populate `endpoints/billing/` and `contracts/billing/`; a webhook route and a daily cron join the platform app; coach and admin surfaces read payment state through billing-owned endpoints; `docs/BOUNDED-CONTEXTS.md` §5/§8 are updated in step with the W0 migration.
+- **Neutral:** billing endpoints and contracts finally populate `endpoints/billing/` and `contracts/billing/`; a webhook route and an hourly cron join the platform app; coach and admin surfaces read payment state through billing-owned endpoints; `docs/BOUNDED-CONTEXTS.md` §5/§8 are updated in step with the W0 migration.
 
 ## Alternatives considered
 
