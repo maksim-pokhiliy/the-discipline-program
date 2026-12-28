@@ -113,6 +113,15 @@ const paymentInfoSchema = z.object({
   paymentSystem: optionalReplyText,
 });
 
+export const CANCEL_STATUS_DONE = "success";
+
+const cancelListSchema = z.array(
+  z.object({
+    status: z.string(),
+    amount: z.number().int().nonnegative().optional(),
+  }),
+);
+
 export const invoiceSchema = z.object({
   invoiceId: z.string().min(1),
   status: invoiceStatusSchema,
@@ -123,6 +132,8 @@ export const invoiceSchema = z.object({
   reference: optionalReplyText,
   walletData: z.preprocess(absentWhenEmpty, walletDataSchema.optional()),
   paymentInfo: z.preprocess(absentWhenEmpty, paymentInfoSchema.optional()),
+  finalAmount: z.number().int().nonnegative().optional().catch(undefined),
+  cancelList: cancelListSchema.optional().catch(undefined),
 });
 
 const basketItemSchema = z

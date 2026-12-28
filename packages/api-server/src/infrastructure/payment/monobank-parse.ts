@@ -3,6 +3,7 @@ import { type z } from "zod";
 import { type AppError, BadGatewayError, InternalServerError } from "@repo/errors";
 
 import {
+  CANCEL_STATUS_DONE,
   invoiceCreateReplySchema,
   invoiceSchema,
   type MonobankPath,
@@ -97,6 +98,34 @@ const toPaidWith = (info: MonobankPaymentInfo): PaidWith | null => {
   return { maskedPan: info.maskedPan, paymentSystem: info.paymentSystem };
 };
 
+const toReturnedCents = ({
+  status,
+  amount,
+  finalAmount,
+  cancelList = [],
+}: MonobankInvoice): number | null => {
+  if (status !== "success" && status !== "reversed") {
+    return null;
+  }
+
+  const cancels = cancelList.filter((cancel) => cancel.status === CANCEL_STATUS_DONE);
+
+  if (cancels.length === 0) {
+    if (finalAmount === undefined) {
+      return null;
+    }
+
+    if (status === "success") {
+      return 0;
+    }
+  }
+
+  const missingCents = amount - (finalAmount ?? amount);
+  const canceledCents = cancels.reduce((total, cancel) => total + (cancel.amount ?? 0), 0);
+
+  return Math.min(amount, Math.max(0, missingCents, canceledCents));
+};
+
 const toPurchaseState = (invoice: MonobankInvoice): PurchaseState => ({
   providerRef: invoice.invoiceId,
   status: PURCHASE_STATUS_BY_INVOICE_STATUS[invoice.status],
@@ -107,7 +136,7 @@ const toPurchaseState = (invoice: MonobankInvoice): PurchaseState => ({
   modifiedAt: invoice.modifiedDate,
   storedCard: invoice.walletData === undefined ? null : toStoredCard(invoice.walletData),
   paidWith: toPaidWith(invoice.paymentInfo),
-  returnedCents: null,
+  returnedCents: toReturnedCents(invoice),
 });
 
 export const readPurchaseState = (text: string): PurchaseState =>
