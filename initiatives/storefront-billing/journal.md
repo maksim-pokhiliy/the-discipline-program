@@ -1147,3 +1147,9 @@ The owner asked for the next step in the same session, on top of #512, with the 
 - The planner's own walk had never called `GET subscriptions`; the owner met it first, over a leftover row with a hand-made id. Reproduced and ruled out in the code.
 - One refund message was lost and stayed lost, which is SB-152 in practice: it goes with 1.3, before the first real sale.
 - He gave his word for both merges and the two migrations («да, мержим, и делай всё что нужно по закрытию шага») and named no veto on the nine rulings of the night. #512 went in as `a6042b99d`, #515 as `efc85e018`; `db-migrate` applied `20261227225222_storefront_billing_purchases` and `20261228034658_storefront_billing_payments`.
+
+## 2026-12-28 — the contour of P1.3, and 1.3a starts (claude)
+
+- Split in two: the money first, then the emails and the athlete's own repeat. His answers are in `step-1.3-gate.md`.
+- He asked what happens when a coach raises a price or closes a program for good. Neither had a rule. D-29 gives both from the states that exist (deleted, archived, unbound), without a new field; the move of present subscribers to a new price is SB-158 for 3.1.
+- Terms of a renewal come from the purchase and not from the price row, because the admin still edits that row in place (SB-16).
