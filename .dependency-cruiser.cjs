@@ -363,8 +363,8 @@ module.exports = {
       comment:
         "The Billing barrel reaches the database and the payment port, so in apps/platform " +
         "only the route.ts files under src/app/api/ and their tests may import it: a page, a " +
-        "component or a helper calls the route instead. The legacy iOS routes under src/app/api/v1/ stay outside, because " +
-        "the mobile-compat surface has no business in Billing.",
+        "component or a helper calls the route instead. The legacy iOS routes under " +
+        "src/app/api/v1/ stay outside, because the mobile-compat surface has no business in Billing.",
       from: {
         path: "^apps/platform/",
         pathNot: [
@@ -392,9 +392,9 @@ module.exports = {
       name: "apps-no-billing-env",
       severity: "error",
       comment:
-        "The Monobank and card-token variables are read by api-server alone, on first use. An " +
-        "app that imports their module validates them at boot, so a deployment without them " +
-        "would stop starting.",
+        "The Monobank and card-token variables are read by api-server alone. An app that imports " +
+        "their modules validates them at boot, where a malformed value, and for the card-token " +
+        "key an absent one too, would stop the app.",
       from: { path: "^apps/(admin|marketing|platform)/" },
       to: { path: "^packages/env/src/(billing|monobank)\\.ts$" },
     },
