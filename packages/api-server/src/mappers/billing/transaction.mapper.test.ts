@@ -25,6 +25,7 @@ const AMOUNT_CENTS = 4_900;
 const PROVIDER_TX_ID = "synthetic-provider-tx-01";
 const PERIOD_START = new Date("2026-09-29T00:00:00.000Z");
 const PERIOD_END = new Date("2026-10-27T00:00:00.000Z");
+const PAID_AT = new Date("2026-09-28T23:59:58.000Z");
 const CREATED_AT = new Date("2026-09-29T00:00:05.000Z");
 const UPDATED_AT = new Date("2026-09-29T00:00:07.000Z");
 const SYNTHETIC_IDEMPOTENCY_KEY = "synthetic-idempotency";
@@ -42,6 +43,7 @@ const makeRow = (overrides: Partial<PrismaTransaction> = {}): PrismaTransaction 
   idempotencyKey: SYNTHETIC_IDEMPOTENCY_KEY,
   periodStart: PERIOD_START,
   periodEnd: PERIOD_END,
+  paidAt: PAID_AT,
   createdAt: CREATED_AT,
   updatedAt: UPDATED_AT,
   ...overrides,
@@ -79,6 +81,13 @@ describe("mapToTransaction", () => {
 
     expect(result).not.toHaveProperty("idempotencyKey");
     expect(Object.values(result)).not.toContain(SYNTHETIC_IDEMPOTENCY_KEY);
+  });
+
+  it("never exposes paidAt", () => {
+    const result = mapToTransaction(makeRow());
+
+    expect(result).not.toHaveProperty("paidAt");
+    expect(Object.values(result)).not.toContainEqual(PAID_AT);
   });
 
   it.each(NULLABLE_CASES)("passes null through for %s", (field, overrides) => {

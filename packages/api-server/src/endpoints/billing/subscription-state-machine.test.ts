@@ -60,6 +60,7 @@ const purchase = (
   overrides: Partial<Extract<SubscriptionEvent, { kind: "purchase-paid" }>> = {},
 ): SubscriptionEvent => ({
   kind: "purchase-paid",
+  paidAt: overrides.periodStart ?? NEXT_START,
   periodStart: NEXT_START,
   periodEnd: NEXT_END,
   autoRenew: false,
@@ -288,6 +289,48 @@ const APPLIED: AppliedCase[] = [
       endedAt: null,
     },
   ],
+  [
+    "one-off, a renewal of the next period",
+    ONE_OFF,
+    renewal(),
+    {
+      status: SubscriptionStatus.ACTIVE,
+      autoRenew: false,
+      currentPeriodStart: PERIOD_START,
+      currentPeriodEnd: NEXT_END,
+      graceEndsAt: null,
+      canceledAt: null,
+      endedAt: null,
+    },
+  ],
+  [
+    "cancelled, a renewal of the next period",
+    CANCELED,
+    renewal(),
+    {
+      status: SubscriptionStatus.CANCELED,
+      autoRenew: true,
+      currentPeriodStart: PERIOD_START,
+      currentPeriodEnd: NEXT_END,
+      graceEndsAt: null,
+      canceledAt: MID_PERIOD,
+      endedAt: null,
+    },
+  ],
+  [
+    "expired, a renewal of the next period",
+    EXPIRED,
+    renewal(),
+    {
+      status: SubscriptionStatus.CANCELED,
+      autoRenew: true,
+      currentPeriodStart: PERIOD_END,
+      currentPeriodEnd: NEXT_END,
+      graceEndsAt: null,
+      canceledAt: MID_PERIOD,
+      endedAt: null,
+    },
+  ],
 ];
 
 type AppliedToARowCase = [
@@ -339,7 +382,6 @@ const REFUSED: RefusedCase[] = [
   ["one-off, a repeated purchase", ONE_OFF, STALE_PURCHASE, "STALE"],
   ["one-off, a purchase of a later period", ONE_OFF, purchase(), "UNAPPLIED_PAYMENT"],
   ["one-off, a repeated renewal", ONE_OFF, STALE_RENEWAL, "STALE"],
-  ["one-off, a renewal of the next period", ONE_OFF, renewal(), "UNAPPLIED_PAYMENT"],
   ["one-off, a decline inside the period", ONE_OFF, declined(MID_PERIOD), "STALE"],
   ["one-off, a decline after the period", ONE_OFF, declined(DECLINED_AT), "NO_TRANSITION"],
   ["one-off, the end of the grace", ONE_OFF, graceEnded(AFTER_GRACE), "NO_TRANSITION"],
@@ -372,7 +414,6 @@ const REFUSED: RefusedCase[] = [
 
   ["cancelled, a repeated purchase", CANCELED, STALE_PURCHASE, "STALE"],
   ["cancelled, a repeated renewal", CANCELED, STALE_RENEWAL, "STALE"],
-  ["cancelled, a renewal of the next period", CANCELED, renewal(), "UNAPPLIED_PAYMENT"],
   ["cancelled, a declined renewal", CANCELED, declined(DECLINED_AT), "NO_TRANSITION"],
   ["cancelled, the end of the grace", CANCELED, graceEnded(AFTER_GRACE), "NO_TRANSITION"],
   ["cancelled, a second cancel", CANCELED, cancel(IN_GRACE), "STALE"],
@@ -380,7 +421,6 @@ const REFUSED: RefusedCase[] = [
 
   ["expired, a repeated purchase", EXPIRED, STALE_PURCHASE, "STALE"],
   ["expired, a repeated renewal", EXPIRED, STALE_RENEWAL, "STALE"],
-  ["expired, a renewal of the next period", EXPIRED, renewal(), "UNAPPLIED_PAYMENT"],
   ["expired, a declined renewal", EXPIRED, declined(DECLINED_AT), "NO_TRANSITION"],
   ["expired, the end of the grace", EXPIRED, graceEnded(AFTER_GRACE), "STALE"],
   ["expired, a cancel", EXPIRED, cancel(IN_GRACE), "NO_TRANSITION"],

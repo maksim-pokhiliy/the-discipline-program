@@ -103,6 +103,7 @@ const expectedSyntheticState = (overrides: Partial<PurchaseState> = {}): Purchas
   modifiedAt: new Date(SYNTHETIC_MODIFIED_DATE),
   storedCard: null,
   paidWith: null,
+  returnedCents: null,
   ...overrides,
 });
 
@@ -133,6 +134,7 @@ describe("createMonobankAdapter parsing", () => {
         modifiedAt: createdAt,
         storedCard: null,
         paidWith: null,
+        returnedCents: null,
       });
     });
 
@@ -149,6 +151,7 @@ describe("createMonobankAdapter parsing", () => {
         modifiedAt: CAPTURED_MIT_DATE,
         storedCard: null,
         paidWith: null,
+        returnedCents: null,
       });
     });
 
@@ -165,6 +168,7 @@ describe("createMonobankAdapter parsing", () => {
         modifiedAt: CAPTURED_MIT_DATE,
         storedCard: null,
         paidWith: { maskedPan: "42424242******42", paymentSystem: "visa" },
+        returnedCents: 0,
       });
     });
   });

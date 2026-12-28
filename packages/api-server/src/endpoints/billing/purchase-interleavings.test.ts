@@ -190,17 +190,20 @@ describe("a product whose plan is swapped while a start reads it", () => {
     expect(stand.payment.countCalls("createPurchase")).toBe(1);
   });
 
-  it("still meets its own paid purchase", async () => {
+  it("does not meet its own paid purchase", async () => {
     const stand = await createPurchaseStand(ids);
     const { purchase } = await openPage(stand);
 
-    await cleanupRaw.purchase.update({ where: { id: purchase.id }, data: { stage: "PAID" } });
+    await cleanupRaw.purchase.update({
+      where: { id: purchase.id },
+      data: { stage: "PAID", deliveredAt: PURCHASE_NOW },
+    });
 
     expect(await startWhileThePlanIsSwapped(stand)).toMatchObject({
-      kind: "refused",
-      code: "PAYMENT_PROCESSING",
+      kind: "answered",
+      answer: { pageUrl: stand.payment.invoices[1]?.pageUrl },
     });
-    expect(stand.payment.countCalls("createPurchase")).toBe(1);
+    expect(stand.payment.countCalls("createPurchase")).toBe(2);
   });
 });
 

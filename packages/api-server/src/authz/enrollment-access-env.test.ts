@@ -22,10 +22,14 @@ describe("the LMS barrel without the billing environment", () => {
     vi.resetModules();
   });
 
-  it("loads, while the card-token cipher refuses to load", async () => {
-    await expect(import("../endpoints/billing/card-token-cipher")).rejects.toThrow(
-      "Invalid environment variables",
+  it("loads, while the card-token cipher asks for its key", async () => {
+    await expect(import("../endpoints/billing/card-token-cipher")).resolves.toHaveProperty(
+      "requireCardTokenKey",
     );
+
+    const { requireCardTokenKey } = await import("../endpoints/billing/card-token-cipher");
+
+    expect(requireCardTokenKey).toThrow(expect.objectContaining({ code: "PAYMENTS_UNAVAILABLE" }));
     await expect(import("../endpoints/lms")).resolves.toHaveProperty("lmsPlanTimetableApi");
   });
 });

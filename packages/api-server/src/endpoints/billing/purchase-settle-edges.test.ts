@@ -134,7 +134,7 @@ describe("a page that is handed back", () => {
 });
 
 describe("a paid purchase and a claim in the way at once", () => {
-  it("answer that the payment is being processed", async () => {
+  it("answer by the claim alone, for a paid purchase is not in the way", async () => {
     const stand = await createPurchaseStand(ids);
     const { buyer, onSale, payment } = stand;
     const overlapping = await createProductOnSale(ids, { plans: onSale.plans });
@@ -144,7 +144,7 @@ describe("a paid purchase and a claim in the way at once", () => {
 
     expect(await start(stand, false)).toMatchObject({
       kind: "refused",
-      code: "PAYMENT_PROCESSING",
+      code: "PURCHASE_IN_PROGRESS",
     });
     expect(payment.calls).toEqual([]);
   });

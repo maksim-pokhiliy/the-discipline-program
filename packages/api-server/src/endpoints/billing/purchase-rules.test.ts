@@ -169,7 +169,6 @@ const REFUSALS: RefusalCase[] = [
     "PLAN_NOT_DELIVERABLE",
   ],
   ["an inactive price", priceForSale({ isActive: false }), false, "PRICE_INACTIVE"],
-  ["an amount of 0", priceForSale({ amountCents: 0 }), false, "AMOUNT_NOT_POSITIVE"],
   ["a price in USD", priceForSale({ currency: "USD" }), false, "CURRENCY_NOT_SUPPORTED"],
   ["a price in EUR", priceForSale({ currency: "EUR" }), false, "CURRENCY_NOT_SUPPORTED"],
   [
@@ -198,10 +197,11 @@ const SALES: [name: string, price: PriceForSale, isAutoRenewAsked: boolean][] = 
     priceForSale({ autoRenew: false }),
     false,
   ],
+  ["an amount of 0", priceForSale({ amountCents: 0 }), false],
 ];
 
 const BROKEN_EVERYWHERE = {
-  price: { amountCents: 0, currency: "USD", autoRenew: false, isActive: false },
+  price: { currency: "USD", autoRenew: false, isActive: false },
   product: { isActive: false, plans: [] },
 } satisfies {
   price: Partial<Omit<PriceForSale, "product">>;
@@ -217,15 +217,10 @@ const REPAIRED_IN_ORDER: [
   ["NO_PLAN", {}, { isActive: true }],
   ["PLAN_NOT_DELIVERABLE", {}, { isActive: true, plans: [boundPlan("JOIN", "DRAFT")] }],
   ["PRICE_INACTIVE", {}, { isActive: true, plans: [GOOD_PLAN] }],
-  ["AMOUNT_NOT_POSITIVE", { isActive: true }, { isActive: true, plans: [GOOD_PLAN] }],
-  [
-    "CURRENCY_NOT_SUPPORTED",
-    { isActive: true, amountCents: 1 },
-    { isActive: true, plans: [GOOD_PLAN] },
-  ],
+  ["CURRENCY_NOT_SUPPORTED", { isActive: true }, { isActive: true, plans: [GOOD_PLAN] }],
   [
     "AUTO_RENEW_NOT_OFFERED",
-    { isActive: true, amountCents: 1, currency: "UAH" },
+    { isActive: true, currency: "UAH" },
     { isActive: true, plans: [GOOD_PLAN] },
   ],
 ];
