@@ -12,6 +12,12 @@ import type {
   StoredCard,
 } from "../infrastructure/payment/port";
 
+import {
+  chargedInputOf,
+  chargeOutcomeOf,
+  type StatementPeriod,
+  statementOf,
+} from "./fake-payment-charge";
 import { toWireBody } from "./fake-payment-wire";
 
 const PAGE_ORIGIN = "https://pay.monobank.test";
@@ -49,11 +55,12 @@ type FakePaymentHooks = {
   onRemove?: ((invoice: LedgerInvoice) => Promise<void>) | undefined;
   beforeCharge?: ((input: ChargeStoredCardInput, index: number) => Promise<void>) | undefined;
   onCharge?:
-    | ((invoice: LedgerInvoice, index: number) => Promise<Pick<ChargeOutcome, "challengeUrl">>)
+    | ((
+        invoice: LedgerInvoice,
+        index: number,
+      ) => Promise<Pick<ChargeOutcome, "challengeUrl"> | void>)
     | undefined;
-  onList?:
-    | ((period: { from: Date; to: Date }, index: number) => Promise<StatementEntry[]>)
-    | undefined;
+  onList?: ((period: StatementPeriod, index: number) => Promise<StatementEntry[]>) | undefined;
 };
 
 export type FakePayment = {
@@ -61,7 +68,7 @@ export type FakePayment = {
   calls: PortCall[];
   invoices: LedgerInvoice[];
   hooks: FakePaymentHooks;
-  addInvoice: (input: CreatePurchaseInput) => LedgerInvoice;
+  addInvoice: (input: CreatePurchaseInput, status?: PurchaseStatus) => LedgerInvoice;
   sign: (rawBody: string) => SignedWebhook;
   tell: (invoice: LedgerInvoice, message?: Message) => SignedWebhook;
   countCalls: (method: PortCall["method"]) => number;
@@ -100,6 +107,15 @@ export const payInvoice = (
 ): void => {
   invoice.status = "SUCCEEDED";
   invoice.facts = { ...invoice.facts, modifiedAt: paidAt, storedCard, returnedCents: 0 };
+};
+
+export const failInvoice = (
+  invoice: LedgerInvoice,
+  failedAt: Date,
+  failureCode: string | null = null,
+): void => {
+  invoice.status = "FAILED";
+  invoice.facts = { ...invoice.facts, modifiedAt: failedAt, failureCode };
 };
 
 export const refundInvoice = (
@@ -156,14 +172,17 @@ export const createFakePayment = (now: () => Date = () => INVOICE_INSTANT): Fake
       (invoice) => invoice.providerRef === providerRef,
     );
 
-  const addInvoice = (input: CreatePurchaseInput): LedgerInvoice => {
+  const addInvoice = (
+    input: CreatePurchaseInput,
+    status: PurchaseStatus = "AWAITING_PAYMENT",
+  ): LedgerInvoice => {
     const providerRef = `test-invoice-${crypto.randomUUID()}`;
     const openedAt = now();
     const invoice: LedgerInvoice = {
       providerRef,
       pageUrl: `${PAGE_ORIGIN}/${providerRef}`,
       input,
-      status: "AWAITING_PAYMENT",
+      status,
       facts: { createdAt: openedAt, modifiedAt: openedAt },
     };
 
@@ -221,8 +240,28 @@ export const createFakePayment = (now: () => Date = () => INVOICE_INSTANT): Fake
       record("removePurchase", providerRef);
       await (hooks.onRemove ?? expireWhenUnpaid)(byProviderRef(providerRef));
     },
-    chargeStoredCard: async () => outsideThisStep("chargeStoredCard"),
-    listPayments: async () => outsideThisStep("listPayments"),
+    chargeStoredCard: async (input) => {
+      const index = record("chargeStoredCard", input.reference);
+
+      await hooks.beforeCharge?.(input, index);
+
+      if (hooks.onCharge === undefined) {
+        return outsideThisStep("chargeStoredCard");
+      }
+
+      const invoice = addInvoice(chargedInputOf(input), "PROCESSING");
+      const reply = await hooks.onCharge(invoice, index);
+
+      return chargeOutcomeOf(invoiceStateOf(invoice), reply?.challengeUrl);
+    },
+    listPayments: async (period) => {
+      const index = record(
+        "listPayments",
+        `${period.from.toISOString()}/${period.to.toISOString()}`,
+      );
+
+      return hooks.onList?.(period, index) ?? statementOf(invoices.map(invoiceStateOf), period);
+    },
     forgetStoredCard: async () => outsideThisStep("forgetStoredCard"),
     verifyWebhook: async ({ rawBody, signature }) => signedBodies.get(signature) === rawBody,
     parseWebhook: readTold,
