@@ -4,9 +4,10 @@ import { prisma } from "../../db/client";
 import { withMappedErrors } from "../../utils";
 import { MS_PER_DAY } from "../../utils/date-helpers";
 
+import { EXPIRY_MARGIN_MS } from "./purchase-invoice";
+
 export const QUESTION_LIFE_MS = MS_PER_DAY;
 
-const PAGE_ASKED_AFTER_MS = 30_000;
 const CHARGE_ASKED_AFTER_MS = 5 * 60_000;
 const ASKED_AGAIN_AFTER_MS = 23 * 60 * 60_000;
 const DOUBT_LIFE_MS = 30 * MS_PER_DAY;
@@ -23,7 +24,7 @@ const unsettledWhere = (now: Date): Prisma.PurchaseWhereInput => ({
   OR: [
     { stage: "PAID", deliveredAt: null },
     { webhookEvents: { some: { processedAt: null } } },
-    { stage: "OPEN", expiresAt: { lte: before(now, PAGE_ASKED_AFTER_MS) } },
+    { stage: "OPEN", expiresAt: { lte: before(now, EXPIRY_MARGIN_MS) } },
     {
       stage: "CLAIMED",
       kind: "RENEWAL",

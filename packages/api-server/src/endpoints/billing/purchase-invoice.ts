@@ -17,10 +17,10 @@ import { type ClaimedPurchase, INVOICE_VALIDITY_SECONDS } from "./purchase-claim
 import { type OpenPurchase } from "./purchase-in-the-way";
 
 export const BILLING_WEBHOOK_PATH = "/api/billing/monobank/webhook";
+export const EXPIRY_MARGIN_MS = 30_000;
 
 const RETURN_PATH = "/athlete/profile";
 const DESCRIPTION_LOCALE = "en";
-const EXPIRY_MARGIN_MS = 30_000;
 const MIN_TIME_TO_PAY_MS = 60_000;
 
 type InvoiceReading = "PAYABLE" | "BEING_PAID" | "PAID" | "DECLINED" | "DEAD";
