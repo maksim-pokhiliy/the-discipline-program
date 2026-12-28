@@ -16,7 +16,13 @@ const HEADER_ATTRIBUTE_PREFIX = "http.request.header.";
 const FLUSH_TIMEOUT_MS = 5_000;
 const SERVER_ERROR_STATUS = 500;
 
-type Secrets = { cardToken: string; signature: string; cookie: string; query: string };
+type Secrets = {
+  cardToken: string;
+  signature: string;
+  cookie: string;
+  bearer: string;
+  query: string;
+};
 
 type SentryEvent = {
   type?: string;
@@ -37,6 +43,7 @@ const createSecrets = (): Secrets => ({
   cardToken: `card-${crypto.randomUUID()}-a+b/c=`,
   signature: `sign-${crypto.randomUUID()}+/==`,
   cookie: `visit-${crypto.randomUUID()}+/==`,
+  bearer: `bearer-${crypto.randomUUID()}`,
   query: `query-${crypto.randomUUID()}`,
 });
 
@@ -102,6 +109,7 @@ const post = async (origin: string, path: string, secrets: Secrets): Promise<voi
       "content-type": "application/json",
       "x-sign": secrets.signature,
       cookie: `visit=${encodeURIComponent(secrets.cookie)}`,
+      authorization: `Bearer ${secrets.bearer}`,
     },
     body: JSON.stringify({ walletData: { cardToken: secrets.cardToken } }),
   });
@@ -167,6 +175,7 @@ describe("what Sentry gets of a failure at the webhook of Monobank", () => {
     ["card token of the body", webhookSecrets.cardToken],
     ["signature", webhookSecrets.signature],
     ["cookie", webhookSecrets.cookie],
+    ["bearer token", webhookSecrets.bearer],
   ])("holds the %s in no envelope, neither raw nor encoded", (_name, secret) => {
     const sent = envelopes.join("\n");
 
@@ -242,12 +251,20 @@ describe("what Sentry gets of a failure at another path", () => {
     expect(request).toMatchObject({
       method: "POST",
       headers: { "x-sign": controlSecrets.signature },
-      cookies: { visit: controlSecrets.cookie },
     });
     expect(JSON.stringify(request?.data)).toContain(controlSecrets.cardToken);
   });
 
-  it("keeps the request headers among the attributes of its trace", () => {
+  it.each([
+    ["cookie", controlSecrets.cookie],
+    ["bearer token", controlSecrets.bearer],
+  ])("holds the %s in no envelope, neither raw nor encoded", (_name, secret) => {
+    const sent = envelopes.join("\n");
+
+    expect(formsOf(secret).filter((form) => sent.includes(form))).toEqual([]);
+  });
+
+  it("keeps the other request headers among the attributes of its trace", () => {
     expect(headerAttributesOf(transactionAt(CONTROL_PATH))).toContain(
       `${HEADER_ATTRIBUTE_PREFIX}x_sign`,
     );
