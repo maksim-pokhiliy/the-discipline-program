@@ -362,14 +362,41 @@ module.exports = {
       severity: "error",
       comment:
         "The Billing barrel reaches the database and the payment port, so in apps/platform " +
-        "only the route handlers under src/app/api/ may import it: a page or a component calls " +
-        "the route instead. The legacy iOS routes under src/app/api/v1/ stay outside, because " +
+        "only the route.ts files under src/app/api/ and their tests may import it: a page, a " +
+        "component or a helper calls the route instead. The legacy iOS routes under src/app/api/v1/ stay outside, because " +
         "the mobile-compat surface has no business in Billing.",
       from: {
         path: "^apps/platform/",
-        pathNot: "^apps/platform/src/app/api/(?!v1/)",
+        pathNot: [
+          "^apps/platform/src/app/api/(?!v1/).*/route\\.ts$",
+          "^apps/platform/src/app/api/(?!v1/).*/route\\.test\\.ts$",
+        ],
       },
       to: { path: "^packages/api-server/src/endpoints/billing/index\\.ts$" },
+    },
+
+    {
+      name: "admin-marketing-no-billing",
+      severity: "error",
+      comment:
+        "The purchase endpoints serve the signed-in athlete of apps/platform. The admin and the " +
+        "marketing site have no Billing surface yet: their Billing endpoints, mappers and the " +
+        "payment port stay closed until the step that brings one opens exactly what it needs.",
+      from: { path: "^apps/(admin|marketing)/" },
+      to: {
+        path: "^packages/api-server/src/(endpoints|mappers)/billing/|^packages/api-server/src/infrastructure/payment/",
+      },
+    },
+
+    {
+      name: "apps-no-billing-env",
+      severity: "error",
+      comment:
+        "The Monobank and card-token variables are read by api-server alone, on first use. An " +
+        "app that imports their module validates them at boot, so a deployment without them " +
+        "would stop starting.",
+      from: { path: "^apps/(admin|marketing|platform)/" },
+      to: { path: "^packages/env/src/(billing|monobank)\\.ts$" },
     },
 
     {
