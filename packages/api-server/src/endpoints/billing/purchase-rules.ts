@@ -177,7 +177,7 @@ export const findAlreadyPaidPlans = (
   );
 };
 
-export const isEveryPlanPaid = (
+const isEveryPlanPaid = (
   plans: Pick<ProductPlanToPay, "planId">[],
   alreadyPaid: AlreadyPaidPlan[],
 ): boolean => plans.every(({ planId }) => alreadyPaid.some((paid) => paid.planId === planId));
