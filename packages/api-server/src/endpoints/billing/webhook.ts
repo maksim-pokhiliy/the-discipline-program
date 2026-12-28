@@ -4,8 +4,14 @@ import { logger } from "@repo/shared";
 import type { PaymentPort, PurchaseState, SignedWebhook } from "../../infrastructure/payment";
 
 import { reportBillingProblem } from "./billing-report";
-import { type SettlementDeps, settlementFailureCodeOf, settlePayment } from "./payment-settlement";
-import { movePurchase } from "./purchase-claim";
+import {
+  settleDeclined,
+  type SettlementDeps,
+  settlementFailureCodeOf,
+  type SettlementOutcome,
+  settlePayment,
+} from "./payment-settlement";
+import { closeOpenPurchase } from "./purchase-claim";
 import {
   failWebhookEvent,
   finishWebhookEvent,
@@ -24,23 +30,29 @@ export type BillingWebhookApi = {
 
 type MessageError = Parameters<typeof finishWebhookEvent>[2];
 
+const messageErrorOf = (outcome: SettlementOutcome): MessageError =>
+  outcome === "UNKNOWN_PURCHASE" || outcome === "INVOICE_MISMATCH" ? outcome : null;
+
 const settleMessage = async (
   deps: SettlementDeps,
   { id: eventId, purchaseId }: RecordedWebhookEvent,
-  { providerRef, status }: PurchaseState,
+  { providerRef, status: toldStatus, returnedCents }: PurchaseState,
 ): Promise<MessageError> => {
   const outcome =
     purchaseId === null
       ? "UNKNOWN_PURCHASE"
-      : await settlePayment(deps, { purchaseId, providerRef, toldStatus: status });
+      : await settlePayment(deps, {
+          purchaseId,
+          providerRef,
+          toldStatus,
+          toldReturnedCents: returnedCents ?? 0,
+        });
 
   if (outcome === "UNKNOWN_PURCHASE") {
     logger.warn("billing.webhook.unknown_purchase", { eventId, providerRef });
-
-    return outcome;
   }
 
-  return outcome === "INVOICE_MISMATCH" ? outcome : null;
+  return messageErrorOf(outcome);
 };
 
 const workMessage = async (
@@ -57,14 +69,17 @@ const workMessage = async (
       return settleMessage(deps, event, state);
     case "EXPIRED":
       if (purchaseId !== null) {
-        await movePurchase(purchaseId, { from: "OPEN", providerRef, to: { stage: "CLOSED" } });
+        await closeOpenPurchase(purchaseId, providerRef);
       }
 
       return null;
+    case "FAILED":
+      return purchaseId === null
+        ? null
+        : messageErrorOf(await settleDeclined(deps, purchaseId, providerRef));
     case "AWAITING_PAYMENT":
     case "PROCESSING":
     case "HELD":
-    case "FAILED":
       return null;
   }
 };
@@ -75,6 +90,12 @@ const markFailed = async (eventId: string, error: unknown): Promise<void> => {
   } catch (markError) {
     reportBillingProblem("billing.webhook.not_marked", { eventId }, markError);
   }
+};
+
+const reportFailed = ({ id: eventId, purchaseId }: RecordedWebhookEvent, error: unknown): void => {
+  const ids = purchaseId === null ? { eventId } : { eventId, purchaseId };
+
+  reportBillingProblem("billing.webhook.failed", ids, error);
 };
 
 const toServerError = (eventId: string, error: unknown): unknown =>
@@ -107,6 +128,7 @@ export const createBillingWebhookApi = ({
 
       await finishWebhookEvent(event.id, now(), error);
     } catch (error) {
+      reportFailed(event, error);
       await markFailed(event.id, error);
 
       throw toServerError(event.id, error);

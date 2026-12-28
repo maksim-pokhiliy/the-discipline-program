@@ -9,8 +9,9 @@ import { CURRENCY_MAP } from "../../mappers/common";
 import { failureCodeOf, reportBillingProblem } from "./billing-report";
 import { recordPayment } from "./payment-record";
 import { readRefund } from "./payment-refund";
-import { movePurchase } from "./purchase-claim";
+import { closeOpenPurchase } from "./purchase-claim";
 import { deliverPurchase } from "./purchase-delivery";
+import { isPastItsLife } from "./purchase-invoice";
 import { finishEventsOfPurchase, readUnfinishedInvoices } from "./webhook-ledger";
 
 const NOT_CONFIRMED = "NOT_CONFIRMED";
@@ -34,7 +35,10 @@ export type SettlementTarget = {
   purchaseId: string;
   providerRef: string;
   toldStatus: PurchaseStatus | null;
+  toldReturnedCents: number;
 };
+
+export type InvoiceReading = { state: PurchaseState; readAt: Date };
 
 export type SettlementOutcome =
   | "APPLIED"
@@ -89,13 +93,14 @@ const refuseInvoice = (
 
 const applyState = async (
   { now }: Pick<SettlementDeps, "now">,
-  purchaseId: string,
+  purchase: Purchase,
   state: PurchaseState,
 ): Promise<SettlementOutcome> => {
+  const { id: purchaseId } = purchase;
   const { status, providerRef } = state;
 
-  if (status === "EXPIRED") {
-    await movePurchase(purchaseId, { from: "OPEN", providerRef, to: { stage: "CLOSED" } });
+  if (status === "EXPIRED" || (status === "FAILED" && isPastItsLife(purchase, now()))) {
+    await closeOpenPurchase(purchaseId, providerRef);
 
     return "CLOSED";
   }
@@ -131,36 +136,78 @@ export const applyInvoiceState = async (
   const mismatch = findMismatch(purchase, state);
 
   return mismatch === null
-    ? applyState(deps, purchaseId, state)
+    ? applyState(deps, purchase, state)
     : refuseInvoice(purchaseId, state.providerRef, mismatch);
+};
+
+const isShownBy = (
+  state: PurchaseState,
+  { toldStatus, toldReturnedCents }: Pick<SettlementTarget, "toldStatus" | "toldReturnedCents">,
+): boolean => {
+  const refund = readRefund(state);
+  const returnedCents = refund.kind === "NONE" ? 0 : refund.returnedCents;
+  const isStatusShown = toldStatus === null || PROGRESS[state.status] >= PROGRESS[toldStatus];
+
+  return isStatusShown && returnedCents >= toldReturnedCents;
 };
 
 const finishIncludedEvents = async (
   { id: purchaseId, userId }: Purchase,
-  { status, providerRef }: PurchaseState,
-  readAt: Date,
+  { state, readAt }: InvoiceReading,
   now: Date,
 ): Promise<void> => {
   const unfinished = await readUnfinishedInvoices(userId);
-  const isRefundUnseen =
-    status !== "REFUNDED" &&
-    unfinished.some(
-      (invoice) =>
-        invoice.purchaseId === purchaseId &&
-        invoice.providerRef === providerRef &&
-        invoice.toldStatus === "REFUNDED",
-    );
+  const isEveryMessageShown = unfinished
+    .filter((told) => told.purchaseId === purchaseId && told.providerRef === state.providerRef)
+    .every((told) => isShownBy(state, told));
 
-  if (!isRefundUnseen) {
+  if (isEveryMessageShown) {
     await finishEventsOfPurchase(purchaseId, readAt, now);
   }
 };
 
+export const readInvoice = async (
+  { payment, now }: SettlementDeps,
+  providerRef: string,
+): Promise<InvoiceReading> => {
+  const readAt = now();
+
+  return { state: await payment.fetchPurchase(providerRef), readAt };
+};
+
+export const settleReading = async (
+  deps: SettlementDeps,
+  purchase: Purchase,
+  target: SettlementTarget,
+  reading: InvoiceReading,
+): Promise<SettlementOutcome> => {
+  const { purchaseId, providerRef } = target;
+  const { state } = reading;
+  const mismatch = findMismatch({ ...purchase, providerRef }, state);
+
+  if (mismatch !== null) {
+    return refuseInvoice(purchaseId, providerRef, mismatch);
+  }
+
+  if (!isShownBy(state, target)) {
+    throw new BadGatewayError("monobank does not confirm the payment yet", {
+      reason: NOT_CONFIRMED,
+      purchaseId,
+    });
+  }
+
+  const outcome = await applyState(deps, purchase, state);
+
+  await finishIncludedEvents(purchase, reading, deps.now());
+
+  return outcome;
+};
+
 export const settlePayment = async (
   deps: SettlementDeps,
-  { purchaseId, providerRef, toldStatus }: SettlementTarget,
+  target: SettlementTarget,
 ): Promise<SettlementOutcome> => {
-  const { payment, now } = deps;
+  const { purchaseId, providerRef } = target;
   const purchase = await readRecord(purchaseId);
 
   if (purchase === null) {
@@ -171,24 +218,21 @@ export const settlePayment = async (
     return refuseInvoice(purchaseId, providerRef, "invoice");
   }
 
-  const readAt = now();
-  const state = await payment.fetchPurchase(providerRef);
-  const mismatch = findMismatch({ ...purchase, providerRef }, state);
+  return settleReading(deps, purchase, target, await readInvoice(deps, providerRef));
+};
 
-  if (mismatch !== null) {
-    return refuseInvoice(purchaseId, providerRef, mismatch);
-  }
+export const settleDeclined = async (
+  deps: SettlementDeps,
+  purchaseId: string,
+  providerRef: string,
+): Promise<SettlementOutcome> => {
+  const purchase = await readRecord(purchaseId);
+  const isOverWhileOpen =
+    purchase?.stage === "OPEN" &&
+    purchase.providerRef === providerRef &&
+    isPastItsLife(purchase, deps.now());
 
-  if (toldStatus !== null && PROGRESS[state.status] < PROGRESS[toldStatus]) {
-    throw new BadGatewayError("monobank does not confirm the payment yet", {
-      reason: NOT_CONFIRMED,
-      purchaseId,
-    });
-  }
-
-  const outcome = await applyState(deps, purchaseId, state);
-
-  await finishIncludedEvents(purchase, state, readAt, now());
-
-  return outcome;
+  return isOverWhileOpen
+    ? settlePayment(deps, { purchaseId, providerRef, toldStatus: null, toldReturnedCents: 0 })
+    : "NOTHING_DUE";
 };

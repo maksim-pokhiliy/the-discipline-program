@@ -13,11 +13,8 @@ import type {
 import { CURRENCY_MAP } from "../../mappers/common";
 
 import { failureCodeOf } from "./billing-report";
-import {
-  type ClaimedPurchase,
-  INVOICE_VALIDITY_SECONDS,
-  type OpenPurchase,
-} from "./purchase-claim";
+import { type ClaimedPurchase, INVOICE_VALIDITY_SECONDS } from "./purchase-claim";
+import { type OpenPurchase } from "./purchase-in-the-way";
 
 export const BILLING_WEBHOOK_PATH = "/api/billing/monobank/webhook";
 
@@ -105,7 +102,7 @@ const readInvoice = async (
   return { reading: READING_BY_STATUS[state.status], state };
 };
 
-const isPastItsLife = ({ expiresAt }: OpenPurchase, now: Date): boolean =>
+export const isPastItsLife = ({ expiresAt }: Pick<OpenPurchase, "expiresAt">, now: Date): boolean =>
   now.getTime() >= expiresAt.getTime() + EXPIRY_MARGIN_MS;
 
 const hasTimeToPay = ({ expiresAt }: OpenPurchase, now: Date): boolean =>

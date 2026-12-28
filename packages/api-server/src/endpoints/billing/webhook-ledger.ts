@@ -30,13 +30,14 @@ export type UnfinishedInvoice = {
   purchaseId: string;
   providerRef: string;
   toldStatus: PurchaseStatus;
+  toldReturnedCents: number;
 };
 
 type MoneyMessage = {
   providerRef: string;
   toldStatus: "SUCCEEDED" | "REFUNDED";
   toldAt: Date;
-  hasReturned: boolean;
+  toldReturnedCents: number;
 };
 
 const toEventKey = ({
@@ -66,7 +67,7 @@ const readMoneyMessage = (eventKey: string): MoneyMessage | null => {
     providerRef,
     toldStatus: status === "REFUNDED" ? "REFUNDED" : "SUCCEEDED",
     toldAt: new Date(toldAt),
-    hasReturned: Number(returnedCents) > 0,
+    toldReturnedCents: Number(returnedCents),
   };
 };
 
@@ -167,7 +168,7 @@ export const readToldPaymentInstant = async (
     const isCleanSuccess =
       message?.providerRef === providerRef &&
       message.toldStatus === "SUCCEEDED" &&
-      !message.hasReturned;
+      message.toldReturnedCents === 0;
 
     return isCleanSuccess ? [message.toldAt.getTime()] : [];
   });
@@ -185,8 +186,12 @@ export const readUnfinishedInvoices = async (userId: string): Promise<Unfinished
   return events.flatMap(({ purchaseId, eventKey }) => {
     const message = readMoneyMessage(eventKey);
 
-    return purchaseId === null || message === null
-      ? []
-      : [{ purchaseId, providerRef: message.providerRef, toldStatus: message.toldStatus }];
+    if (purchaseId === null || message === null) {
+      return [];
+    }
+
+    const { providerRef, toldStatus, toldReturnedCents } = message;
+
+    return [{ purchaseId, providerRef, toldStatus, toldReturnedCents }];
   });
 };

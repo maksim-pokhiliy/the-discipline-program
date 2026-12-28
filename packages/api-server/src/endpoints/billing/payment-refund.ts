@@ -115,16 +115,34 @@ const shortenSubscription = async (
   });
 };
 
+const readLaterPayments = async (
+  tx: TxClient,
+  subscriptionId: string,
+  from: Date,
+): Promise<Transaction[]> => {
+  const later = await tx.transaction.findMany({
+    where: { subscriptionId, kind: { not: "REFUND" }, periodStart: { gte: from } },
+  });
+  const refunds = await tx.transaction.findMany({
+    where: { subscriptionId, kind: "REFUND" },
+    select: { providerTxId: true, amountCents: true },
+  });
+
+  return later.filter(
+    ({ providerTxId, amountCents }) =>
+      !refunds.some(
+        (refund) => refund.providerTxId === providerTxId && refund.amountCents >= amountCents,
+      ),
+  );
+};
+
 const moveLaterPayments = async (
   tx: TxClient,
   subscriptionId: string,
   from: Date,
   takenMs: number,
 ): Promise<void> => {
-  const later = await tx.transaction.findMany({
-    where: { subscriptionId, kind: { not: "REFUND" }, periodStart: { gte: from } },
-    select: { id: true, periodStart: true, periodEnd: true },
-  });
+  const later = await readLaterPayments(tx, subscriptionId, from);
   const toEarlier = (date: Date | null): Date | null =>
     date === null ? null : new Date(date.getTime() - takenMs);
 

@@ -163,6 +163,15 @@ const fillMissingCard = async (
   }
 
   const { userId, productId } = purchase;
+  const latestPayment = await tx.transaction.findFirst({
+    where: { subscription: { userId, productId }, kind: { not: "REFUND" } },
+    orderBy: [{ paidAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+    select: { providerTxId: true },
+  });
+
+  if (latestPayment?.providerTxId !== state.providerRef) {
+    return;
+  }
 
   await tx.subscription.updateMany({
     where: { userId, productId, status: "ACTIVE", autoRenew: true, cardToken: null },
