@@ -80,6 +80,25 @@ describe("the instant of a payment", () => {
     expect(await readPaymentRow(stand)).toMatchObject({ paidAt: PAID_AT, periodStart: PAID_AT });
   });
 
+  it("is the earliest of the successes that were told, in whatever order they came", async () => {
+    const stand = await createPurchaseStand(ids);
+    const paid = await createInvoicedPurchase(stand);
+
+    for (const minutes of [10, 0, 5]) {
+      payInvoice(paid.invoice, minutesAfterPayment(minutes));
+      await storeMessage(stand, paid.invoice, NOW);
+    }
+
+    payInvoice(paid.invoice, REPORTED_LATER_AT);
+    await record(paid);
+
+    expect(await readPaymentRow(stand)).toMatchObject({
+      paidAt: PAID_AT,
+      periodStart: PAID_AT,
+      periodEnd: PAID_PERIOD_END,
+    });
+  });
+
   it("is not moved by a signed success of another invoice with the same reference", async () => {
     const stand = await createPurchaseStand(ids);
     const paid = await createInvoicedPurchase(stand);
@@ -139,6 +158,21 @@ describe("the instant of a payment first seen after a refund", () => {
     });
   });
 
+  it("is the invoice's creation when a message told that it came back in part", async () => {
+    const stand = await createPurchaseStand(ids);
+    const paid = await createEarlierInvoice(stand);
+
+    refundInvoice(paid.invoice, REPORTED_LATER_AT, 40_000);
+    await storeMessage(stand, paid.invoice, NOW);
+    await record(paid);
+
+    expect(await readPaymentRow(stand)).toMatchObject({
+      paidAt: PAID_AT,
+      periodStart: PAID_AT,
+      periodEnd: PAID_PERIOD_END,
+    });
+  });
+
   it("is the invoice's creation when it came back in full", async () => {
     const stand = await createPurchaseStand(ids);
     const paid = await createEarlierInvoice(stand);
@@ -150,6 +184,26 @@ describe("the instant of a payment first seen after a refund", () => {
       paidAt: PAID_AT,
       periodStart: null,
       periodEnd: null,
+    });
+  });
+});
+
+describe("the instant of a refund", () => {
+  it.each([
+    ["in full", undefined],
+    ["in part", 40_000],
+  ])("is now when Monobank names a future one: %s", async (_name, returnedCents) => {
+    const stand = await createPurchaseStand(ids);
+    const paid = await createInvoicedPurchase(stand);
+
+    payInvoice(paid.invoice, PAID_AT);
+    await record(paid);
+    refundInvoice(paid.invoice, minutesAfterPayment(31), returnedCents);
+    await record(paid);
+
+    expect((await listTransactions(stand.buyer.id)).at(-1)).toMatchObject({
+      kind: "REFUND",
+      paidAt: NOW,
     });
   });
 });

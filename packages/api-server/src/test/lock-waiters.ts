@@ -1,3 +1,4 @@
+import { type HeldTransaction, holdTransaction } from "./concurrency";
 import { cleanupRaw } from "./helpers";
 
 const POLL_INTERVAL_MS = 10;
@@ -37,3 +38,8 @@ export const untilAllWait = async (
     await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
   }
 };
+
+export const holdAthleteLock = (userId: string): Promise<HeldTransaction> =>
+  holdTransaction(
+    (tx) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`billing-purchase:${userId}`}))`,
+  );

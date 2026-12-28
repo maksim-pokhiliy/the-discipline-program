@@ -60,11 +60,12 @@ export const createThreePeriods = async (stand: PurchaseStand): Promise<PaidPeri
 export const refundOn = async (
   { purchase, invoice }: InvoicedPurchase,
   dayOfRefund: number,
+  returnedCents?: number,
 ): Promise<{ refundedAt: Date }> => {
   const now = day(dayOfRefund);
   const refundedAt = new Date(now.getTime() - MS_PER_MINUTE);
 
-  refundInvoice(invoice, refundedAt);
+  refundInvoice(invoice, refundedAt, returnedCents);
   await recordPayment({ purchaseId: purchase.id, state: invoiceStateOf(invoice), now });
 
   return { refundedAt };

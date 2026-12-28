@@ -153,6 +153,27 @@ describe("a paid purchase and a claim in the way at once", () => {
   });
 });
 
+describe("a claim on another product that shares a plan", () => {
+  it("is not in the way once its 30 seconds are over", async () => {
+    const stand = await createPurchaseStand(ids);
+    const { buyer, onSale, payment } = stand;
+    const dead = await createTestPurchase(
+      buyer.id,
+      await createProductOnSale(ids, { plans: onSale.plans }),
+      new Date(PURCHASE_NOW.getTime() - 30 * MS_PER_SECOND),
+    );
+
+    expect(await start(stand, false)).toMatchObject({
+      kind: "answered",
+      answer: { pageUrl: payment.invoices[0]?.pageUrl },
+    });
+    expect(await listPurchases(buyer.id)).toMatchObject([
+      { id: dead.id, stage: "UNCONFIRMED" },
+      { productId: onSale.product.id, stage: "OPEN" },
+    ]);
+  });
+});
+
 describe("an open purchase whose invoice is missing", () => {
   it.each([
     ["the invoice id", { pageUrl: "https://pay.monobank.test/synthetic" }],

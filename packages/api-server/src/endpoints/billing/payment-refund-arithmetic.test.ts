@@ -183,6 +183,32 @@ describe("a full refund that took no day", () => {
   });
 });
 
+describe("a full refund after a later payment came back in part", () => {
+  it("moves the later payment, whose own full refund then takes the moved days", async () => {
+    const stand = await createPurchaseStand(ids);
+    const paid = await createThreePeriods(stand);
+
+    await refundOn(paid.C, 1, 40_000);
+    await refundOn(paid.A, 2);
+
+    expect({ end: await readEndDay(stand), ...(await readPeriods(paid)) }).toEqual({
+      end: 10,
+      A: [0, 4],
+      B: [2, 6],
+      C: [6, 10],
+    });
+
+    await refundOn(paid.C, 3);
+
+    expect(await readRowOf(paid.C, "REFUND")).toMatchObject({
+      amountCents: paid.C.purchase.amountCents,
+      periodStart: day(6),
+      periodEnd: day(10),
+    });
+    expect(await readEndDay(stand)).toBe(6);
+  });
+});
+
 describe("a full refund after a later payment came back in full", () => {
   it("moves neither the last payment that came back nor its refund", async () => {
     const stand = await createPurchaseStand(ids);

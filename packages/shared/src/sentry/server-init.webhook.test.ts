@@ -204,6 +204,18 @@ describe("the query string of a failure that Sentry gets", () => {
   });
 });
 
+describe("the address of a failure that Sentry gets", () => {
+  it.each([
+    ["error", errorAt],
+    ["transaction", transactionAt],
+  ])("has no query in the %s of the webhook, and has it at another path", (_name, eventAt) => {
+    const address = new URL(eventAt(WEBHOOK_PATH)?.request?.url ?? "");
+
+    expect(address).toMatchObject({ pathname: WEBHOOK_PATH, search: "" });
+    expect(eventAt(CONTROL_PATH)?.request?.url).toContain(controlSecrets.query);
+  });
+});
+
 describe("a failure that Sentry knows as Monobank's by one mark alone", () => {
   it.each([
     ["its address", ADDRESS_ALONE, addressSecrets],

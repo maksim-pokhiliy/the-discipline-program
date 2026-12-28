@@ -8,8 +8,9 @@ import {
   createTrackedBuyer,
 } from "../../test/billing-helpers";
 import { observeBilling } from "../../test/billing-observers";
-import { outcomeOf } from "../../test/concurrency";
+import { createGate, outcomeOf } from "../../test/concurrency";
 import { payInvoice } from "../../test/fake-payment";
+import { holdAthleteLock, untilAllWait } from "../../test/lock-waiters";
 import {
   createAppliedPurchase,
   createInvoicedPurchase,
@@ -123,7 +124,32 @@ describe("a paid invoice that no message told of", () => {
 
     payInvoice(invoice, PAID_AT);
     stand.clock.set(new Date(PAID_AT.getTime() + MS_PER_MINUTE));
-    await Promise.all([start(stand), stand.webhook.receive(stand.payment.tell(invoice))]);
+
+    const gate = createGate();
+
+    stand.payment.hooks.beforeFetch = async (_invoice, index) => {
+      if (index === 0) {
+        await gate.pass();
+      }
+    };
+
+    const starting = start(stand);
+    const applying: Promise<unknown>[] = [starting];
+
+    await Promise.race([gate.reached, starting]);
+
+    const held = await holdAthleteLock(stand.buyer.id);
+
+    try {
+      applying.push(stand.webhook.receive(stand.payment.tell(invoice)));
+      gate.open();
+      await untilAllWait(applying, "pg_advisory_xact_lock");
+    } finally {
+      await held.commit();
+      await Promise.allSettled(applying);
+    }
+
+    await Promise.all(applying);
 
     await expectApplied(stand, purchase.id);
     expect(await listTransactions(stand.buyer.id)).toHaveLength(1);

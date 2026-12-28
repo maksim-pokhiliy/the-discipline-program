@@ -109,16 +109,39 @@ describe("a start that the rules of the sale refuse, over an open page of his", 
     expect(await readPurchase(purchase.id)).toMatchObject({ stage: "PAID" });
   });
 
-  it.each(REFUSALS)("is refused as before when the page is unpaid and %s", async (...refusal) => {
-    const [, code, refuse] = refusal;
+  it.each(REFUSALS)(
+    "is refused, and the page is removed, when it is unpaid and %s",
+    async (...refusal) => {
+      const [, code, refuse] = refusal;
+      const stand = await createStand();
+      const { purchase, invoice } = await createInvoicedPurchase(stand);
+
+      await refuse(stand);
+
+      expect(await start(stand)).toMatchObject({ kind: "refused", code });
+      expect(await listTransactions(stand.buyer.id)).toEqual([]);
+      expect(stand.payment.countCalls("createPurchase")).toBe(0);
+      expect(invoice.status).toBe("EXPIRED");
+      expect(await readPurchase(purchase.id)).toMatchObject({ stage: "CLOSED" });
+    },
+  );
+
+  it.each([
+    ["is being paid", { status: "PROCESSING" }],
+    ["is paid and held", { status: "HELD" }],
+    ["was paid by another amount", { status: "SUCCEEDED", facts: { amountCents: 1 } }],
+  ] as const)("says that a payment is processed when the page %s", async (_name, seen) => {
     const stand = await createStand();
+    const { purchase, invoice } = await createInvoicedPurchase(stand);
 
-    await createInvoicedPurchase(stand);
-    await refuse(stand);
+    await withdrawPrice(stand);
+    invoice.status = seen.status;
+    invoice.facts = { ...invoice.facts, ...("facts" in seen ? seen.facts : {}) };
 
-    expect(await start(stand)).toMatchObject({ kind: "refused", code });
+    expect(await start(stand)).toMatchObject(PROCESSING);
+    expect(await readPurchase(purchase.id)).toEqual(purchase);
     expect(await listTransactions(stand.buyer.id)).toEqual([]);
-    expect(stand.payment.countCalls("createPurchase")).toBe(0);
+    expect(stand.payment.countCalls("removePurchase")).toBe(0);
   });
 
   it("is refused as before when the page cannot be read, and the failure is reported", async () => {

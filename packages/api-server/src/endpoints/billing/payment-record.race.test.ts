@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { cleanupBillingFixtures, createBillingFixtureIds } from "../../test/billing-helpers";
 import { holdTransaction } from "../../test/concurrency";
 import { invoiceStateOf, payInvoice, refundInvoice } from "../../test/fake-payment";
-import { untilAllWait } from "../../test/lock-waiters";
+import { holdAthleteLock, untilAllWait } from "../../test/lock-waiters";
 import {
   createInvoicedPurchase,
   type InvoicedPurchase,
@@ -113,7 +113,17 @@ describe("two paid purchases of one product, applied at once", () => {
       payInvoice(invoice, PAID_AT);
     }
 
-    await Promise.all(purchases.map(record));
+    const held = await holdAthleteLock(stand.buyer.id);
+    const recording = purchases.map(record);
+
+    try {
+      await untilAllWait(recording, "pg_advisory_xact_lock");
+    } finally {
+      await held.commit();
+      await Promise.allSettled(recording);
+    }
+
+    await Promise.all(recording);
 
     const periods = (await listTransactions(stand.buyer.id)).map(({ periodStart, periodEnd }) => [
       periodStart,
