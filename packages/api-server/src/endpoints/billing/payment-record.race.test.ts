@@ -1,8 +1,9 @@
 import { afterAll, describe, expect, it } from "vitest";
 
 import { cleanupBillingFixtures, createBillingFixtureIds } from "../../test/billing-helpers";
-import { holdTransaction, untilBlockedOrSettled } from "../../test/concurrency";
+import { holdTransaction } from "../../test/concurrency";
 import { invoiceStateOf, payInvoice, refundInvoice } from "../../test/fake-payment";
+import { untilAllWait } from "../../test/lock-waiters";
 import {
   createInvoicedPurchase,
   type InvoicedPurchase,
@@ -164,14 +165,6 @@ const expectCanceledWithThePaidPeriod = async ({ buyer, onSale }: PurchaseStand)
   expect(await listTransactions(buyer.id)).toHaveLength(1);
 };
 
-const untilItWaits = async (operation: Promise<unknown>): Promise<void> => {
-  if ((await untilBlockedOrSettled("app_subscriptions", operation)) === "settled") {
-    await operation;
-
-    throw new Error("the operation did not wait for the locked subscription");
-  }
-};
-
 describe("a cancel after the payment's instant", () => {
   it("stands when the payment is applied after it", async () => {
     const stand = await createPurchaseStand(ids);
@@ -203,18 +196,17 @@ describe("a cancel after the payment's instant", () => {
       const operations = await createPaidRenewal(stand);
       const held = await operations.lockRow();
       const running: Promise<unknown>[] = [];
-      const run = (name: "pay" | "cancel"): Promise<unknown> => {
+      const runUntilItWaits = async (name: "pay" | "cancel"): Promise<void> => {
         const operation = operations[name]();
 
         operation.catch(() => undefined);
         running.push(operation);
-
-        return operation;
+        await untilAllWait(running, "app_subscriptions");
       };
 
       try {
-        await untilItWaits(run(first));
-        run(second);
+        await runUntilItWaits(first);
+        await runUntilItWaits(second);
       } finally {
         await held.commit();
         await Promise.allSettled(running);

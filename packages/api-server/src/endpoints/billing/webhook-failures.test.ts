@@ -1,9 +1,10 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
-import { TimeoutError } from "@repo/errors";
+import { AppError, TimeoutError } from "@repo/errors";
 
 import type { SignedWebhook } from "../../infrastructure/payment/port";
 import { cleanupBillingFixtures, createBillingFixtureIds } from "../../test/billing-helpers";
+import { observeBilling, textOf } from "../../test/billing-observers";
 import { outcomeOf } from "../../test/concurrency";
 import { payInvoice } from "../../test/fake-payment";
 import {
@@ -18,10 +19,14 @@ import {
   readSubscriptionTo,
 } from "../../test/payment-fixtures";
 import { createPurchaseStand, MS_PER_MINUTE, type PurchaseStand } from "../../test/purchase-stand";
-import { refuseWrites } from "../../test/refused-writes";
+import { type RefusedErrorCode, refuseWrites } from "../../test/refused-writes";
 import { readPurchase } from "../../test/storefront-fixtures";
 
 const ids = createBillingFixtureIds();
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 afterAll(async () => {
   await cleanupBillingFixtures(ids);
@@ -39,15 +44,19 @@ const createScene = async (): Promise<Scene> => {
   return { stand, paid, message: stand.payment.tell(paid.invoice) };
 };
 
+const isServerError = (error: unknown): boolean =>
+  !(error instanceof AppError) || error.statusCode >= 500;
+
 const receiveWhileRefused = async (
   { stand, message }: Scene,
   table: "app_transactions" | "lms_plan_enrollments",
   column: "userId" | "athleteId",
+  errorCode?: RefusedErrorCode,
 ): Promise<void> => {
-  const refusal = await refuseWrites({ table, column, value: stand.buyer.id });
+  const refusal = await refuseWrites({ table, column, value: stand.buyer.id, errorCode });
 
   try {
-    await expect(stand.webhook.receive(message)).rejects.toThrow();
+    await expect(stand.webhook.receive(message)).rejects.toSatisfy(isServerError);
     expect(await refusal.countRefused()).toBeGreaterThan(0);
   } finally {
     await refusal.allow();
@@ -129,15 +138,30 @@ describe("a message whose payment could not be written down", () => {
   });
 });
 
-describe("a message whose invoice could not be read", () => {
-  const failTheFirstRead = ({ stand }: Scene): void => {
-    stand.payment.hooks.beforeFetch = async (_invoice, index) => {
-      if (index === 0) {
-        throw new TimeoutError("monobank did not answer in time");
-      }
-    };
-  };
+describe("a message whose work meets a conflict in the database", () => {
+  it.each([
+    ["the payment", "app_transactions", "userId"],
+    ["the program", "lms_plan_enrollments", "athleteId"],
+  ] as const)(
+    "of %s is answered as a server error and stays unfinished",
+    async (_name, table, column) => {
+      const scene = await createScene();
 
+      await receiveWhileRefused(scene, table, column, "unique_violation");
+      await expectUnfinished(scene);
+    },
+  );
+});
+
+const failTheFirstRead = ({ stand }: Scene): void => {
+  stand.payment.hooks.beforeFetch = async (_invoice, index) => {
+    if (index === 0) {
+      throw new TimeoutError("monobank did not answer in time");
+    }
+  };
+};
+
+describe("a message whose invoice could not be read", () => {
   it("answers that error, leaves no money and stays unfinished", async () => {
     const scene = await createScene();
 
@@ -165,6 +189,56 @@ describe("a message whose invoice could not be read", () => {
 
     await scene.stand.webhook.receive(scene.message);
 
+    await expectAllGranted(scene);
+  });
+});
+
+describe("a failure after the message was stored", () => {
+  const FAILURES: [name: string, fail: (scene: Scene) => Promise<void>][] = [
+    [
+      "the status read",
+      async (scene) => {
+        failTheFirstRead(scene);
+        await expect(scene.stand.webhook.receive(scene.message)).rejects.toThrow();
+      },
+    ],
+    ["the payment", (scene) => receiveWhileRefused(scene, "app_transactions", "userId")],
+    ["the program", (scene) => receiveWhileRefused(scene, "lms_plan_enrollments", "athleteId")],
+  ];
+
+  it.each(FAILURES)("of %s is reported once with the ids", async (_name, fail) => {
+    const scene = await createScene();
+    const { reports, linesOf } = observeBilling();
+
+    await fail(scene);
+
+    const [event] = await listEventsOf(ids, scene.paid.invoice);
+
+    expect(linesOf("billing.webhook.failed")).toHaveLength(1);
+    expect(reports).toHaveLength(1);
+
+    for (const told of [linesOf("billing.webhook.failed"), reports]) {
+      expect(textOf(told)).toContain(`eventId: '${event?.id}'`);
+      expect(textOf(told)).toContain(`purchaseId: '${scene.paid.purchase.id}'`);
+    }
+  });
+
+  it("does not reopen a message that another delivery finished meanwhile", async () => {
+    const scene = await createScene();
+    const { stand, paid, message } = scene;
+
+    stand.payment.hooks.beforeFetch = async (_invoice, index) => {
+      if (index === 0) {
+        await stand.webhook.receive(message);
+
+        throw new TimeoutError("monobank did not answer in time");
+      }
+    };
+
+    await Promise.allSettled([stand.webhook.receive(message)]);
+    expect(await listEventsOf(ids, paid.invoice)).toMatchObject([
+      { processedAt: expect.any(Date), error: null },
+    ]);
     await expectAllGranted(scene);
   });
 });

@@ -22,7 +22,12 @@ import {
   PAID_PERIOD_END,
   readSubscriptionTo,
 } from "../../test/payment-fixtures";
-import { createPurchaseStand, MS_PER_MINUTE, type PurchaseStand } from "../../test/purchase-stand";
+import {
+  createPurchaseStand,
+  endOfLifeOf,
+  MS_PER_MINUTE,
+  type PurchaseStand,
+} from "../../test/purchase-stand";
 import { readPurchase } from "../../test/storefront-fixtures";
 import { findTablesGrownSince, takeTableCensus } from "../../test/table-census";
 
@@ -142,6 +147,22 @@ describe("a genuine message that moves no money", () => {
     await stand.webhook.receive(stand.payment.tell(invoice, { told: { status: "EXPIRED" } }));
 
     expect(await readPurchase(purchase.id)).toMatchObject({ stage: after });
+  });
+});
+
+describe("a genuine message of a declined invoice", () => {
+  it.each([
+    ["leaves the purchase open a millisecond before the end of its life", -1, "OPEN"],
+    ["closes the purchase at the end of its life", 0, "CLOSED"],
+  ] as const)("%s", async (_name, delayMs, stage) => {
+    const stand = await createPurchaseStand(ids);
+    const { purchase, invoice } = await createInvoicedPurchase(stand);
+
+    invoice.status = "FAILED";
+    stand.clock.set(new Date(endOfLifeOf(purchase).getTime() + delayMs));
+    await stand.webhook.receive(stand.payment.tell(invoice));
+
+    expect(await readPurchase(purchase.id)).toMatchObject({ stage });
   });
 });
 

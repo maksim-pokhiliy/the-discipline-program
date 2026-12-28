@@ -2,6 +2,8 @@ import { cleanupRaw } from "./helpers";
 
 const SAFE_VALUE = /^[\w:-]+$/;
 
+export type RefusedErrorCode = "raise_exception" | "unique_violation";
+
 type RefusedTable = {
   table:
     | "app_subscriptions"
@@ -12,6 +14,7 @@ type RefusedTable = {
     | "app_coach_athlete_assignments";
   column: string;
   value: string;
+  errorCode?: RefusedErrorCode | undefined;
 };
 
 export type RefusedWrites = {
@@ -23,6 +26,7 @@ export const refuseWrites = async ({
   table,
   column,
   value,
+  errorCode = "raise_exception",
 }: RefusedTable): Promise<RefusedWrites> => {
   if (!SAFE_VALUE.test(value) || !SAFE_VALUE.test(column)) {
     throw new Error("a refused write is told by a plain column and a plain value");
@@ -33,7 +37,7 @@ export const refuseWrites = async ({
   await cleanupRaw.$executeRawUnsafe(`CREATE SEQUENCE "${name}_seq" MINVALUE 0 START 0`);
   await cleanupRaw.$executeRawUnsafe(`SELECT nextval('"${name}_seq"')::int`);
   await cleanupRaw.$executeRawUnsafe(
-    `CREATE FUNCTION "${name}"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM nextval('"${name}_seq"'); RAISE EXCEPTION 'synthetic write failure'; END $$`,
+    `CREATE FUNCTION "${name}"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM nextval('"${name}_seq"'); RAISE EXCEPTION 'synthetic write failure' USING ERRCODE = '${errorCode}'; END $$`,
   );
   await cleanupRaw.$executeRawUnsafe(
     `CREATE TRIGGER "${name}" BEFORE INSERT OR UPDATE ON "${table}" FOR EACH ROW WHEN (NEW."${column}" = '${value}') EXECUTE FUNCTION "${name}"()`,

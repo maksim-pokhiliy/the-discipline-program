@@ -140,7 +140,10 @@ describe("a paid purchase and a claim in the way at once", () => {
     const overlapping = await createProductOnSale(ids, { plans: onSale.plans });
 
     await createTestPurchase(buyer.id, overlapping, PURCHASE_NOW);
-    await createTestPurchase(buyer.id, onSale, PURCHASE_NOW, { stage: PurchaseStage.PAID });
+    await createTestPurchase(buyer.id, onSale, PURCHASE_NOW, {
+      stage: PurchaseStage.PAID,
+      deliveredAt: PURCHASE_NOW,
+    });
 
     expect(await start(stand, false)).toMatchObject({
       kind: "refused",

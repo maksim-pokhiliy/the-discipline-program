@@ -208,3 +208,24 @@ describe("the length of the paid period", () => {
     ]);
   });
 });
+
+describe("a payment on an invoice that is not the purchase's own", () => {
+  it("is refused, writes nothing and leaves the own one to be applied", async () => {
+    const stand = await createPurchaseStand(ids);
+    const { purchase, invoice } = await payOneOff(stand);
+    const foreign = stand.payment.addInvoice(invoice.input);
+
+    payInvoice(foreign, PAID_AT);
+
+    await expect(record({ purchase, invoice: foreign })).rejects.toThrow();
+    expect(await listTransactions(stand.buyer.id)).toEqual([]);
+    expect(await readSubscriptionTo(stand.buyer.id, stand.onSale)).toBeNull();
+    expect(await readPurchase(purchase.id)).toEqual(purchase);
+
+    await record({ purchase, invoice });
+
+    expect(await listTransactions(stand.buyer.id)).toMatchObject([
+      { providerTxId: invoice.providerRef },
+    ]);
+  });
+});

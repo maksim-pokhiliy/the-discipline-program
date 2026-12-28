@@ -1,7 +1,8 @@
 import { type PlanEnrollment, type Prisma, type Subscription } from "@prisma/client";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { cleanupBillingFixtures, createBillingFixtureIds } from "../../test/billing-helpers";
+import { observeBilling } from "../../test/billing-observers";
 import { cleanupRaw } from "../../test/helpers";
 import {
   createAppliedPurchase,
@@ -16,7 +17,11 @@ import {
   MS_PER_MINUTE,
   type PurchaseStand,
 } from "../../test/purchase-stand";
-import { createPaidSubscription, createProductOnSale } from "../../test/storefront-fixtures";
+import {
+  createPaidSubscription,
+  createProductOnSale,
+  readPurchase,
+} from "../../test/storefront-fixtures";
 
 import { deliverPurchase } from "./purchase-delivery";
 
@@ -36,6 +41,10 @@ const EXTENSION = {
 };
 
 const ids = createBillingFixtureIds();
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 afterAll(async () => {
   await cleanupBillingFixtures(ids);
@@ -161,6 +170,64 @@ describe("an enrollment that the coach paused", () => {
       boardedAt: BOARDED_AT,
     });
   });
+});
+
+const CLOSED_PLANS: [name: string, data: { status: "ARCHIVED" } | { deletedAt: Date }][] = [
+  ["archived", { status: "ARCHIVED" }],
+  ["deleted", { deletedAt: PAID_AT }],
+];
+
+describe("an enrollment in a plan to join that was closed since", () => {
+  const closePlan = (stand: PurchaseStand, data: (typeof CLOSED_PLANS)[number][1]) =>
+    cleanupRaw.trainingPlan.update({ where: { id: firstPlanOf(stand).id }, data });
+
+  it.each(CLOSED_PLANS)("is extended when the plan is %s, with no report", async (_name, data) => {
+    const stand = await createPurchaseStand(ids);
+    const { buyer, onSale } = stand;
+    const earlier = await createPaidSubscription(buyer.id, onSale, {
+      currentPeriodStart: BOARDED_AT,
+      currentPeriodEnd: daysAfterPayment(10),
+    });
+    const enrollment = await enroll(stand, { subscriptionId: earlier.id });
+    const { purchase, subscription } = await createAppliedPurchase(
+      { ...stand, onSale: await createProductOnSale(ids, { plans: onSale.plans }) },
+      { period: EXTENSION },
+    );
+
+    await closePlan(stand, data);
+
+    const { reports, linesOf } = observeBilling();
+
+    await deliverPurchase(purchase.id, NOW);
+
+    expect(await readEnrollment(stand)).toMatchObject({
+      id: enrollment.id,
+      status: "ACTIVE",
+      subscriptionId: subscription.id,
+    });
+    expect(linesOf("billing.delivery.incomplete")).toEqual([]);
+    expect(reports).toEqual([]);
+    expect(await readPurchase(purchase.id)).toMatchObject({ deliveredAt: expect.any(Date) });
+  });
+
+  it.each(CLOSED_PLANS)(
+    "resumes from a pause after the access was closed when the plan is %s, with no report",
+    async (_name, data) => {
+      const stand = await createPurchaseStand(ids);
+      const { purchase, subscription } = await createAppliedPurchase(stand, { period: REOPENING });
+      const paused = await enroll(stand, { status: "PAUSED", subscriptionId: subscription.id });
+
+      await closePlan(stand, data);
+
+      const { reports, linesOf } = observeBilling();
+
+      await deliverPurchase(purchase.id, NOW);
+
+      expect(await readEnrollment(stand)).toMatchObject({ id: paused.id, status: "ACTIVE" });
+      expect(linesOf("billing.delivery.incomplete")).toEqual([]);
+      expect(reports).toEqual([]);
+    },
+  );
 });
 
 describe("an enrollment that the coach made by hand", () => {

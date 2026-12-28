@@ -16,6 +16,11 @@ export const MS_PER_MINUTE = 60_000;
 export const MS_PER_HOUR = 3_600_000;
 export const MS_PER_DAY = 86_400_000;
 
+const INVOICE_LIFE_MARGIN_MS = 30 * MS_PER_SECOND;
+
+export const endOfLifeOf = ({ expiresAt }: Pick<Purchase, "expiresAt">): Date =>
+  new Date(expiresAt.getTime() + INVOICE_LIFE_MARGIN_MS);
+
 export type PurchaseStand = {
   api: BillingPurchaseApi;
   webhook: BillingWebhookApi;

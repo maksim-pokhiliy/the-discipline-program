@@ -1,109 +1,30 @@
-import { type Subscription, type Transaction } from "@prisma/client";
 import { afterAll, describe, expect, it } from "vitest";
 
-import {
-  cleanupBillingFixtures,
-  createBillingFixtureIds,
-  createTestSubscription,
-} from "../../test/billing-helpers";
-import { invoiceStateOf, refundInvoice } from "../../test/fake-payment";
-import { cleanupRaw } from "../../test/helpers";
-import {
-  createAppliedPayment,
-  createInvoicedPurchase,
-  type InvoicedPurchase,
-  readSubscriptionTo,
-} from "../../test/payment-fixtures";
-import {
-  createPurchaseStand,
-  MS_PER_DAY,
-  MS_PER_MINUTE,
-  PURCHASE_NOW,
-  type PurchaseStand,
-} from "../../test/purchase-stand";
+import { cleanupBillingFixtures, createBillingFixtureIds } from "../../test/billing-helpers";
+import { createInvoicedPurchase, readSubscriptionTo } from "../../test/payment-fixtures";
+import { createPurchaseStand } from "../../test/purchase-stand";
 
-import { recordPayment } from "./payment-record";
-
-type Days = [start: number, end: number];
-type PaidPeriods = Record<"A" | "B" | "C", InvoicedPurchase>;
-
-const PERIODS: Record<keyof PaidPeriods, Days> = { A: [0, 4], B: [4, 8], C: [8, 12] };
-const LAST_DAY = 12;
+import {
+  createRow,
+  createThreePeriods,
+  day,
+  type Days,
+  LAST_DAY,
+  type PaidPeriods,
+  payPeriod,
+  PERIODS,
+  readDaysOf,
+  readEndDay,
+  readPeriods,
+  readRowOf,
+  refundOn,
+} from "./__fixtures__/three-paid-periods";
 
 const ids = createBillingFixtureIds();
 
 afterAll(async () => {
   await cleanupBillingFixtures(ids);
 });
-
-const day = (count: number): Date => new Date(PURCHASE_NOW.getTime() + count * MS_PER_DAY);
-
-const dayOf = (instant: Date | null | undefined): number | null =>
-  instant ? (instant.getTime() - PURCHASE_NOW.getTime()) / MS_PER_DAY : null;
-
-const createRow = ({ buyer, onSale }: PurchaseStand, lastDay: number): Promise<Subscription> =>
-  createTestSubscription(buyer.id, onSale.product.id, {
-    provider: "MONOBANK",
-    priceId: onSale.price.id,
-    status: "ACTIVE",
-    autoRenew: false,
-    currentPeriodStart: day(0),
-    currentPeriodEnd: day(lastDay),
-  });
-
-const payPeriod = (stand: PurchaseStand, subscriptionId: string, [start, end]: Days) =>
-  createAppliedPayment(stand, subscriptionId, {
-    paidAt: day(0),
-    periodStart: day(start),
-    periodEnd: day(end),
-  });
-
-const createThreePeriods = async (stand: PurchaseStand): Promise<PaidPeriods> => {
-  const { id } = await createRow(stand, LAST_DAY);
-
-  return {
-    A: await payPeriod(stand, id, PERIODS.A),
-    B: await payPeriod(stand, id, PERIODS.B),
-    C: await payPeriod(stand, id, PERIODS.C),
-  };
-};
-
-const refundOn = async (
-  { purchase, invoice }: InvoicedPurchase,
-  dayOfRefund: number,
-): Promise<{ refundedAt: Date }> => {
-  const now = day(dayOfRefund);
-  const refundedAt = new Date(now.getTime() - MS_PER_MINUTE);
-
-  refundInvoice(invoice, refundedAt);
-  await recordPayment({ purchaseId: purchase.id, state: invoiceStateOf(invoice), now });
-
-  return { refundedAt };
-};
-
-const readRowOf = (
-  { invoice }: InvoicedPurchase,
-  kind: "ONE_OFF" | "REFUND",
-): Promise<Transaction | null> =>
-  cleanupRaw.transaction.findFirst({ where: { providerTxId: invoice.providerRef, kind } });
-
-const readPeriods = async (paid: PaidPeriods): Promise<Record<string, unknown>> => {
-  const rows = {
-    A: await readRowOf(paid.A, "ONE_OFF"),
-    B: await readRowOf(paid.B, "ONE_OFF"),
-    C: await readRowOf(paid.C, "ONE_OFF"),
-  };
-
-  return Object.fromEntries(
-    Object.entries(rows).map(([name, row]) => [
-      name,
-      [dayOf(row?.periodStart), dayOf(row?.periodEnd)],
-    ]),
-  );
-};
-
-const readEndDay = async ({ buyer, onSale }: PurchaseStand): Promise<number | null> =>
-  dayOf((await readSubscriptionTo(buyer.id, onSale))?.currentPeriodEnd);
 
 type RefundCase = {
   name: string;
@@ -259,5 +180,31 @@ describe("a full refund that took no day", () => {
     await refundOn(paid, 1);
 
     expect(await readRowOf(paid, "REFUND")).toMatchObject({ periodStart: null, periodEnd: null });
+  });
+});
+
+describe("a full refund after a later payment came back in full", () => {
+  it("moves neither the last payment that came back nor its refund", async () => {
+    const stand = await createPurchaseStand(ids);
+    const paid = await createThreePeriods(stand);
+
+    await refundOn(paid.C, 1);
+    await refundOn(paid.A, 2);
+
+    expect(await readPeriods(paid)).toEqual({ A: [0, 4], B: [2, 6], C: [8, 12] });
+    expect(await readDaysOf(paid.C, "REFUND")).toEqual([8, 12]);
+    expect(await readEndDay(stand)).toBe(6);
+  });
+
+  it("moves the payment behind the one that came back, and not that one nor its refund", async () => {
+    const stand = await createPurchaseStand(ids);
+    const paid = await createThreePeriods(stand);
+
+    await refundOn(paid.B, 1);
+    await refundOn(paid.A, 2);
+
+    expect(await readPeriods(paid)).toEqual({ A: [0, 4], B: [4, 8], C: [2, 6] });
+    expect(await readDaysOf(paid.B, "REFUND")).toEqual([4, 8]);
+    expect(await readEndDay(stand)).toBe(6);
   });
 });

@@ -1,6 +1,6 @@
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
-import { TimeoutError } from "@repo/errors";
+import { BadGatewayError, TimeoutError } from "@repo/errors";
 
 import {
   cleanupBillingFixtures,
@@ -11,6 +11,7 @@ import { observeBilling } from "../../test/billing-observers";
 import { outcomeOf } from "../../test/concurrency";
 import { payInvoice } from "../../test/fake-payment";
 import {
+  createAppliedPurchase,
   createInvoicedPurchase,
   type InvoicedPurchase,
   listLiveEnrollments,
@@ -20,6 +21,7 @@ import {
 } from "../../test/payment-fixtures";
 import {
   createPurchaseStand,
+  endOfLifeOf,
   MS_PER_MINUTE,
   openPage,
   type PurchaseStand,
@@ -56,6 +58,9 @@ const createOpenElsewhere = async (
 
   return { place, ...invoiced };
 };
+
+const askedAbout = ({ payment }: PurchaseStand): string[] =>
+  payment.calls.flatMap(({ method, subject }) => (method === "fetchPurchase" ? [subject] : []));
 
 const expectItsPage = async (
   stand: PurchaseStand,
@@ -136,6 +141,21 @@ describe("the door of a start", () => {
     expect(await readPurchase(purchase.id)).toMatchObject({ stage: "CLOSED" });
   });
 
+  it.each([
+    ["leaves a declined page open a millisecond before the end of its life", -1, "OPEN"],
+    ["closes a declined page at the end of its life", 0, "CLOSED"],
+  ] as const)("%s", async (_name, delayMs, stage) => {
+    const stand = await createPurchaseStand(ids);
+    const { purchase, invoice } = await createOpenElsewhere(stand);
+
+    invoice.status = "FAILED";
+    stand.clock.set(new Date(endOfLifeOf(purchase).getTime() + delayMs));
+    await expectItsPage(stand, await start(stand));
+
+    expect(stand.payment.countCalls("fetchPurchase")).toBe(1);
+    expect(await readPurchase(purchase.id)).toMatchObject({ stage });
+  });
+
   it("asks about the five oldest purchases at most", async () => {
     const stand = await createPurchaseStand(ids);
     const open: InvoicedPurchase[] = [];
@@ -146,16 +166,36 @@ describe("the door of a start", () => {
 
     await expectItsPage(stand, await start(stand));
 
-    const asked = stand.payment.calls.flatMap(({ method, subject }) =>
-      method === "fetchPurchase" ? [subject] : [],
-    );
-
-    expect(asked).toEqual(
+    expect(askedAbout(stand)).toEqual(
       open.slice(0, MOST_ASKED_ABOUT).map(({ invoice }) => invoice.providerRef),
     );
   });
 
-  it("stops at its first failure, reports it and lets the start go on", async () => {
+  it("delivers what is only left to deliver first, and counts it among the five", async () => {
+    const stand = await createPurchaseStand(ids);
+    const open: InvoicedPurchase[] = [];
+
+    for (let index = 0; index < MOST_ASKED_ABOUT; index++) {
+      open.push(await createOpenElsewhere(stand));
+    }
+
+    const place = await elsewhere(stand);
+    const { purchase } = await createAppliedPurchase(place, {
+      purchase: { createdAt: stand.clock.now() },
+    });
+
+    await expectItsPage(stand, await start(stand));
+
+    expect(await readPurchase(purchase.id)).toMatchObject({ deliveredAt: expect.any(Date) });
+    expect(askedAbout(stand)).toEqual(
+      open.slice(0, MOST_ASKED_ABOUT - 1).map(({ invoice }) => invoice.providerRef),
+    );
+  });
+
+  it.each([
+    ["does not answer in time", new TimeoutError("monobank did not answer in time")],
+    ["answers with a 5xx", new BadGatewayError("monobank failed the request")],
+  ])("stops its reads when Monobank %s, reports it once and goes on", async (_name, outage) => {
     const stand = await createPurchaseStand(ids);
     const { reports, linesOf } = observeBilling();
     const paid = [await createOpenElsewhere(stand), await createOpenElsewhere(stand)];
@@ -165,7 +205,7 @@ describe("the door of a start", () => {
     }
 
     stand.payment.hooks.beforeFetch = async () => {
-      throw new TimeoutError("monobank did not answer in time");
+      throw outage;
     };
 
     await expectItsPage(stand, await start(stand));

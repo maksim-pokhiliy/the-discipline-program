@@ -4,7 +4,8 @@ import { afterAll, describe, expect, it } from "vitest";
 import { AppError } from "@repo/errors";
 
 import { cleanupBillingFixtures, createBillingFixtureIds } from "../../test/billing-helpers";
-import { answersOf, outcomeOf } from "../../test/concurrency";
+import { answersOf, holdTransaction, outcomeOf } from "../../test/concurrency";
+import { untilAllWait } from "../../test/lock-waiters";
 import {
   listCoachesOf,
   listLiveEnrollments,
@@ -116,6 +117,38 @@ describe("a free purchase asked for again", () => {
     expect(await readSubscriptionTo(stand.buyer.id, stand.onSale)).toMatchObject({
       provider: "FREE",
     });
+  });
+});
+
+describe("two free purchases that wait for the athlete's lock at once", () => {
+  it("are one grant when the lock is given back", async () => {
+    const stand = await createFreeStand();
+    const held = await holdTransaction(
+      (tx) =>
+        tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`billing-purchase:${stand.buyer.id}`}))`,
+    );
+    const starts = [start(stand), start(stand)];
+
+    try {
+      await untilAllWait(starts, "pg_advisory_xact_lock");
+    } finally {
+      await held.commit();
+      await Promise.allSettled(starts);
+    }
+
+    const outcomes = await Promise.all(starts);
+
+    expect(answersOf(outcomes)).not.toEqual([]);
+
+    for (const outcome of outcomes) {
+      expect(outcome).toMatchObject(
+        outcome.kind === "answered" ? GRANTED : refusedAs("FREE_ALREADY_USED"),
+      );
+    }
+
+    expect(await listPurchases(stand.buyer.id)).toHaveLength(1);
+    expect(await listTransactions(stand.buyer.id)).toHaveLength(1);
+    expect(await listLiveEnrollments(stand.buyer.id)).toHaveLength(1);
   });
 });
 

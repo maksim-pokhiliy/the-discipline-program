@@ -10,11 +10,13 @@ import { initSentryServer } from "./server-init";
 const LOOPBACK = "127.0.0.1";
 const WEBHOOK_PATH = "/api/billing/monobank/webhook";
 const CONTROL_PATH = "/api/control/orders";
+const ADDRESS_ALONE = { path: "/api/billing/monobank/by-address", route: "/synthetic/by-address" };
+const NAME_ALONE = { path: "/api/control/by-name", route: "/api/billing/monobank/by-name" };
 const HEADER_ATTRIBUTE_PREFIX = "http.request.header.";
 const FLUSH_TIMEOUT_MS = 5_000;
 const SERVER_ERROR_STATUS = 500;
 
-type Secrets = { cardToken: string; signature: string; cookie: string };
+type Secrets = { cardToken: string; signature: string; cookie: string; query: string };
 
 type SentryEvent = {
   type?: string;
@@ -26,6 +28,7 @@ type SentryEvent = {
     data?: unknown;
     headers?: Record<string, string>;
     cookies?: Record<string, string>;
+    query_string?: unknown;
   };
   contexts?: { trace?: { data?: Record<string, unknown> } };
 };
@@ -34,10 +37,14 @@ const createSecrets = (): Secrets => ({
   cardToken: `card-${crypto.randomUUID()}-a+b/c=`,
   signature: `sign-${crypto.randomUUID()}+/==`,
   cookie: `visit-${crypto.randomUUID()}+/==`,
+  query: `query-${crypto.randomUUID()}`,
 });
 
 const webhookSecrets = createSecrets();
 const controlSecrets = createSecrets();
+const addressSecrets = createSecrets();
+const nameSecrets = createSecrets();
+const ROUTE_BY_PATH = new Map([ADDRESS_ALONE, NAME_ALONE].map(({ path, route }) => [path, route]));
 const envelopes: string[] = [];
 const servers: Server[] = [];
 
@@ -75,10 +82,12 @@ const failureAt = (path: string): string => `synthetic failure at ${path}`;
 
 const createFailingApp = (): Server =>
   createServer((request, response) => {
-    const path = request.url ?? "/";
+    const { pathname: path } = new URL(request.url ?? "/", `http://${LOOPBACK}`);
+    const name = `${request.method} ${ROUTE_BY_PATH.get(path) ?? path}`;
 
-    void Sentry.startSpan({ name: `${request.method} ${path}`, op: "http.server" }, async () => {
+    void Sentry.startSpan({ name, op: "http.server" }, async () => {
       await readByEvents(request);
+      Sentry.getIsolationScope().setTransactionName(name);
       Sentry.captureException(new Error(failureAt(path)));
     }).then(() => {
       response.writeHead(SERVER_ERROR_STATUS);
@@ -87,7 +96,7 @@ const createFailingApp = (): Server =>
   });
 
 const post = async (origin: string, path: string, secrets: Secrets): Promise<void> => {
-  const response = await fetch(`${origin}${path}`, {
+  const response = await fetch(`${origin}${path}?probe=${secrets.query}`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -138,6 +147,8 @@ beforeAll(async () => {
 
   await post(origin, WEBHOOK_PATH, webhookSecrets);
   await post(origin, CONTROL_PATH, controlSecrets);
+  await post(origin, ADDRESS_ALONE.path, addressSecrets);
+  await post(origin, NAME_ALONE.path, nameSecrets);
   await Sentry.flush(FLUSH_TIMEOUT_MS);
 });
 
@@ -177,6 +188,35 @@ describe("what Sentry gets of a failure at the webhook of Monobank", () => {
       transaction: `POST ${WEBHOOK_PATH}`,
       request: { method: "POST", url: expect.stringContaining(WEBHOOK_PATH) },
     });
+  });
+});
+
+describe("the query string of a failure that Sentry gets", () => {
+  it.each([
+    ["error", errorAt],
+    ["transaction", transactionAt],
+  ])("is not in the %s of the webhook, and is in the one of another path", (_name, eventAt) => {
+    expect(eventAt(WEBHOOK_PATH)?.request).toMatchObject({ method: "POST" });
+    expect(eventAt(WEBHOOK_PATH)?.request?.query_string).toBeUndefined();
+    expect(JSON.stringify(eventAt(CONTROL_PATH)?.request?.query_string)).toContain(
+      controlSecrets.query,
+    );
+  });
+});
+
+describe("a failure that Sentry knows as Monobank's by one mark alone", () => {
+  it.each([
+    ["its address", ADDRESS_ALONE, addressSecrets],
+    ["the name of its transaction", NAME_ALONE, nameSecrets],
+  ])("holds no secret when that is %s", (_name, { path, route }, secrets) => {
+    const sent = envelopes.join("\n");
+    const hidden = [secrets.cardToken, secrets.signature, secrets.cookie];
+
+    expect(errorAt(path)).toMatchObject({ transaction: `POST ${route}` });
+    expect(transactionAt(route)).toMatchObject({
+      request: { url: expect.stringContaining(path) },
+    });
+    expect(hidden.flatMap(formsOf).filter((form) => sent.includes(form))).toEqual([]);
   });
 });
 

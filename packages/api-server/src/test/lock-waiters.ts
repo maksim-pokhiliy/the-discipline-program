@@ -1,0 +1,39 @@
+import { cleanupRaw } from "./helpers";
+
+const POLL_INTERVAL_MS = 10;
+
+const countWaiters = async (queryPart: string): Promise<number> => {
+  const [activity] = await cleanupRaw.$queryRaw<{ waiting: number }[]>`
+    select count(*)::int as waiting
+    from pg_stat_activity
+    where datname = current_database()
+      and wait_event_type = 'Lock'
+      and query like ${`%${queryPart}%`}`;
+
+  return activity?.waiting ?? 0;
+};
+
+export const untilAllWait = async (
+  operations: Promise<unknown>[],
+  queryPart: string,
+): Promise<void> => {
+  const settled: Promise<unknown>[] = [];
+
+  for (const operation of operations) {
+    const markSettled = (): void => {
+      settled.push(operation);
+    };
+
+    operation.then(markSettled, markSettled);
+  }
+
+  while ((await countWaiters(queryPart)) < operations.length) {
+    if (settled.length > 0) {
+      await Promise.all(settled);
+
+      throw new Error("an operation ended without waiting for the held lock");
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+  }
+};
