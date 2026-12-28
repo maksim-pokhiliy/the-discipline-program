@@ -1,5 +1,6 @@
 import * as Sentry from "@sentry/nextjs";
 
+import { withoutAddressSecrets } from "./address-secrets";
 import { withoutHeaderAttributes, withoutRequestCredentials } from "./request-credentials";
 
 const isProduction = process.env.NODE_ENV === "production";
@@ -23,7 +24,6 @@ const dropBillingWebhookRequest = <Event extends Sentry.Event>(event: Event): Ev
     return event;
   }
 
-  delete event.request?.data;
   delete event.request?.headers;
   delete event.request?.query_string;
 
@@ -40,8 +40,11 @@ const dropBillingWebhookRequest = <Event extends Sentry.Event>(event: Event): Ev
   return event;
 };
 
-const cleanRequest = <Event extends Sentry.Event>(event: Event): Event =>
-  dropBillingWebhookRequest(withoutRequestCredentials(event));
+const cleanRequest = <Event extends Sentry.Event>(event: Event): Event => {
+  delete event.request?.data;
+
+  return withoutAddressSecrets(dropBillingWebhookRequest(withoutRequestCredentials(event)));
+};
 
 export const initSentryServer = (): void => {
   const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
