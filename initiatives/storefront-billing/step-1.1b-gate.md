@@ -41,11 +41,13 @@ The design and the plan are ratified as written: one pull request, 14 tasks, one
 
 He switches to the branch, applies the migration with `task stack:migrate`, loads the test products and drives the endpoints from the browser console, since no screen exists yet. His test token stays in his local file.
 
-- [ ] A purchase opens a monobank page for 1 UAH
-- [ ] The same request gives the same page
-- [ ] The other form gives a new page, and the old one is dead
-- [ ] After a paid page a new start answers `PAYMENT_PROCESSING`
+- [x] A purchase opens a monobank page for 1 UAH
+- [x] The same request gives the same page
+- [x] The other form gives a new page, and the old one is dead
+- [x] After a paid page a new start answers `PAYMENT_PROCESSING`
 - [ ] With a paid subscription: the same product and a product with the same program are refused, a bundle is sold and names what is paid
-- [ ] A cancel keeps access open, and a new purchase of the same product is offered as an extension
+- [x] A cancel keeps access open, and a new purchase of the same product is offered as an extension
 
 A declined card is not on the list: the test mode has no way to decline one (`monobank-notes.md`), so removing a declined invoice stays unverified (SB-148).
+
+**Passed, 2026-12-28**, in the combined check with 1.2 (`step-1.2-gate.md`). The refusal of the same product was seen; the shared program and the bundle were not in that check and stand on the tests.
