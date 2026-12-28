@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createMonobankAdapter } from "../../infrastructure/payment";
 import {
   makeAdapterConfig,
   readWebhookCapture,
 } from "../../infrastructure/payment/__fixtures__/monobank-fixtures";
-import { createMonobankAdapter } from "../../infrastructure/payment/monobank-adapter";
 import { cleanupBillingFixtures, createBillingFixtureIds } from "../../test/billing-helpers";
 import { outcomeOf } from "../../test/concurrency";
 import { listEventsOf } from "../../test/payment-fixtures";
