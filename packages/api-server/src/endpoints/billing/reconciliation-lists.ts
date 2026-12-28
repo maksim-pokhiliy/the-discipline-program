@@ -56,36 +56,24 @@ export const questionSince = ({ kind, createdAt, expiresAt, deliveredAt }: Waiti
 export const isOldQuestion = (record: WaitingRecord, now: Date): boolean =>
   questionSince(record) <= before(now, MS_PER_DAY);
 
-export const isAskedEveryRun = (
-  { kind, stage, createdAt, expiresAt }: WaitingRecord,
-  now: Date,
-): boolean => {
-  const dayAgo = before(now, MS_PER_DAY);
+export const isAskedEveryRun = ({ kind, stage, createdAt }: WaitingRecord, now: Date): boolean =>
+  createdAt > before(now, MS_PER_DAY) ||
+  (stage === "CLAIMED" && kind === "RENEWAL") ||
+  stage === "OPEN";
 
-  return (
-    createdAt > dayAgo ||
-    (stage === "CLAIMED" && kind === "RENEWAL") ||
-    (stage === "OPEN" && expiresAt <= dayAgo)
-  );
-};
-
-export const questionsWhere = (now: Date): Prisma.PurchaseWhereInput => {
-  const dayAgo = before(now, MS_PER_DAY);
-
-  return {
-    AND: [
-      unsettledWhere(now),
-      {
-        OR: [
-          { createdAt: { gt: dayAgo } },
-          { stage: "CLAIMED", kind: "RENEWAL" },
-          { stage: "OPEN", expiresAt: { lte: dayAgo } },
-          notAskedLately(now),
-        ],
-      },
-    ],
-  };
-};
+export const questionsWhere = (now: Date): Prisma.PurchaseWhereInput => ({
+  AND: [
+    unsettledWhere(now),
+    {
+      OR: [
+        { createdAt: { gt: before(now, MS_PER_DAY) } },
+        { stage: "CLAIMED", kind: "RENEWAL" },
+        { stage: "OPEN" },
+        notAskedLately(now),
+      ],
+    },
+  ],
+});
 
 const readRunningInvoices = async (now: Date): Promise<string[]> => {
   const running = await prisma.transaction.findMany({

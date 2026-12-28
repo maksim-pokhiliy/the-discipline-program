@@ -5,7 +5,12 @@ import { prisma } from "../../db/client";
 import type { ChargeOutcome } from "../../infrastructure/payment";
 import { findOrThrow } from "../../utils";
 
-import { failureCodeOf, rejectionOf, reportBillingProblem } from "./billing-report";
+import {
+  CODE_OF_ACCESS_REFUSAL,
+  failureCodeOf,
+  rejectionOf,
+  reportBillingProblem,
+} from "./billing-report";
 import { decryptCardToken } from "./card-token-cipher";
 import { readStatus, type SettlementDeps, settleReading } from "./payment-settlement";
 import { type ClaimedPurchase } from "./purchase-claim";
@@ -30,11 +35,6 @@ import {
   type UntakenCode,
 } from "./renewal-outcome";
 import { chargeDueWhere } from "./renewal-rules";
-
-const CODE_OF_ACCESS_REFUSAL: ReadonlyMap<number, UntakenCode> = new Map([
-  [401, "HTTP_401"],
-  [403, "HTTP_403"],
-]);
 
 export type RenewalOutcome =
   | { kind: "PAID" | "DECLINED" | "NOT_TAKEN" | "UNANSWERED" }
