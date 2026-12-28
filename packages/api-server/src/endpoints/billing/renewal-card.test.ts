@@ -14,6 +14,7 @@ import {
   CONFIGURATION_REFUSALS,
   countCharges,
   declineCharges,
+  errorEventsOf,
   failCharges,
   failReads,
   listRenewals,
@@ -23,6 +24,7 @@ import {
   REJECTION,
   renew,
   UNREADABLE_ANSWER,
+  withoutPause,
 } from "../../test/billing-run-fixtures";
 import { payInvoice } from "../../test/fake-payment";
 import { cleanupRaw } from "../../test/helpers";
@@ -136,17 +138,42 @@ describe("a due row without a card", () => {
     expect(await listRenewals(stand)).toMatchObject([{ stage: "PAID" }]);
   });
 
-  it.each([REJECTION, UNREADABLE_ANSWER])(
-    "goes the way of a decline when the read of the page meets %s",
-    async (_name, toError) => {
-      const { stand } = await createCardless();
+  it("goes the way of a decline when Monobank rejects the read of the page", async () => {
+    const { stand } = await createCardless();
 
-      payCharges(stand);
-      failReads(stand, await toError());
+    payCharges(stand);
+    failReads(stand, await REJECTION[1]());
 
-      await expectDeclinedWithoutCall(stand);
-    },
-  );
+    await expectDeclinedWithoutCall(stand);
+  });
+
+  it.each<[string, RowForm]>([
+    ["an open row", "due"],
+    ["a row in the grace", "in-grace"],
+  ])("is asked about again a day later when nobody can read the page: %s", async (_name, form) => {
+    const { stand, subscription, purchase } = await createCardless(form);
+    const before = await readRow(stand);
+
+    payCharges(stand);
+    failReads(stand, await UNREADABLE_ANSWER[1]());
+
+    expect(await renew(stand)).toEqual({
+      kind: "NOT_CHARGED",
+      reason: "NO_ANSWER_ABOUT_CARD",
+    });
+
+    const row = await readRow(stand);
+
+    expect(withoutPause(row)).toEqual(withoutPause(before));
+    expect(row.nextChargeAt).toEqual(after(stand.clock.now(), MS_PER_DAY));
+    expect(countCharges(stand)).toBe(0);
+    expect(await listRenewals(stand)).toEqual([]);
+    expect(errorEventsOf(observers)).toHaveLength(1);
+
+    const told = textOf(observers.lines.filter(({ level }) => level === "error"));
+
+    expect([subscription.id, purchase.id].filter((id) => told.includes(id))).not.toEqual([]);
+  });
 
   it.each([...OUTAGES, ...CONFIGURATION_REFUSALS])(
     "is left as it was when the read of the page meets %s",

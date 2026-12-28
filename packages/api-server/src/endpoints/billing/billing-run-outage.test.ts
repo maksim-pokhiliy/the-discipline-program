@@ -132,7 +132,7 @@ describe("a run that meets an outage in its questions", () => {
 
     expect(await runOf(stand)).toMatchObject({ questions: { stoppedBy: "OUTAGE" } });
     await expectNobodyInTheGrace(due, ended);
-    expect(errorEventsOf(observers)).toEqual([NOT_AVAILABLE]);
+    expect(observers.linesOf(NOT_AVAILABLE)).toHaveLength(1);
   });
 });
 

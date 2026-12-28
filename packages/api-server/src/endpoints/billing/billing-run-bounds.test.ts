@@ -19,7 +19,7 @@ import {
   runOf,
 } from "../../test/billing-run-fixtures";
 import { failInvoice, payInvoice } from "../../test/fake-payment";
-import { createInvoicedPurchase } from "../../test/payment-fixtures";
+import { createInvoicedPurchase, type InvoicedPurchase } from "../../test/payment-fixtures";
 import {
   createPurchaseStand,
   MS_PER_HOUR,
@@ -33,6 +33,7 @@ import { after } from "../../test/renewal-fixtures";
 import { listPurchases } from "../../test/storefront-fixtures";
 
 const LONG_ITEM_MS = 100 * MS_PER_SECOND;
+const LONGER_THAN_A_RUN_MS = 151 * MS_PER_SECOND;
 const CHARGES_A_RUN = 100;
 const REFUSALS_A_RUN = 5;
 const REFUSED_AMOUNT_CENTS = 777;
@@ -68,6 +69,32 @@ const createDueRows = async (
   return rows;
 };
 
+const createEndedPages = async (
+  stand: PurchaseStand,
+  count: number,
+): Promise<InvoicedPurchase[]> => {
+  const pages: InvoicedPurchase[] = [];
+
+  for (let place = 0; place < count; place++) {
+    pages.push(
+      await createInvoicedPurchase(stand, {
+        createdAt: after(PURCHASE_NOW, -2 * MS_PER_HOUR),
+        expiresAt: after(PURCHASE_NOW, -MS_PER_HOUR),
+      }),
+    );
+  }
+
+  return pages;
+};
+
+const countReadsOf = ({ payment }: PurchaseStand, pages: InvoicedPurchase[]): number => {
+  const asked = new Set(pages.map(({ invoice }) => invoice.providerRef));
+
+  return payment.calls.filter(
+    ({ method, subject }) => method === "fetchPurchase" && asked.has(subject),
+  ).length;
+};
+
 const refuseUndocumented = createMonobankAdapter(
   makeAdapterConfig({
     fetch: async () => jsonResponse(400, { errCode: "1187", errText: "synthetic refusal" }),
@@ -95,23 +122,37 @@ describe("the time of a run", () => {
     }
   });
 
-  it("starts no question after 150 seconds, and no charge behind it", async () => {
+  it("starts no question after 100 seconds, and still charges the rows behind them", async () => {
+    const stand = await createPurchaseStand(ids);
+    const pages = await createEndedPages(stand, 3);
+    const [row] = await createDueRows(stand, 1);
+
+    payCharges(stand);
+    stand.payment.hooks.beforeFetch = async () => stand.clock.advance(MS_PER_MINUTE);
+
+    const { questions, charges } = await runOf(stand);
+
+    expect(questions).toMatchObject({ stoppedBy: "TIME" });
+    expect(charges).toMatchObject({ paid: 1 });
+    expect(countCharges(stand)).toBe(1);
+    expect(countReadsOf(stand, pages)).toBe(2);
+    expect(row && (await listRenewals(row))).toMatchObject([{ stage: "PAID" }]);
+  });
+
+  it("starts no charge when its questions took 150 seconds, and the next run makes it", async () => {
     const stand = await createPurchaseStand(ids);
 
-    for (let place = 0; place < 3; place++) {
-      await createInvoicedPurchase(stand, {
-        createdAt: after(PURCHASE_NOW, -2 * MS_PER_HOUR),
-        expiresAt: after(PURCHASE_NOW, -MS_PER_HOUR),
-      });
-    }
-
+    await createEndedPages(stand, 1);
     await createDueRows(stand, 1);
     payCharges(stand);
-    stand.payment.hooks.beforeFetch = async () => stand.clock.advance(LONG_ITEM_MS);
+    stand.payment.hooks.beforeFetch = async () => stand.clock.advance(LONGER_THAN_A_RUN_MS);
 
-    expect((await runOf(stand)).questions).toMatchObject({ stoppedBy: "TIME" });
-    expect(stand.payment.countCalls("fetchPurchase")).toBe(2);
+    expect((await runOf(stand)).charges).toMatchObject({ paid: 0, stoppedBy: "TIME" });
     expect(countCharges(stand)).toBe(0);
+
+    stand.payment.hooks.beforeFetch = undefined;
+    stand.clock.advance(MS_PER_HOUR);
+    expect((await runOf(stand)).charges).toMatchObject({ paid: 1, stoppedBy: null });
   });
 });
 

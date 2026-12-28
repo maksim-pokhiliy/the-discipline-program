@@ -68,7 +68,6 @@ describe.each(DOORS)("the failure code told by %s", (_name, read) => {
     ["is missing", {}],
     ["is null", { errCode: null }],
     ["is empty", { errCode: "" }],
-    ["is a number", { errCode: 59 }],
   ])("is null and the invoice stays readable when the errCode %s", async (_label, fields) => {
     expect(await read(failedBody(fields))).toMatchObject({
       providerRef: SYNTHETIC_INVOICE_ID,
@@ -76,6 +75,21 @@ describe.each(DOORS)("the failure code told by %s", (_name, read) => {
       failureCode: null,
     });
   });
+
+  it.each([
+    ["a number", 59],
+    ["a boolean", true],
+    ["an object", { code: "59" }],
+  ])(
+    "is a code of ours and the invoice stays readable when the errCode is %s",
+    async (_label, errCode) => {
+      expect(await read(failedBody({ errCode }))).toMatchObject({
+        providerRef: SYNTHETIC_INVOICE_ID,
+        status: "FAILED",
+        failureCode: UNREADABLE_CODE,
+      });
+    },
+  );
 });
 
 describe("the text the bank gives as the reason of a failure", () => {
