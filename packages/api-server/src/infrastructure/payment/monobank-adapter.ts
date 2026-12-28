@@ -5,6 +5,7 @@ import {
   readCreatePurchaseResult,
   readPublicKeyValue,
   readPurchaseState,
+  readStatement,
 } from "./monobank-parse";
 import { createWebhookVerifier, type WebhookVerifier } from "./monobank-signature";
 import {
@@ -18,6 +19,7 @@ import {
   invoiceStatusQuerySchema,
   MONOBANK_PATH,
   PAYMENT_TYPE_DEBIT,
+  statementQuerySchema,
   walletCardQuerySchema,
   type WalletPaymentRequest,
   walletPaymentRequestSchema,
@@ -33,12 +35,16 @@ import type {
   StatementEntry,
 } from "./port";
 
+const MS_PER_SECOND = 1_000;
+
 export type MonobankAdapterConfig = {
   apiUrl: string;
   merchantToken: string;
   webhookPublicKey?: string | undefined;
   fetch?: typeof fetch | undefined;
 };
+
+type StatementPeriod = Parameters<PaymentPort["listPayments"]>[0];
 
 type MerchantPaymInfoSource = {
   amountCents: number;
@@ -87,6 +93,11 @@ const buildChargeRequest = (input: ChargeStoredCardInput): WalletPaymentRequest 
   webHookUrl: input.webhookUrl,
 });
 
+const buildStatementQuery = ({ from, to }: StatementPeriod): { from: string; to: string } => ({
+  from: String(Math.floor(from.getTime() / MS_PER_SECOND)),
+  to: String(Math.ceil(to.getTime() / MS_PER_SECOND)),
+});
+
 const createVerifier = (
   webhookPublicKey: string | undefined,
   http: MonobankHttp,
@@ -127,8 +138,11 @@ export const createMonobankAdapter = (config: MonobankAdapterConfig): PaymentPor
     return readPurchaseState(await http.send({ method: "GET", path, query }));
   };
 
-  const listPayments = async (_period: { from: Date; to: Date }): Promise<StatementEntry[]> => {
-    throw new Error("listPayments is not implemented");
+  const listPayments = async (period: StatementPeriod): Promise<StatementEntry[]> => {
+    const path = MONOBANK_PATH.statement;
+    const query = checkOutgoing(statementQuerySchema, buildStatementQuery(period), path);
+
+    return readStatement(await http.send({ method: "GET", path, query }));
   };
 
   const removePurchase = async (providerRef: string): Promise<void> => {

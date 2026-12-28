@@ -9,6 +9,7 @@ import {
   type MonobankPath,
   PURCHASE_STATUS_BY_INVOICE_STATUS,
   publicKeyReplySchema,
+  statementSchema,
   STORED_CARD_STATUS_BY_WALLET_STATUS,
   walletPaymentReplySchema,
 } from "./monobank-wire";
@@ -17,6 +18,7 @@ import type {
   CreatePurchaseResult,
   PaidWith,
   PurchaseState,
+  StatementEntry,
   StoredCard,
 } from "./port";
 
@@ -24,12 +26,15 @@ const OUTGOING_INVALID_MESSAGE = "monobank request is invalid";
 const UNREADABLE_INVOICE_MESSAGE = "monobank sent an invoice we cannot read";
 const UNREADABLE_INVOICE_REPLY_MESSAGE = "monobank sent an invoice reply we cannot read";
 const UNREADABLE_CHARGE_REPLY_MESSAGE = "monobank sent a charge reply we cannot read";
+const UNREADABLE_STATEMENT_MESSAGE = "monobank sent a statement we cannot read";
 
 export const UNREADABLE_WEBHOOK_KEY_MESSAGE = "monobank sent a webhook key we cannot read";
 
 const INVALID_JSON_CODE = "invalid_json";
 const ROOT_PATH = "";
 const ISSUE_PATH_SEPARATOR = ".";
+const FAILURE_CODE = /^\d{1,6}$/;
+const UNREADABLE_FAILURE_CODE = "UNREADABLE_CODE";
 
 type WireIssue = {
   path: string;
@@ -126,6 +131,14 @@ const toReturnedCents = ({
   return Math.min(amount, Math.max(0, missingCents, canceledCents));
 };
 
+const toFailureCode = ({ errCode }: MonobankInvoice): string | null => {
+  if (errCode === undefined) {
+    return null;
+  }
+
+  return FAILURE_CODE.test(errCode) ? errCode : UNREADABLE_FAILURE_CODE;
+};
+
 const toPurchaseState = (invoice: MonobankInvoice): PurchaseState => ({
   providerRef: invoice.invoiceId,
   status: PURCHASE_STATUS_BY_INVOICE_STATUS[invoice.status],
@@ -137,7 +150,7 @@ const toPurchaseState = (invoice: MonobankInvoice): PurchaseState => ({
   storedCard: invoice.walletData === undefined ? null : toStoredCard(invoice.walletData),
   paidWith: toPaidWith(invoice.paymentInfo),
   returnedCents: toReturnedCents(invoice),
-  failureCode: null,
+  failureCode: toFailureCode(invoice),
 });
 
 export const readPurchaseState = (text: string): PurchaseState =>
@@ -155,6 +168,11 @@ export const readChargeOutcome = (text: string): ChargeOutcome => {
     modifiedAt: reply.modifiedDate,
   };
 };
+
+export const readStatement = (text: string): StatementEntry[] =>
+  readWire(statementSchema, text, UNREADABLE_STATEMENT_MESSAGE).list.map(
+    ({ invoiceId, reference }) => ({ providerRef: invoiceId, reference: reference ?? null }),
+  );
 
 export const readCreatePurchaseResult = (text: string): CreatePurchaseResult => {
   const reply = readWire(invoiceCreateReplySchema, text, UNREADABLE_INVOICE_REPLY_MESSAGE);
