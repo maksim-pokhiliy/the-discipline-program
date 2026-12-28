@@ -22,6 +22,7 @@ export const BILLING_WEBHOOK_PATH = "/api/billing/monobank/webhook";
 const RETURN_PATH = "/athlete/profile";
 const DESCRIPTION_LOCALE = "en";
 const EXPIRY_MARGIN_MS = 30_000;
+const MIN_TIME_TO_PAY_MS = 60_000;
 
 type InvoiceReading = "PAYABLE" | "BEING_PAID" | "PAID" | "DECLINED" | "DEAD";
 
@@ -102,6 +103,9 @@ const readInvoice = async (
 const isPastItsLife = ({ expiresAt }: OpenPurchase, now: Date): boolean =>
   now.getTime() >= expiresAt.getTime() + EXPIRY_MARGIN_MS;
 
+const hasTimeToPay = ({ expiresAt }: OpenPurchase, now: Date): boolean =>
+  expiresAt.getTime() - now.getTime() > MIN_TIME_TO_PAY_MS;
+
 const retireInvoice = async (
   payment: PaymentPort,
   purchase: OpenPurchase,
@@ -130,8 +134,9 @@ export const settleInvoice = async (
 ): Promise<InvoiceFate> => {
   const reading = await readInvoice(payment, purchase);
   const isDeclined = reading === "DECLINED";
+  const canHandBack = isSameRequest && hasTimeToPay(purchase, now());
 
-  if (isDeclined || (reading === "PAYABLE" && !isSameRequest)) {
+  if (isDeclined || (reading === "PAYABLE" && !canHandBack)) {
     return retireInvoice(payment, purchase, isDeclined, now);
   }
 
