@@ -1,6 +1,8 @@
 import { type Prisma } from "@prisma/client";
 import { afterAll, describe, expect, it } from "vitest";
 
+import { AppError } from "@repo/errors";
+
 import { cleanupBillingFixtures, createBillingFixtureIds } from "../../test/billing-helpers";
 import { answersOf, outcomeOf } from "../../test/concurrency";
 import {
@@ -166,7 +168,11 @@ describe("a free purchase whose program could not be delivered", () => {
     });
 
     try {
-      await expect(start(stand)).rejects.toThrow();
+      await expect(
+        stand.api.start(stand.buyer.id, { priceId: stand.onSale.price.id, autoRenew: false }),
+      ).rejects.toSatisfy(
+        (error: unknown) => !(error instanceof AppError) || error.statusCode >= 500,
+      );
       expect(await refusal.countRefused()).toBeGreaterThan(0);
     } finally {
       await refusal.allow();
