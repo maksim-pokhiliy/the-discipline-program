@@ -6,7 +6,12 @@ import {
 import { NotFoundError } from "@repo/errors";
 
 import { type TxClient } from "../../db/tx";
-import { notImplemented } from "../../utils";
+
+const findLiveCoachProfile = (tx: TxClient, coachUserId: string): Promise<{ id: string } | null> =>
+  tx.coachProfile.findFirst({
+    where: { userId: coachUserId, deletedAt: null },
+    select: { id: true },
+  });
 
 export const assertCoachesExist = async (tx: TxClient, ids: string[]): Promise<void> => {
   if (ids.length === 0) {
@@ -66,10 +71,23 @@ export const syncAthleteAssignments = async (
 };
 
 export const assignAthleteToCoach = async (
-  _tx: TxClient,
-  _athleteId: string,
-  _coachUserId: string,
-): Promise<"assigned" | "no-coach-profile"> => notImplemented("assignAthleteToCoach");
+  tx: TxClient,
+  athleteId: string,
+  coachUserId: string,
+): Promise<"assigned" | "no-coach-profile"> => {
+  const profile = await findLiveCoachProfile(tx, coachUserId);
+
+  if (!profile) {
+    return "no-coach-profile";
+  }
+
+  await tx.coachAthleteAssignment.createMany({
+    data: { coachId: profile.id, athleteId },
+    skipDuplicates: true,
+  });
+
+  return "assigned";
+};
 
 export const closeAthleteActionItemsBulk = async (
   tx: TxClient,
@@ -89,10 +107,7 @@ export const closeCoachActionItemsBulk = async (
   tx: TxClient,
   coachUserId: string,
 ): Promise<void> => {
-  const profile = await tx.coachProfile.findFirst({
-    where: { userId: coachUserId, deletedAt: null },
-    select: { id: true },
-  });
+  const profile = await findLiveCoachProfile(tx, coachUserId);
 
   if (!profile) {
     return;
