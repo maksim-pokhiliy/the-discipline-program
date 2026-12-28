@@ -37,6 +37,7 @@ cross-initiative architecture calls go to `docs/adr/` (ADR-0044 is this initiati
 | D-25 | The answers of the subscription state machine where `domain-model.md` §2 is silent              | RATIFIED |
 | D-26 | One subscription per program; a payment while it lives; the test token stays local              | RATIFIED |
 | D-27 | A purchase that overlaps a paid subscription is sold when it adds a program                     | RATIFIED |
+| D-28 | Whoever paid gets the period; a full refund takes it back; a repeat brings the copy back        | RATIFIED |
 
 ---
 
@@ -271,3 +272,14 @@ cross-initiative architecture calls go to `docs/adr/` (ADR-0044 is this initiati
 - **Rationale.** (a) was the planner's first proposal and it forbids the upsell: whoever has one program could not buy the bundle. (b) charges twice for the same thing, which comes back as refunds and chargebacks. A `FREE` or a `MANUAL` subscription is no cover: a trial or a gift must not stop a sale.
 - **D-3 was asked again and stands:** renewals are our own charges on a tokenized card, not monobank's native subscriptions.
 - **Links.** D-2, D-3, D-26; `step-1.1b-prompt.md` R2.
+
+### D-28 — Whoever paid gets the period; a full refund takes it back; a repeat purchase brings the copy back
+
+- **Status:** RATIFIED (owner 2026-12-28: «Согласен», to the five recommendations of the contour of 1.2; `step-1.2-gate.md`).
+- **Decision.**
+  1. A payment monobank took is never left without its period, whenever it is told: after a cancel, on an old page, a second time, late. The period is added to the end of the current one, or runs from the payment when access is already closed. A cancel made after the payment keeps auto-renewal off.
+  2. A full refund made in monobank's cabinet takes the paid period back at once and turns auto-renewal off. A partial one is only recorded.
+  3. A repeat purchase of a `COPY` product brings the athlete's earlier copy back with its history, and the coach goes on in it. A finished program gets no new weeks until the coach adds them.
+- **Rationale.** The buyer sees one simple rule, and nobody has to sort such payments by hand. Refusing the money after it was taken would mean a refund and a letter for each case.
+- **Consequences.** It settles SB-130 and the owner's half of SB-141. The state machine of 1.1a changes for these payments.
+- **Links.** D-4, D-5, D-26; deferred SB-130, SB-141; `domain-model.md` §4 and §5.

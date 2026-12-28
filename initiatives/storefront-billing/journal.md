@@ -1126,3 +1126,7 @@ Production's `offer:terms` is empty, the round-2 brief draws the page with place
 - **Dropped with a reason:** the double catch around the invoice call (each has its own duty), the facts repeated across documents, a clock that goes back by minutes.
 - **SB-39, SB-40, SB-42, SB-46, SB-131, SB-133 and SB-134** close with the merge.
 - **Next:** the owner's check, then 1.2.
+
+## 2026-12-28 — 1.2 opened, an overnight run (claude)
+
+The owner asked for the next step in the same session, on top of #512, with the starting questions at once. Five went out with a recommendation each, and he answered «Согласен» to all (D-28, `step-1.2-gate.md`). Newcomers moved to 2.1: only a signed-in athlete can start a purchase today. The run ends in a pull request and a checklist; no code is merged and production is not touched.
