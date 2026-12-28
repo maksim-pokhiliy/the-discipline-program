@@ -30,6 +30,8 @@ const redirectSchema = z
   })
   .strict();
 
+const cronSchema = z.object({ path: z.string(), schedule: z.string() }).strict();
+
 const headerRuleSchema = z
   .object({
     source: z.string(),
@@ -43,7 +45,7 @@ const sharedConfigSchema = z.object({
 });
 
 const platformConfigSchema = sharedConfigSchema
-  .extend({ redirects: z.array(redirectSchema) })
+  .extend({ crons: z.array(cronSchema).optional(), redirects: z.array(redirectSchema) })
   .strict();
 
 const repoRoot = (): string => {
@@ -125,7 +127,10 @@ describe("the three vercel.json files", () => {
     expect(Object.keys(rawConfigOf("platform"))).toContain("redirects");
     expect(Object.keys(rawConfigOf("marketing"))).toEqual(["headers", "regions"]);
     expect(Object.keys(rawConfigOf("admin"))).not.toContain("redirects");
-    expect(Object.keys(rawConfigOf("platform"))).not.toContain("crons");
+  });
+
+  it("run the billing job of the platform every hour, and nothing else there", () => {
+    expect(config.crons).toEqual([{ path: "/api/cron/billing", schedule: "0 * * * *" }]);
   });
 
   it.each(APPS)("serves the five security headers on every path of %s", (app) => {

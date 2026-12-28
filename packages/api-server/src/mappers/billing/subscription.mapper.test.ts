@@ -43,6 +43,7 @@ const makeRow = (overrides: Partial<PrismaSubscription> = {}): PrismaSubscriptio
   graceEndsAt: GRACE_ENDS_AT,
   canceledAt: CANCELED_AT,
   endedAt: ENDED_AT,
+  nextChargeAt: null,
   createdAt: CREATED_AT,
   updatedAt: UPDATED_AT,
   ...overrides,
