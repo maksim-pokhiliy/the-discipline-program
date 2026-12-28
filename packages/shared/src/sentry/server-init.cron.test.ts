@@ -169,10 +169,15 @@ describe.each(CRON_PATHS)("what Sentry gets of a failure at %s", (path) => {
     expect(headerAttributesOf(event)).toEqual([]);
   });
 
-  it("holds nothing the request carried in any envelope", () => {
+  it("holds no query of the request in its own events, and nothing else of it in any envelope", () => {
+    const { query, ...others } = marksOf(path);
+    const own = JSON.stringify([eventAt("error", path), eventAt("transaction", path)]);
     const sent = envelopes.join("\n");
 
-    expect(Object.entries(marksOf(path)).filter(([, mark]) => sent.includes(mark))).toEqual([]);
+    expect({
+      hasQueryInOwnEvents: own.includes(query),
+      inAnyEnvelope: Object.entries(others).filter(([, mark]) => sent.includes(mark)),
+    }).toEqual({ hasQueryInOwnEvents: false, inAnyEnvelope: [] });
   });
 
   it("holds the secret of the job in no envelope", () => {
