@@ -5,14 +5,23 @@ import { withMappedErrors } from "../../utils";
 import { MS_PER_DAY } from "../../utils/date-helpers";
 
 import { EXPIRY_MARGIN_MS } from "./purchase-invoice";
-
-export const QUESTION_LIFE_MS = MS_PER_DAY;
+import { MISMATCH } from "./purchase-mismatch";
 
 const CHARGE_ASKED_AFTER_MS = 5 * 60_000;
 const ASKED_AGAIN_AFTER_MS = 23 * 60 * 60_000;
 const DOUBT_LIFE_MS = 30 * MS_PER_DAY;
 
-export type WaitingRecord = Pick<Purchase, "id" | "createdAt" | "checkedAt" | "stage">;
+const WAITING_SELECT = {
+  id: true,
+  kind: true,
+  stage: true,
+  createdAt: true,
+  expiresAt: true,
+  deliveredAt: true,
+  checkedAt: true,
+} satisfies Prisma.PurchaseSelect;
+
+export type WaitingRecord = Prisma.PurchaseGetPayload<{ select: typeof WAITING_SELECT }>;
 
 export const before = (now: Date, ms: number): Date => new Date(now.getTime() - ms);
 
@@ -35,17 +44,33 @@ const unsettledWhere = (now: Date): Prisma.PurchaseWhereInput => ({
       createdAt: { gt: before(now, DOUBT_LIFE_MS) },
       AND: [
         { OR: [{ kind: "RENEWAL" }, { providerRef: { not: null } }] },
-        { OR: [{ failureCode: null }, { failureCode: { not: "MISMATCH" } }] },
+        { OR: [{ failureCode: null }, { failureCode: { not: MISMATCH } }] },
       ],
     },
   ],
 });
 
-export const isAskedEveryRun = ({ createdAt, stage }: WaitingRecord, now: Date): boolean =>
-  createdAt > before(now, QUESTION_LIFE_MS) || stage === "CLAIMED" || stage === "OPEN";
+export const questionSince = ({ kind, createdAt, expiresAt, deliveredAt }: WaitingRecord): Date =>
+  deliveredAt ?? (kind === "RENEWAL" ? createdAt : expiresAt);
+
+export const isOldQuestion = (record: WaitingRecord, now: Date): boolean =>
+  questionSince(record) <= before(now, MS_PER_DAY);
+
+export const isAskedEveryRun = (
+  { kind, stage, createdAt, expiresAt }: WaitingRecord,
+  now: Date,
+): boolean => {
+  const dayAgo = before(now, MS_PER_DAY);
+
+  return (
+    createdAt > dayAgo ||
+    (stage === "CLAIMED" && kind === "RENEWAL") ||
+    (stage === "OPEN" && expiresAt <= dayAgo)
+  );
+};
 
 export const questionsWhere = (now: Date): Prisma.PurchaseWhereInput => {
-  const dayAgo = before(now, QUESTION_LIFE_MS);
+  const dayAgo = before(now, MS_PER_DAY);
 
   return {
     AND: [
@@ -96,7 +121,7 @@ export const readWaiting = (
         { id: "asc" },
       ],
       take,
-      select: { id: true, createdAt: true, checkedAt: true, stage: true },
+      select: WAITING_SELECT,
     }),
     "Purchase",
   );

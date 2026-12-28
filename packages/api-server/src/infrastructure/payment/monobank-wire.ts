@@ -133,7 +133,7 @@ export const invoiceSchema = z.object({
   createdDate: monobankDateSchema,
   modifiedDate: monobankDateSchema,
   reference: optionalReplyText,
-  errCode: optionalReplyText.catch(undefined),
+  errCode: z.unknown(),
   walletData: z.preprocess(absentWhenEmpty, walletDataSchema.optional()),
   paymentInfo: z.preprocess(absentWhenEmpty, paymentInfoSchema.optional()),
   finalAmount: z.number().int().nonnegative().optional().catch(undefined),

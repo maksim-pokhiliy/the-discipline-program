@@ -131,12 +131,14 @@ const toReturnedCents = ({
   return Math.min(amount, Math.max(0, missingCents, canceledCents));
 };
 
-export const toFailureCode = (errCode: string | null | undefined): string | null => {
+export const toFailureCode = (errCode: unknown): string | null => {
   if (errCode === undefined || errCode === null || errCode === "") {
     return null;
   }
 
-  return FAILURE_CODE.test(errCode) ? errCode : UNREADABLE_FAILURE_CODE;
+  return typeof errCode === "string" && FAILURE_CODE.test(errCode)
+    ? errCode
+    : UNREADABLE_FAILURE_CODE;
 };
 
 const toPurchaseState = (invoice: MonobankInvoice): PurchaseState => ({

@@ -13,6 +13,7 @@ import { type BankRejection, reportBillingProblem, throwServerError } from "./bi
 import { chargeVerdictOf } from "./charge-verdict";
 import { moveEnrollmentsToLaterCover } from "./enrollment-cover";
 import { lockAthletePurchases, movePurchaseIn, PAYMENT_LOCK_WAIT_MS } from "./purchase-claim";
+import { isChargeDue } from "./renewal-rules";
 import { lockSubscription, toSubscriptionState } from "./subscription-now";
 import { applySubscriptionEvent } from "./subscription-state-machine";
 
@@ -23,7 +24,6 @@ const CARD_MISSING = "CARD_MISSING";
 const NOT_FOUND = "NOT_FOUND";
 const NO_ANSWER = "NO_ANSWER";
 const CHALLENGE = "CHALLENGE";
-const MISMATCH = "MISMATCH";
 
 const DECLINED_WITHOUT_A_BANK_CODE: ReadonlySet<string> = new Set([NO_CODE, CHALLENGE]);
 
@@ -31,7 +31,13 @@ type ChargeRecord = Pick<Purchase, "id" | "userId" | "productId">;
 
 type ChargedSubscription = Pick<Purchase, "userId" | "productId">;
 
-type ChargeMove = { stage: "CLOSED" | "UNCONFIRMED"; failureCode: string };
+type AskedCharge = Pick<Purchase, "id" | "userId" | "providerRef">;
+
+type ChargeMove = {
+  stage: "CLOSED" | "UNCONFIRMED";
+  failureCode: string;
+  providerRef?: string | null;
+};
 
 type MovedCharge = { createdAt: Date; wasTold: boolean };
 
@@ -86,16 +92,20 @@ const writeUnderLock = async <Written>(
 const moveCharge = async (
   tx: TxClient,
   id: string,
-  { stage, failureCode }: ChargeMove,
+  { stage, failureCode, ...held }: ChargeMove,
 ): Promise<MovedCharge | null> => {
   const { createdAt, failureCode: toldCode } = await findOrThrow(
     tx.purchase.findUnique({ where: { id }, select: { createdAt: true, failureCode: true } }),
     "Purchase",
   );
   const isMoved =
-    (await movePurchaseIn(tx, id, { from: "CLAIMED", to: { stage, failureCode } })) ||
+    (await movePurchaseIn(tx, id, { from: "CLAIMED", ...held, to: { stage, failureCode } })) ||
     (stage === "CLOSED" &&
-      (await movePurchaseIn(tx, id, { from: "UNCONFIRMED", to: { stage, failureCode } })));
+      (await movePurchaseIn(tx, id, {
+        from: "UNCONFIRMED",
+        ...held,
+        to: { stage, failureCode },
+      })));
 
   return isMoved ? { createdAt, wasTold: toldCode !== null } : null;
 };
@@ -155,9 +165,6 @@ const declineCharge = async (
 export const declineChallengedCharge = (charge: ChargeRecord, now: () => Date): Promise<boolean> =>
   declineCharge(charge, CHALLENGE, now);
 
-const isRepeatDue = ({ status, autoRenew, graceEndsAt }: Subscription, now: Date): boolean =>
-  status === "PAST_DUE" && autoRenew && graceEndsAt !== null && now < graceEndsAt;
-
 export const declineWithoutCard = async (
   { userId, productId }: ChargedSubscription,
   now: () => Date,
@@ -166,13 +173,13 @@ export const declineWithoutCard = async (
     const declinedAt = now();
     const subscription = await lockSubscription(tx, userId, productId);
 
-    if (subscription === null || subscription.cardToken !== null) {
+    if (subscription?.cardToken !== null || !isChargeDue(subscription, declinedAt)) {
       return null;
     }
 
-    const { id } = subscription;
+    const { id, status } = subscription;
 
-    if (isRepeatDue(subscription, declinedAt)) {
+    if (status === "PAST_DUE") {
       const nextChargeAt = new Date(declinedAt.getTime() + REPEAT_AFTER_MS);
 
       await tx.subscription.update({ where: { id }, data: { nextChargeAt } });
@@ -227,10 +234,12 @@ export const settleFailedCharge = (
     : closeNotByCard(charge, failureCode);
 
 const giveUpOnAnswer = async (
-  { id: purchaseId, userId }: ChargeRecord,
+  { id: purchaseId, userId, providerRef }: AskedCharge,
   move: ChargeMove,
 ): Promise<boolean> => {
-  const charge = await writeUnderLock(userId, (tx) => moveCharge(tx, purchaseId, move));
+  const charge = await writeUnderLock(userId, (tx) =>
+    moveCharge(tx, purchaseId, { ...move, providerRef }),
+  );
 
   if (charge !== null && !charge.wasTold) {
     reportBillingProblem(
@@ -243,27 +252,11 @@ const giveUpOnAnswer = async (
   return charge !== null;
 };
 
-export const closeUnfoundCharge = (charge: ChargeRecord): Promise<boolean> =>
+export const closeUnfoundCharge = (charge: AskedCharge): Promise<boolean> =>
   giveUpOnAnswer(charge, { stage: "CLOSED", failureCode: NOT_FOUND });
 
-export const leaveChargeToPerson = (charge: ChargeRecord): Promise<boolean> =>
+export const leaveChargeToPerson = (charge: AskedCharge): Promise<boolean> =>
   giveUpOnAnswer(charge, { stage: "UNCONFIRMED", failureCode: NO_ANSWER });
-
-export const leaveMismatchToPerson = async ({ id }: ChargeRecord): Promise<boolean> => {
-  const { count } = await withMappedErrors(
-    prisma.purchase.updateMany({
-      where: {
-        id,
-        stage: { in: ["CLAIMED", "OPEN", "UNCONFIRMED"] },
-        OR: [{ failureCode: null }, { failureCode: { not: MISMATCH } }],
-      },
-      data: { stage: "UNCONFIRMED", failureCode: MISMATCH },
-    }),
-    "Purchase",
-  );
-
-  return count === 1;
-};
 
 export const noteRefusedCharge = async (
   { id: purchaseId }: ChargeRecord,

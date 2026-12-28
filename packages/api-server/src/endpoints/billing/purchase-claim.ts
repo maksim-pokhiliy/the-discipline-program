@@ -233,8 +233,16 @@ export const claimPurchase = async (
 export type StageMove =
   | { from: "CLAIMED"; to: { stage: "OPEN"; providerRef: string; pageUrl: string } }
   | { from: "CLAIMED"; to: { stage: "UNCONFIRMED" } }
-  | { from: "CLAIMED"; to: { stage: "CLOSED" | "UNCONFIRMED"; failureCode: string } }
-  | { from: "UNCONFIRMED"; to: { stage: "CLOSED"; failureCode: string } }
+  | {
+      from: "CLAIMED";
+      providerRef?: string | null;
+      to: { stage: "CLOSED" | "UNCONFIRMED"; failureCode: string };
+    }
+  | {
+      from: "UNCONFIRMED";
+      providerRef?: string | null;
+      to: { stage: "CLOSED"; failureCode: string };
+    }
   | { from: "OPEN"; providerRef: string; to: { stage: "CLOSED" } }
   | { from: "OPEN"; providerRef: string; to: { stage: "UNCONFIRMED"; failureCode: string } };
 

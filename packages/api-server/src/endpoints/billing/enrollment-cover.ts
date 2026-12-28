@@ -1,7 +1,7 @@
 import { type ProductPlan, type Subscription } from "@prisma/client";
 
 import { type TxClient } from "../../db/tx";
-import { linkEnrollment } from "../lms/plan-enrollment";
+import { findPersonalCopy, linkEnrollment } from "../lms/plan-enrollment";
 
 import { isEndingLater } from "./paid-period";
 import {
@@ -60,6 +60,40 @@ export const moveEnrollmentsToLaterCover = async (
 
     if (latest !== closing) {
       await linkEnrollment(tx, id, latest.id);
+    }
+  }
+};
+
+export const moveEnrollmentsToRenewed = async (
+  tx: TxClient,
+  { id: subscriptionId, userId, productId }: Pick<Subscription, "id" | "userId" | "productId">,
+  now: Date,
+): Promise<void> => {
+  const plans = await tx.productPlan.findMany({
+    where: { productId },
+    select: { planId: true, delivery: true },
+  });
+
+  for (const { planId, delivery } of plans) {
+    const given =
+      delivery === "JOIN"
+        ? { planId }
+        : await findPersonalCopy(tx, { athleteId: userId, sourcePlanId: planId });
+    const enrollment =
+      given &&
+      (await tx.planEnrollment.findFirst({
+        where: {
+          athleteId: userId,
+          planId: given.planId,
+          deletedAt: null,
+          subscription: { userId, id: { not: subscriptionId } },
+        },
+        select: { id: true, subscription: { select: subscriptionStateSelect } },
+      }));
+    const linked = enrollment?.subscription ?? null;
+
+    if (enrollment !== null && linked !== null && !isSubscriptionOpen(linked, now)) {
+      await linkEnrollment(tx, enrollment.id, subscriptionId);
     }
   }
 };

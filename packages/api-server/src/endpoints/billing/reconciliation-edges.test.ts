@@ -68,23 +68,20 @@ const createExpiredPage = (stand: PurchaseStand) =>
 const countReads = ({ payment }: PurchaseStand): number => payment.countCalls("fetchPurchase");
 
 describe("a record that is asked once a day", () => {
-  it("is asked again in the next run after an outage", async () => {
+  it("is asked again a day after an outage", async () => {
     const stand = await createPurchaseStand(ids);
 
     await createDoubt(stand);
     failReads(stand, new TimeoutError());
-    expect(await workOn(askOpenQuestions, stand)).toEqual({
-      done: 0,
-      failed: 1,
-      stoppedBy: "OUTAGE",
-    });
+    expect(await workOn(askOpenQuestions, stand)).toEqual({ done: 0, failed: 1, stoppedBy: null });
 
     stand.payment.hooks.beforeFetch = undefined;
     stand.clock.advance(MS_PER_HOUR);
-    expect(await workOn(askOpenQuestions, stand)).toEqual({ done: 1, failed: 0, stoppedBy: null });
-
-    stand.clock.advance(MS_PER_HOUR);
     await workOn(askOpenQuestions, stand);
+    expect(countReads(stand)).toBe(1);
+
+    stand.clock.advance(MS_PER_DAY);
+    expect(await workOn(askOpenQuestions, stand)).toEqual({ done: 1, failed: 0, stoppedBy: null });
     expect(countReads(stand)).toBe(2);
   });
 
@@ -104,18 +101,18 @@ describe("a record that is asked once a day", () => {
       }
     };
 
-    expect(await workOn(askOpenQuestions, stand)).toMatchObject({ done: 1, stoppedBy: "OUTAGE" });
+    expect(await workOn(askOpenQuestions, stand)).toMatchObject({ done: 1, stoppedBy: null });
     expect(await readPurchase(paid.purchase.id)).toMatchObject({ stage: "PAID" });
   });
 
-  it("is asked again in the next run after an outage of the refund check", async () => {
+  it("is asked again a day after an outage of the refund check", async () => {
     const { stand } = await createSubscriber(ids, { form: "running" });
 
     failReads(stand, new TimeoutError());
-    expect(await workOn(checkRunningPayments, stand)).toMatchObject({ stoppedBy: "OUTAGE" });
+    expect(await workOn(checkRunningPayments, stand)).toMatchObject({ stoppedBy: null });
 
     stand.payment.hooks.beforeFetch = undefined;
-    stand.clock.advance(MS_PER_HOUR);
+    stand.clock.advance(MS_PER_DAY);
     expect(await workOn(checkRunningPayments, stand)).toEqual({
       done: 1,
       failed: 0,
@@ -197,7 +194,7 @@ describe("a charge found in the statement", () => {
         data: { stage: "CLOSED" },
       });
 
-      expect(await workOn(askOpenQuestions, stand)).toMatchObject({ stoppedBy: "OUTAGE" });
+      expect(await workOn(askOpenQuestions, stand)).toMatchObject({ stoppedBy: null });
       expect(await readPurchase(purchase.id)).toMatchObject({
         stage: "CLAIMED",
         providerRef: invoice.providerRef,

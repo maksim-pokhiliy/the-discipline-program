@@ -8,7 +8,10 @@ import { handlePrismaError } from "../../utils";
 export const failureCodeOf = (error: unknown): string =>
   error instanceof AppError ? error.code : ERROR_CODES.INTERNAL_SERVER_ERROR;
 
-const ACCESS_REFUSED_STATUSES = [401, 403];
+export const CODE_OF_ACCESS_REFUSAL: ReadonlyMap<number, "HTTP_401" | "HTTP_403"> = new Map([
+  [401, "HTTP_401"],
+  [403, "HTTP_403"],
+]);
 
 export type BankRejection = { status: number; bankCode: string | null };
 
@@ -19,11 +22,14 @@ export const rejectionOf = (error: unknown): BankRejection | null => {
 
   const { status, errCode } = error.details;
 
-  return { status, bankCode: toFailureCode(typeof errCode === "string" ? errCode : null) };
+  return { status, bankCode: toFailureCode(errCode) };
 };
 
-export const isAccessRefused = (error: unknown): boolean =>
-  ACCESS_REFUSED_STATUSES.some((status) => rejectionOf(error)?.status === status);
+export const isAccessRefused = (error: unknown): boolean => {
+  const rejection = rejectionOf(error);
+
+  return rejection !== null && CODE_OF_ACCESS_REFUSAL.has(rejection.status);
+};
 
 export const toServerError = (error: unknown): unknown =>
   error instanceof AppError && error.statusCode < 500

@@ -5,13 +5,20 @@ import { prisma } from "../../db/client";
 import type { ChargeOutcome } from "../../infrastructure/payment";
 import { findOrThrow } from "../../utils";
 
-import { failureCodeOf, rejectionOf } from "./billing-report";
+import { failureCodeOf, rejectionOf, reportBillingProblem } from "./billing-report";
 import { decryptCardToken } from "./card-token-cipher";
 import { readStatus, type SettlementDeps, settleReading } from "./payment-settlement";
 import { type ClaimedPurchase } from "./purchase-claim";
 import { toChargeInput } from "./purchase-invoice";
 import { askMonobank, type Unanswered } from "./purchase-work";
-import { claimRenewal, type NotCharged, type RenewalClaim } from "./renewal-claim";
+import {
+  claimRenewal,
+  NEXT_CHARGE_MS,
+  type NotCharged,
+  putOff,
+  type RenewalClaim,
+  SOON_MS,
+} from "./renewal-claim";
 import {
   type ChargeEnd,
   chargeEndOf,
@@ -22,6 +29,7 @@ import {
   noteRefusedCharge,
   type UntakenCode,
 } from "./renewal-outcome";
+import { chargeDueWhere } from "./renewal-rules";
 
 const CODE_OF_ACCESS_REFUSAL: ReadonlyMap<number, UntakenCode> = new Map([
   [401, "HTTP_401"],
@@ -36,7 +44,7 @@ export type RenewalObstacle = "OUTAGE" | "REFUSED" | "REJECTED";
 
 export type RenewalAttempt = { outcome: RenewalOutcome; obstacle: RenewalObstacle | null };
 
-type RenewedSubscription = { userId: string; productId: string };
+type SubscriptionToRenew = { userId: string; productId: string };
 
 type ClaimedCharge = Extract<RenewalClaim, { kind: "claimed" }>;
 type CardlessClaim = Extract<RenewalClaim, { kind: "card-missing" }>;
@@ -61,13 +69,13 @@ const settleInvoiceOf = async (
   deps: SettlementDeps,
   purchaseId: string,
   providerRef: string,
-): Promise<Unanswered["kind"] | null> => {
+): Promise<Unanswered | null> => {
   const read = await askMonobank(() => readStatus(deps, providerRef));
 
   if (read.kind !== "ANSWERED") {
     logger.warn("billing.renewal.invoice_unread", { purchaseId, code: failureCodeOf(read.error) });
 
-    return read.kind;
+    return read;
   }
 
   const purchase = await findOrThrow(
@@ -81,13 +89,32 @@ const settleInvoiceOf = async (
   return null;
 };
 
-const obstacleOf = (unanswered: Unanswered["kind"] | null): "OUTAGE" | "REFUSED" | null =>
-  unanswered === "OUTAGE" || unanswered === "REFUSED" ? unanswered : null;
+const obstacleOf = (unanswered: Unanswered | null): "OUTAGE" | "REFUSED" | null =>
+  unanswered?.kind === "OUTAGE" || unanswered?.kind === "REFUSED" ? unanswered.kind : null;
 
 const isInvalidRequest = (error: unknown): boolean =>
   error instanceof InternalServerError && error.details?.issues !== undefined;
 
+const closeRefusedAccess = async (
+  { now }: SettlementDeps,
+  purchase: ClaimedPurchase,
+  code: UntakenCode,
+): Promise<void> => {
+  if (await closeUntakenCharge(purchase, code)) {
+    const { userId, productId } = purchase;
+    const closedAt = now();
+
+    await putOff(
+      prisma,
+      { userId, productId, status: "PAST_DUE", autoRenew: true, graceEndsAt: { gt: closedAt } },
+      closedAt,
+      SOON_MS,
+    );
+  }
+};
+
 const settleFailedCall = async (
+  deps: SettlementDeps,
   purchase: ClaimedPurchase,
   error: unknown,
 ): Promise<RenewalObstacle> => {
@@ -95,7 +122,7 @@ const settleFailedCall = async (
   const accessCode = rejection === null ? undefined : CODE_OF_ACCESS_REFUSAL.get(rejection.status);
 
   if (accessCode !== undefined) {
-    await closeUntakenCharge(purchase, accessCode);
+    await closeRefusedAccess(deps, purchase, accessCode);
 
     return "REFUSED";
   }
@@ -169,7 +196,7 @@ const callAndSettle = async (
   try {
     reply = await deps.payment.chargeStoredCard(toChargeInput(purchase, cardToken));
   } catch (error) {
-    return settleFailedCall(purchase, error);
+    return settleFailedCall(deps, purchase, error);
   }
 
   return settleReply(deps, purchase, reply);
@@ -183,15 +210,35 @@ const charge = async (deps: SettlementDeps, claim: ClaimedCharge): Promise<Renew
 
 const decline = async (
   { now }: SettlementDeps,
-  subscription: RenewedSubscription,
+  subscription: SubscriptionToRenew,
 ): Promise<RenewalAttempt> =>
   (await declineWithoutCard(subscription, now))
     ? { outcome: { kind: "DECLINED" }, obstacle: null }
     : notCharged("NOT_DUE");
 
+const waitForReadableCard = async (
+  { now }: SettlementDeps,
+  { userId, productId }: SubscriptionToRenew,
+  purchaseId: string,
+  error: unknown,
+): Promise<RenewalAttempt> => {
+  const readAt = now();
+  const stillDue = { userId, productId, cardToken: null, ...chargeDueWhere(readAt) };
+
+  if (await putOff(prisma, stillDue, readAt, NEXT_CHARGE_MS)) {
+    reportBillingProblem(
+      "billing.renewal.card_unreadable",
+      { purchaseId, userId, productId },
+      error,
+    );
+  }
+
+  return notCharged("NO_ANSWER_ABOUT_CARD");
+};
+
 const lookForCard = async (
   deps: SettlementDeps,
-  subscription: RenewedSubscription,
+  subscription: SubscriptionToRenew,
   { lastPurchase }: CardlessClaim,
 ): Promise<RenewalAttempt> => {
   if (lastPurchase === null) {
@@ -199,10 +246,15 @@ const lookForCard = async (
   }
 
   const { purchaseId, providerRef } = lastPurchase;
-  const obstacle = obstacleOf(await settleInvoiceOf(deps, purchaseId, providerRef));
+  const unanswered = await settleInvoiceOf(deps, purchaseId, providerRef);
+  const obstacle = obstacleOf(unanswered);
 
   if (obstacle !== null) {
     return notCharged("NO_ANSWER_ABOUT_CARD", obstacle);
+  }
+
+  if (unanswered?.kind === "UNREADABLE") {
+    return waitForReadableCard(deps, subscription, purchaseId, unanswered.error);
   }
 
   const claim = await claimRenewal({ ...subscription, now: deps.now() });
@@ -219,7 +271,7 @@ const lookForCard = async (
 
 export const attemptRenewal = async (
   deps: SettlementDeps,
-  { userId, productId }: RenewedSubscription,
+  { userId, productId }: SubscriptionToRenew,
 ): Promise<RenewalAttempt> => {
   const subscription = { userId, productId };
   const claim = await claimRenewal({ ...subscription, now: deps.now() });

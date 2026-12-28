@@ -23,6 +23,7 @@ export type RecordWebhookEventInput = {
 export type RecordedWebhookEvent = {
   id: string;
   purchaseId: string | null;
+  isRenewal: boolean;
   isProcessed: boolean;
 };
 
@@ -109,16 +110,27 @@ export const recordWebhookEvent = async ({
       },
       skipDuplicates: true,
     });
-    const { id, purchaseId, processedAt } = await prisma.billingWebhookEvent.findUniqueOrThrow({
-      where: { provider_eventKey: { provider: PROVIDER, eventKey } },
-      select: { id: true, purchaseId: true, processedAt: true },
-    });
+    const { id, purchaseId, purchase, processedAt } =
+      await prisma.billingWebhookEvent.findUniqueOrThrow({
+        where: { provider_eventKey: { provider: PROVIDER, eventKey } },
+        select: {
+          id: true,
+          purchaseId: true,
+          purchase: { select: { kind: true } },
+          processedAt: true,
+        },
+      });
 
     if (count > 0) {
       logger.info("billing.webhook.recorded", { eventId: id, purchaseId, status: state.status });
     }
 
-    return { id, purchaseId, isProcessed: processedAt !== null };
+    return {
+      id,
+      purchaseId,
+      isRenewal: purchase?.kind === "RENEWAL",
+      isProcessed: processedAt !== null,
+    };
   } catch (error) {
     return handlePrismaError(error, { entity: "Billing event" });
   }

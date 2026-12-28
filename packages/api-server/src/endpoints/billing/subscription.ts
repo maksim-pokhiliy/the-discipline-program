@@ -149,9 +149,9 @@ const stateAfterCancel = async (
   now: Date,
 ): Promise<SubscriptionState> => {
   const next = cancelState(state, now);
-  const isRepeated = state.canceledAt !== null;
+  const isAlreadyOver = state.canceledAt !== null || next.status === SubscriptionStatus.EXPIRED;
 
-  return isRepeated && (await isRenewingPaymentComing(userId, productId))
+  return isAlreadyOver && (await isRenewingPaymentComing(userId, productId))
     ? { ...next, canceledAt: now }
     : next;
 };

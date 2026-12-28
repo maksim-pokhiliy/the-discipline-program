@@ -1,4 +1,4 @@
-import { type Subscription } from "@prisma/client";
+import { type Prisma, type Subscription } from "@prisma/client";
 
 import { InternalServerError } from "@repo/errors";
 
@@ -28,9 +28,10 @@ import { isChargeDue, isClosedForGood } from "./renewal-rules";
 import { hasClaimedCharge } from "./subscription-end";
 import { lockSubscription, settleSubscription, toSubscriptionState } from "./subscription-now";
 
-const NEXT_CHARGE_MS = MS_PER_DAY;
 const CHARGE_LIFE_MS = MS_PER_DAY;
-const IN_THE_WAY_MS = 30 * 60_000;
+
+export const NEXT_CHARGE_MS = MS_PER_DAY;
+export const SOON_MS = 30 * 60_000;
 
 export type NotCharged = "NOT_DUE" | "CLOSED_FOR_GOOD" | "ATHLETE_DELETED" | "IN_THE_WAY" | "HELD";
 
@@ -53,16 +54,21 @@ const notCharged = (reason: NotCharged, hold: Hold | null = null): ClaimResult =
   hold,
 });
 
-const putOff = async (
-  tx: TxClient,
-  { id }: Subscription,
+export const putOff = async (
+  client: Pick<TxClient, "subscription">,
+  where: Prisma.SubscriptionWhereInput,
   now: Date,
   pauseMs: number,
-): Promise<void> => {
-  await tx.subscription.update({
-    where: { id },
-    data: { nextChargeAt: new Date(now.getTime() + pauseMs) },
-  });
+): Promise<boolean> => {
+  const { count } = await withMappedErrors(
+    client.subscription.updateMany({
+      where,
+      data: { nextChargeAt: new Date(now.getTime() + pauseMs) },
+    }),
+    "Subscription",
+  );
+
+  return count === 1;
 };
 
 const stopRenewal = async (tx: TxClient, subscription: Subscription, now: Date): Promise<void> => {
@@ -85,7 +91,7 @@ const claimCharge = async (
   const doubtful = await findDoubtfulCharge(tx, subscription);
 
   if (doubtful !== null) {
-    await putOff(tx, subscription, now, NEXT_CHARGE_MS);
+    await putOff(tx, { id: subscriptionId }, now, NEXT_CHARGE_MS);
 
     const { id: purchaseId } = doubtful;
 
@@ -95,7 +101,7 @@ const claimCharge = async (
   const sold = await findSoldTerms(tx, subscription);
 
   if (sold === null) {
-    await putOff(tx, subscription, now, NEXT_CHARGE_MS);
+    await putOff(tx, { id: subscriptionId }, now, NEXT_CHARGE_MS);
 
     return notCharged("HELD", { subscriptionId, cause: "NO_SOLD_TERMS" });
   }
@@ -109,7 +115,7 @@ const claimCharge = async (
   const terms = { ...sold, productId, kind: "RENEWAL", autoRenew: true } as const;
   const purchase = await insertClaim(tx, userId, terms, now, CHARGE_LIFE_MS);
 
-  await putOff(tx, subscription, now, NEXT_CHARGE_MS);
+  await putOff(tx, { id: subscriptionId }, now, NEXT_CHARGE_MS);
 
   return {
     claim: {
@@ -134,7 +140,7 @@ const claimInTx = async (
   }
 
   if (await hasClaimedCharge(tx, subscription)) {
-    await putOff(tx, subscription, now, IN_THE_WAY_MS);
+    await putOff(tx, { id: subscription.id }, now, SOON_MS);
 
     return notCharged("IN_THE_WAY");
   }
@@ -156,7 +162,7 @@ const claimInTx = async (
   const inTheWay = await readPurchasesInTheWay(tx, userId, productId, plans, now);
 
   if (inTheWay.length > 0) {
-    await putOff(tx, subscription, now, IN_THE_WAY_MS);
+    await putOff(tx, { id: subscription.id }, now, SOON_MS);
 
     return notCharged("IN_THE_WAY");
   }

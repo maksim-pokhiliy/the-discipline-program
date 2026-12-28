@@ -1,24 +1,19 @@
 import { type Purchase } from "@prisma/client";
 
-import { BadGatewayError, InternalServerError, TimeoutError } from "@repo/errors";
+import { BadGatewayError, TimeoutError } from "@repo/errors";
 
 import { prisma } from "../../db/client";
 import type { PaymentPort, PurchaseState, PurchaseStatus } from "../../infrastructure/payment";
-import { CURRENCY_MAP } from "../../mappers/common";
 import { withMappedErrors } from "../../utils";
 
-import { failureCodeOf, reportBillingProblem } from "./billing-report";
+import { failureCodeOf } from "./billing-report";
 import { recordPayment } from "./payment-record";
 import { readRefund } from "./payment-refund";
 import { closeOpenPurchase } from "./purchase-claim";
 import { deliverPurchase } from "./purchase-delivery";
 import { isPastItsLife } from "./purchase-invoice";
-import {
-  closeUntakenCharge,
-  isChargeAwaited,
-  leaveMismatchToPerson,
-  settleFailedCharge,
-} from "./renewal-outcome";
+import { findMismatch, refuseInvoice } from "./purchase-mismatch";
+import { closeUntakenCharge, isChargeAwaited, settleFailedCharge } from "./renewal-outcome";
 import { finishEventsOfPurchase, readUnfinishedMessages } from "./webhook-ledger";
 
 export const NOT_CONFIRMED = "NOT_CONFIRMED";
@@ -43,6 +38,7 @@ export type SettlementTarget = {
   providerRef: string;
   toldStatus: PurchaseStatus | null;
   toldReturnedCents: number;
+  isPageLeftOnMismatch?: boolean;
 };
 
 export type StatusReading = { state: PurchaseState; readAt: Date };
@@ -55,8 +51,6 @@ export type SettlementOutcome =
   | "UNKNOWN_PURCHASE"
   | "INVOICE_MISMATCH";
 
-type InvoiceField = "invoice" | "reference" | "amount" | "currency";
-
 export const settlementFailureCodeOf = (error: unknown): string =>
   error instanceof BadGatewayError && error.details?.reason === NOT_CONFIRMED
     ? NOT_CONFIRMED
@@ -64,47 +58,6 @@ export const settlementFailureCodeOf = (error: unknown): string =>
 
 const readRecord = (purchaseId: string): Promise<Purchase | null> =>
   withMappedErrors(prisma.purchase.findUnique({ where: { id: purchaseId } }), "Purchase");
-
-export const findMismatch = (
-  { id, providerRef, amountCents, currency }: Purchase,
-  state: PurchaseState,
-): InvoiceField | null => {
-  if (providerRef !== null && providerRef !== state.providerRef) {
-    return "invoice";
-  }
-
-  if (state.reference !== id) {
-    return "reference";
-  }
-
-  if (state.amountCents !== amountCents) {
-    return "amount";
-  }
-
-  return state.currency === CURRENCY_MAP[currency] ? null : "currency";
-};
-
-const isNewMismatch = (purchase: Purchase, field: InvoiceField): Promise<boolean> | boolean =>
-  purchase.kind !== "RENEWAL" ||
-  field === "invoice" ||
-  !isChargeAwaited(purchase.stage) ||
-  leaveMismatchToPerson(purchase);
-
-const refuseInvoice = async (
-  purchase: Purchase,
-  providerRef: string,
-  field: InvoiceField,
-): Promise<SettlementOutcome> => {
-  if (await isNewMismatch(purchase, field)) {
-    reportBillingProblem(
-      "billing.webhook.mismatch",
-      { purchaseId: purchase.id, providerRef, field },
-      new InternalServerError("An invoice does not match its purchase"),
-    );
-  }
-
-  return "INVOICE_MISMATCH";
-};
 
 const closeUnpaidCharge = async (
   { now }: Pick<SettlementDeps, "now">,
@@ -183,7 +136,7 @@ export const applyInvoiceState = async (
 
   return mismatch === null
     ? applyState(deps, purchase, state)
-    : refuseInvoice(purchase, state.providerRef, mismatch);
+    : refuseInvoice(purchase, state, mismatch);
 };
 
 const isShownBy = (
@@ -232,11 +185,15 @@ export const settleReading = async (
   reading: StatusReading,
 ): Promise<SettlementOutcome> => {
   const { purchaseId, providerRef } = target;
-  const { state } = reading;
+  const { state, readAt } = reading;
   const mismatch = findMismatch({ ...purchase, providerRef }, state);
 
   if (mismatch !== null) {
-    return refuseInvoice(purchase, providerRef, mismatch);
+    const outcome = await refuseInvoice(purchase, target, mismatch);
+
+    await finishEventsOfPurchase(purchaseId, readAt, deps.now(), "INVOICE_MISMATCH");
+
+    return outcome;
   }
 
   if (!isShownBy(state, target)) {
@@ -265,7 +222,7 @@ export const settlePayment = async (
   }
 
   if (purchase.providerRef !== null && purchase.providerRef !== providerRef) {
-    return refuseInvoice(purchase, providerRef, "invoice");
+    return refuseInvoice(purchase, target, "invoice");
   }
 
   return settleReading(deps, purchase, target, await readStatus(deps, providerRef));

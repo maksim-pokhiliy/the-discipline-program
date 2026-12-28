@@ -7,7 +7,7 @@ import { MS_PER_DAY } from "../../utils/date-helpers";
 
 import { failureCodeOf, reportBillingProblem } from "./billing-report";
 import { findChargeInStatement } from "./charge-question";
-import { findMismatch, readStatus, type SettlementDeps } from "./payment-settlement";
+import { readStatus, type SettlementDeps } from "./payment-settlement";
 import { movePurchase } from "./purchase-claim";
 import {
   askMonobank,
@@ -20,8 +20,9 @@ import {
 import {
   before,
   isAskedEveryRun,
+  isOldQuestion,
   letAskAgain,
-  QUESTION_LIFE_MS,
+  questionSince,
   questionsWhere,
   readWaiting,
   runningPaymentsWhere,
@@ -33,7 +34,6 @@ import {
   holdInvoice,
   isChargeAwaited,
   leaveChargeToPerson,
-  leaveMismatchToPerson,
 } from "./renewal-outcome";
 import {
   finishEventsOfPurchase,
@@ -52,28 +52,18 @@ export type ListResult = { done: number; failed: number; stoppedBy: RunStop };
 
 export type RunBudget = { deadline: Date };
 
-type AskedList = { where: Parameters<typeof readWaiting>[0]; limit: number };
+type AskedList = {
+  where: Parameters<typeof readWaiting>[0];
+  limit: number;
+  isAskedNextRun: typeof isAskedEveryRun;
+  isObstacleTold: boolean;
+};
 
 type Answer = WorkResult | { kind: "NOT_IN_STATEMENT"; isCertain: boolean };
 
 type AskOutcome = "DONE" | "FAILED" | "SKIPPED" | "OUTAGE" | "REFUSED";
 
 const NOTHING_DUE: Answer = { kind: "SETTLED", outcome: "NOTHING_DUE" };
-
-const isMismatchTold = async (
-  { purchase, target }: SettleWork,
-  state: Parameters<typeof findMismatch>[1],
-): Promise<boolean> => {
-  const isPageAwaited =
-    purchase.kind !== "RENEWAL" && purchase.stage !== "PAID" && purchase.stage !== "CLOSED";
-  const { providerRef } = target;
-
-  return (
-    isPageAwaited &&
-    findMismatch({ ...purchase, providerRef }, state) !== null &&
-    !(await leaveMismatchToPerson(purchase))
-  );
-};
 
 const settleByStatus = async (deps: SettlementDeps, work: SettleWork): Promise<Answer> => {
   const read = await askMonobank(() => readStatus(deps, work.target.providerRef));
@@ -82,19 +72,9 @@ const settleByStatus = async (deps: SettlementDeps, work: SettleWork): Promise<A
     return read;
   }
 
-  const { state, readAt } = read.answer;
+  const target = { ...work.target, isPageLeftOnMismatch: true };
 
-  if (await isMismatchTold(work, state)) {
-    return { kind: "SETTLED", outcome: "INVOICE_MISMATCH" };
-  }
-
-  const result = await settleAnswer(deps, work, read.answer);
-
-  if (result.kind === "SETTLED" && result.outcome === "INVOICE_MISMATCH") {
-    await finishEventsOfPurchase(work.purchase.id, readAt, deps.now(), result.outcome);
-  }
-
-  return result;
+  return settleAnswer(deps, { ...work, target }, read.answer);
 };
 
 const settleByStatement = async (
@@ -138,13 +118,8 @@ const askAbout = async (deps: SettlementDeps, record: Purchase): Promise<Answer>
   return NOTHING_DUE;
 };
 
-const isOverdue = ({ kind, stage, createdAt, expiresAt }: Purchase, now: Date): boolean => {
-  const dayAgo = before(now, QUESTION_LIFE_MS);
-
-  return kind === "RENEWAL"
-    ? stage === "CLAIMED" && createdAt <= dayAgo
-    : stage === "OPEN" && expiresAt <= dayAgo;
-};
+const isOverdue = (record: Purchase, now: Date): boolean =>
+  record.stage === (record.kind === "RENEWAL" ? "CLAIMED" : "OPEN") && isOldQuestion(record, now);
 
 const leavePageToPerson = async ({ id, providerRef }: Purchase): Promise<void> => {
   const isMoved =
@@ -187,15 +162,20 @@ const giveUpWhenOverdue = async (record: Purchase, answer: Answer, now: Date): P
   return true;
 };
 
-const daysOf = ({ createdAt }: WaitingRecord, instant: Date): number =>
-  Math.floor((instant.getTime() - createdAt.getTime()) / MS_PER_DAY);
+const daysOf = (waiting: WaitingRecord, instant: Date): number =>
+  Math.floor((instant.getTime() - questionSince(waiting).getTime()) / MS_PER_DAY);
 
-const reportFailure = (waiting: WaitingRecord, error: unknown, now: Date): void => {
+const reportFailure = (
+  waiting: WaitingRecord,
+  error: unknown,
+  now: Date,
+  isAlreadyTold = false,
+): void => {
   const { id: purchaseId, checkedAt } = waiting;
   const age = daysOf(waiting, now);
   const isFirstToday = checkedAt === null || daysOf(waiting, checkedAt) < age;
 
-  if (age > 0 && isFirstToday) {
+  if (age > 0 && isFirstToday && !isAlreadyTold) {
     reportBillingProblem("billing.recovery.failed", { purchaseId }, error);
   } else {
     logger.warn("billing.recovery.failed", { purchaseId, code: failureCodeOf(error) });
@@ -205,7 +185,7 @@ const reportFailure = (waiting: WaitingRecord, error: unknown, now: Date): void 
 const askOne = async (
   deps: SettlementDeps,
   waiting: WaitingRecord,
-  { where }: AskedList,
+  { where, isAskedNextRun, isObstacleTold }: AskedList,
 ): Promise<AskOutcome> => {
   const { id } = waiting;
 
@@ -226,15 +206,18 @@ const askOne = async (
       return "DONE";
     }
 
-    if (answer.kind === "OUTAGE" || answer.kind === "REFUSED") {
-      if (!isAskedEveryRun(waiting, deps.now())) {
-        await letAskAgain(id, deps.now());
+    const now = deps.now();
+    const obstacle = answer.kind === "OUTAGE" || answer.kind === "REFUSED" ? answer.kind : null;
+
+    reportFailure(waiting, answer.error, now, obstacle !== null && isObstacleTold);
+
+    if (obstacle !== null && !isOldQuestion(waiting, now)) {
+      if (!isAskedNextRun(waiting, now)) {
+        await letAskAgain(id, now);
       }
 
-      return answer.kind;
+      return obstacle;
     }
-
-    reportFailure(waiting, answer.error, deps.now());
   } catch (error) {
     reportFailure(waiting, error, deps.now());
   }
@@ -253,8 +236,8 @@ const askAll = async (
   const result = { done: 0, failed: 0 };
 
   for (const record of [
-    ...asked.filter((one) => isAskedEveryRun(one, listedAt)),
-    ...asked.filter((one) => !isAskedEveryRun(one, listedAt)),
+    ...asked.filter((one) => !isOldQuestion(one, listedAt)),
+    ...asked.filter((one) => isOldQuestion(one, listedAt)),
   ]) {
     if (deps.now() >= deadline) {
       return { ...result, stoppedBy: "TIME" };
@@ -281,14 +264,22 @@ export const askOpenQuestions = async (
 
   await finishUnknownEvents(before(now, MS_PER_DAY), now);
 
-  return askAll(deps, budget, { where: questionsWhere(now), limit: MAX_QUESTIONS });
+  return askAll(deps, budget, {
+    where: questionsWhere(now),
+    limit: MAX_QUESTIONS,
+    isAskedNextRun: isAskedEveryRun,
+    isObstacleTold: false,
+  });
 };
 
 export const checkRunningPayments = async (
   deps: SettlementDeps,
   budget: RunBudget,
+  isObstacleTold = false,
 ): Promise<ListResult> =>
   askAll(deps, budget, {
     where: await runningPaymentsWhere(deps.now()),
     limit: MAX_REFUND_CHECKS,
+    isAskedNextRun: () => false,
+    isObstacleTold,
   });

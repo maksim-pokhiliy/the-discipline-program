@@ -26,6 +26,7 @@ import { chargeDueWhere } from "./renewal-rules";
 import { endDueSubscriptions, stopDeletedAthletes } from "./subscription-end";
 
 const RUN_MS = 150_000;
+const LAST_QUESTION_MS = 100_000;
 const MAX_CHARGES = 100;
 const MAX_REFUSALS = 5;
 const RETRY_AFTER_MS = 30 * 60_000;
@@ -54,7 +55,7 @@ export type BillingRunApi = {
 
 type ProviderWork = Pick<BillingRunReport, "questions" | "charges" | "refundChecks">;
 
-type DueSubscription = Pick<Subscription, "id" | "userId" | "productId" | "nextChargeAt">;
+type SubscriptionToCharge = Pick<Subscription, "id" | "userId" | "productId" | "nextChargeAt">;
 
 const NOTHING_DONE: ListResult = { done: 0, failed: 0, stoppedBy: null };
 
@@ -75,7 +76,7 @@ const COUNT_BY_OUTCOME: Record<RenewalOutcome["kind"], ChargeCount> = {
   NOT_CHARGED: "notCharged",
 };
 
-const readDueSubscriptions = (now: Date): Promise<DueSubscription[]> =>
+const readSubscriptionsToCharge = (now: Date): Promise<SubscriptionToCharge[]> =>
   withMappedErrors(
     prisma.subscription.findMany({
       where: chargeDueWhere(now),
@@ -90,7 +91,7 @@ const readDueSubscriptions = (now: Date): Promise<DueSubscription[]> =>
     "Subscription",
   );
 
-const putBack = async ({ id, nextChargeAt }: DueSubscription, now: Date): Promise<void> => {
+const putBack = async ({ id, nextChargeAt }: SubscriptionToCharge, now: Date): Promise<void> => {
   try {
     await prisma.subscription.updateMany({
       where: { id, nextChargeAt },
@@ -103,7 +104,7 @@ const putBack = async ({ id, nextChargeAt }: DueSubscription, now: Date): Promis
 
 const tryRenewal = async (
   deps: SettlementDeps,
-  due: DueSubscription,
+  due: SubscriptionToCharge,
 ): Promise<RenewalAttempt | null> => {
   try {
     return await attemptRenewal(deps, due);
@@ -125,11 +126,14 @@ const stopAfter = (obstacle: RenewalObstacle | null, refusals: number): RunStop 
   return obstacle;
 };
 
+const isStoppedByMonobank = ({ stoppedBy }: Pick<ListResult, "stoppedBy">): boolean =>
+  stoppedBy === "OUTAGE" || stoppedBy === "REFUSED";
+
 const chargeDueSubscriptions = async (
   deps: SettlementDeps,
   { deadline }: RunBudget,
 ): Promise<ChargeList> => {
-  const due = await readDueSubscriptions(deps.now());
+  const due = await readSubscriptionsToCharge(deps.now());
   const charges = { ...NOTHING_CHARGED };
   let refusals = 0;
 
@@ -152,6 +156,10 @@ const chargeDueSubscriptions = async (
     refusals += obstacle === "REJECTED" ? 1 : 0;
 
     const stoppedBy = stopAfter(obstacle, refusals);
+
+    if (outcome.kind === "NOT_CHARGED" && isStoppedByMonobank({ stoppedBy })) {
+      await putBack(subscription, deps.now());
+    }
 
     if (stoppedBy !== null) {
       return { ...charges, stoppedBy };
@@ -204,14 +212,15 @@ const reportStops = (lists: ListResult[]): void => {
   }
 };
 
-const workWithProvider = async (deps: SettlementDeps, budget: RunBudget): Promise<ProviderWork> => {
-  const questions = await askOpenQuestions(deps, budget);
-  const { stoppedBy } = questions;
-  const canCharge = stoppedBy !== "OUTAGE" && stoppedBy !== "REFUSED";
-  const charges = canCharge
-    ? await chargeDueSubscriptions(deps, budget)
-    : { ...NOTHING_CHARGED, stoppedBy };
-  const refundChecks = await checkRunningPayments(deps, budget);
+const workWithProvider = async (deps: SettlementDeps, startedAt: Date): Promise<ProviderWork> => {
+  const budget = { deadline: new Date(startedAt.getTime() + RUN_MS) };
+  const questions = await askOpenQuestions(deps, {
+    deadline: new Date(startedAt.getTime() + LAST_QUESTION_MS + 1),
+  });
+  const charges = isStoppedByMonobank(questions)
+    ? { ...NOTHING_CHARGED, stoppedBy: questions.stoppedBy }
+    : await chargeDueSubscriptions(deps, budget);
+  const refundChecks = await checkRunningPayments(deps, budget, isStoppedByMonobank(charges));
 
   reportStops([questions, charges, refundChecks]);
 
@@ -222,13 +231,15 @@ const runBilling = async (
   getPayment: BillingRunDeps["getPayment"],
   now: () => Date,
 ): Promise<BillingRunReport> => {
-  const budget = { deadline: new Date(now().getTime() + RUN_MS) };
+  const startedAt = now();
   const stopped = await stopDeletedAthletes(now());
   const ended = await endDueSubscriptions(now());
   const payment = findPayment(getPayment);
 
   const work =
-    payment === null ? await skipProvider(now()) : await workWithProvider({ payment, now }, budget);
+    payment === null
+      ? await skipProvider(now())
+      : await workWithProvider({ payment, now }, startedAt);
   const report = { isPaymentsAvailable: payment !== null, stopped, ended, ...work };
 
   logger.info("billing.run.completed", report);
