@@ -158,8 +158,7 @@ module.exports = {
       comment:
         "BOUNDED-CONTEXTS.md §8: Coaching does not render marketing content or manage " +
         "subscriptions. Coaching depends on IAM + LMS only. Closes the rule-catalog gap " +
-        "for the Coaching → CMS / Billing direction (no Coaching → CMS / Billing imports " +
-        "exist today, but the rule must land before Billing endpoints do).",
+        "for the Coaching → CMS / Billing direction.",
       from: { path: "^packages/api-server/src/(endpoints|mappers)/coaching/" },
       to: {
         path: "^packages/api-server/src/(endpoints|mappers)/(cms|billing)/|^packages/api-server/src/infrastructure/payment/|^packages/env/src/(billing|monobank)\\.ts$",
@@ -216,7 +215,7 @@ module.exports = {
         "ADR-0044 / storefront-billing D-1: exactly one adapter speaks Monobank. The " +
         "infrastructure/payment/monobank-* files (transport, wire schemas, signature, adapter) " +
         "are private to infrastructure/payment/; consumers import the port types and " +
-        "defaultPayment from the directory's index.ts. The rule sees only the imports that " +
+        "getDefaultPayment from the directory's index.ts. The rule sees only the imports that " +
         "survive dependency-cruiser's own TypeScript emit, so it misses type-only ones; " +
         "packages/api-server/src/infrastructure/payment/README.md ('Files and wiring') has " +
         "the caveat in full.",
@@ -349,11 +348,55 @@ module.exports = {
       severity: "error",
       comment:
         "apps/platform is the coach + athlete product surface. It does not render CMS " +
-        "content or process billing. Its allowed backend surface is LMS + Coaching + IAM.",
+        "content. Its allowed backend surface is LMS + Coaching + IAM, plus the Billing " +
+        "endpoints through their barrel only; Billing mappers and the payment port stay closed.",
       from: { path: "^apps/platform/" },
       to: {
         path: "^packages/api-server/src/(endpoints|mappers)/(cms|billing)/|^packages/api-server/src/infrastructure/payment/",
+        pathNot: "^packages/api-server/src/endpoints/billing/index\\.ts$",
       },
+    },
+
+    {
+      name: "platform-billing-only-from-api-routes",
+      severity: "error",
+      comment:
+        "The Billing barrel reaches the database and the payment port, so in apps/platform " +
+        "only the route.ts files under src/app/api/ and their tests may import it: a page, a " +
+        "component or a helper calls the route instead. The legacy iOS routes under " +
+        "src/app/api/v1/ stay outside, because the mobile-compat surface has no business in Billing.",
+      from: {
+        path: "^apps/platform/",
+        pathNot: [
+          "^apps/platform/src/app/api/(?!v1/).*/route\\.ts$",
+          "^apps/platform/src/app/api/(?!v1/).*/route\\.test\\.ts$",
+        ],
+      },
+      to: { path: "^packages/api-server/src/endpoints/billing/index\\.ts$" },
+    },
+
+    {
+      name: "admin-marketing-no-billing",
+      severity: "error",
+      comment:
+        "The purchase endpoints serve the signed-in athlete of apps/platform. The admin and the " +
+        "marketing site have no Billing surface yet: their Billing endpoints, mappers and the " +
+        "payment port stay closed until the step that brings one opens exactly what it needs.",
+      from: { path: "^apps/(admin|marketing)/" },
+      to: {
+        path: "^packages/api-server/src/(endpoints|mappers)/billing/|^packages/api-server/src/infrastructure/payment/",
+      },
+    },
+
+    {
+      name: "apps-no-billing-env",
+      severity: "error",
+      comment:
+        "The Monobank and card-token variables are read by api-server alone. An app that imports " +
+        "their modules validates them at boot, where a malformed value, and for the card-token " +
+        "key an absent one too, would stop the app.",
+      from: { path: "^apps/(admin|marketing|platform)/" },
+      to: { path: "^packages/env/src/(billing|monobank)\\.ts$" },
     },
 
     {

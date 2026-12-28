@@ -4,6 +4,7 @@
   "type": "module",
   "private": true,
   "exports": {
+    "./billing": "./src/endpoints/billing/index.ts",
     "./cms": "./src/endpoints/cms/index.ts",
     "./lms": "./src/endpoints/lms/index.ts",
     "./retention": "./src/services/retention/index.ts",

@@ -61,6 +61,59 @@ export class ConflictError extends AppError {
   }
 }
 
+export class AlreadySubscribedError extends AppError {
+  constructor(message = "You already have this subscription", details?: Record<string, unknown>) {
+    super(message, {
+      code: ERROR_CODES.ALREADY_SUBSCRIBED,
+      statusCode: 409,
+      details,
+    });
+  }
+}
+
+export class AlreadyCoveredError extends AppError {
+  constructor(
+    message = "Everything in this product is already paid for",
+    details?: Record<string, unknown>,
+  ) {
+    super(message, {
+      code: ERROR_CODES.ALREADY_COVERED,
+      statusCode: 409,
+      details,
+    });
+  }
+}
+
+export class NotForSaleError extends AppError {
+  constructor(message = "This product is not for sale", details?: Record<string, unknown>) {
+    super(message, {
+      code: ERROR_CODES.NOT_FOR_SALE,
+      statusCode: 409,
+      details,
+    });
+  }
+}
+
+export class PurchaseInProgressError extends AppError {
+  constructor(message = "Your payment page is being prepared", details?: Record<string, unknown>) {
+    super(message, {
+      code: ERROR_CODES.PURCHASE_IN_PROGRESS,
+      statusCode: 409,
+      details,
+    });
+  }
+}
+
+export class PaymentProcessingError extends AppError {
+  constructor(message = "Your payment is being processed", details?: Record<string, unknown>) {
+    super(message, {
+      code: ERROR_CODES.PAYMENT_PROCESSING,
+      statusCode: 409,
+      details,
+    });
+  }
+}
+
 export class GoneError extends AppError {
   constructor(message = "Resource no longer available", details?: Record<string, unknown>) {
     super(message, {
@@ -115,6 +168,16 @@ export class ServiceUnavailableError extends AppError {
   constructor(message = "Service unavailable", details?: Record<string, unknown>) {
     super(message, {
       code: ERROR_CODES.SERVICE_UNAVAILABLE,
+      statusCode: 503,
+      details,
+    });
+  }
+}
+
+export class PaymentsUnavailableError extends AppError {
+  constructor(message = "Payments are unavailable", details?: Record<string, unknown>) {
+    super(message, {
+      code: ERROR_CODES.PAYMENTS_UNAVAILABLE,
       statusCode: 503,
       details,
     });

@@ -7,6 +7,7 @@ import type { PurchaseStatus, StoredCardStatus } from "./port";
 export const MONOBANK_PATH = {
   invoiceCreate: "/api/merchant/invoice/create",
   invoiceStatus: "/api/merchant/invoice/status",
+  invoiceRemove: "/api/merchant/invoice/remove",
   walletPayment: "/api/merchant/wallet/payment",
   walletCard: "/api/merchant/wallet/card",
   publicKey: "/api/merchant/pubkey",
@@ -176,6 +177,8 @@ export const walletPaymentRequestSchema = z
 export type WalletPaymentRequest = z.infer<typeof walletPaymentRequestSchema>;
 
 export const invoiceStatusQuerySchema = z.object({ invoiceId: z.string().min(1) }).strict();
+
+export const invoiceRemoveRequestSchema = z.object({ invoiceId: z.string().min(1) }).strict();
 
 export const walletCardQuerySchema = z.object({ cardToken: z.string().min(1) }).strict();
 

@@ -1,0 +1,19 @@
+import { createAuthPostHandler, RATE_LIMIT_TIER, withAuthRateLimit } from "@repo/api-routes";
+import { billingPurchaseApi } from "@repo/api-server/billing";
+import {
+  startPurchaseRequestSchema,
+  startPurchaseResponseSchema,
+} from "@repo/contracts/billing/purchase";
+
+import { withAthleteAuth } from "@app/lib/server/auth";
+
+export const POST = withAthleteAuth(
+  withAuthRateLimit(
+    createAuthPostHandler(
+      (userId, data) => billingPurchaseApi.start(userId, data),
+      startPurchaseRequestSchema,
+      startPurchaseResponseSchema,
+    ),
+    RATE_LIMIT_TIER.API,
+  ),
+);

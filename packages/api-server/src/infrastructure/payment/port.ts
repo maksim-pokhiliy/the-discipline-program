@@ -94,6 +94,7 @@ export type PaymentPort = {
   createPurchase(input: CreatePurchaseInput): Promise<CreatePurchaseResult>;
   chargeStoredCard(input: ChargeStoredCardInput): Promise<ChargeOutcome>;
   fetchPurchase(providerRef: string): Promise<PurchaseState>;
+  removePurchase(providerRef: string): Promise<void>;
   forgetStoredCard(cardToken: string): Promise<void>;
   verifyWebhook(webhook: SignedWebhook): Promise<boolean>;
   parseWebhook(rawBody: string): PurchaseState;

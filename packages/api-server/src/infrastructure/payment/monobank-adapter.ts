@@ -14,6 +14,7 @@ import {
   INITIATION_KIND_MERCHANT,
   type InvoiceCreateRequest,
   invoiceCreateRequestSchema,
+  invoiceRemoveRequestSchema,
   invoiceStatusQuerySchema,
   MONOBANK_PATH,
   PAYMENT_TYPE_DEBIT,
@@ -125,6 +126,13 @@ export const createMonobankAdapter = (config: MonobankAdapterConfig): PaymentPor
     return readPurchaseState(await http.send({ method: "GET", path, query }));
   };
 
+  const removePurchase = async (providerRef: string): Promise<void> => {
+    const path = MONOBANK_PATH.invoiceRemove;
+    const body = checkOutgoing(invoiceRemoveRequestSchema, { invoiceId: providerRef }, path);
+
+    await http.send({ method: "POST", path, body });
+  };
+
   const forgetStoredCard = async (cardToken: string): Promise<void> => {
     const path = MONOBANK_PATH.walletCard;
     const query = checkOutgoing(walletCardQuerySchema, { cardToken }, path);
@@ -137,6 +145,7 @@ export const createMonobankAdapter = (config: MonobankAdapterConfig): PaymentPor
     createPurchase,
     chargeStoredCard,
     fetchPurchase,
+    removePurchase,
     forgetStoredCard,
     verifyWebhook: verifier.verify,
     parseWebhook: readPurchaseState,

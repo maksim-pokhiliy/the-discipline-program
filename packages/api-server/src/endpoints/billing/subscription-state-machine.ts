@@ -1,4 +1,5 @@
 import { SubscriptionStatus } from "@repo/contracts/billing/subscription";
+import { InternalServerError } from "@repo/errors";
 
 import { MS_PER_DAY } from "../../utils/date-helpers";
 
@@ -38,6 +39,11 @@ const startPeriod = (
     endedAt: null,
   },
 });
+
+const extendPeriod = (
+  { currentPeriodStart }: SubscriptionState,
+  { periodEnd, autoRenew }: EventOf<"purchase-paid">,
+): SubscriptionTransition => startPeriod({ periodStart: currentPeriodStart, periodEnd }, autoRenew);
 
 const changeStatus = (
   { autoRenew, currentPeriodStart, currentPeriodEnd }: SubscriptionState,
@@ -91,17 +97,25 @@ const applyPurchasePaid = (
   state: SubscriptionState,
   event: EventOf<"purchase-paid">,
 ): SubscriptionTransition => {
-  if (event.periodStart <= state.currentPeriodStart) {
+  if (event.periodStart < state.currentPeriodEnd) {
     return refused("STALE");
   }
 
+  const isNextPeriod = event.periodStart.getTime() === state.currentPeriodEnd.getTime();
+
   switch (state.status) {
+    case SubscriptionStatus.ACTIVE:
+      return isNextPeriod && !state.autoRenew
+        ? extendPeriod(state, event)
+        : refused("UNAPPLIED_PAYMENT");
     case SubscriptionStatus.CANCELED:
+      return isNextPeriod ? extendPeriod(state, event) : startPeriod(event, event.autoRenew);
+    case SubscriptionStatus.PAST_DUE:
+      return isNextPeriod && state.graceEndsAt !== null
+        ? startPeriod(event, event.autoRenew)
+        : refused("UNAPPLIED_PAYMENT");
     case SubscriptionStatus.EXPIRED:
       return startPeriod(event, event.autoRenew);
-    case SubscriptionStatus.ACTIVE:
-    case SubscriptionStatus.PAST_DUE:
-      return refused("UNAPPLIED_PAYMENT");
   }
 };
 
@@ -208,10 +222,35 @@ const applyPeriodEnded = (
   }
 };
 
+const isRealDate = (date: Date): boolean => !Number.isNaN(date.getTime());
+
+const isPeriodForward = ({ periodStart, periodEnd }: PaidPeriod): boolean =>
+  periodStart < periodEnd;
+
+const hasSoundDates = (event: SubscriptionEvent): boolean => {
+  switch (event.kind) {
+    case "purchase-paid":
+      return isPeriodForward(event);
+    case "renewal-paid":
+      return isRealDate(event.paidAt) && isPeriodForward(event);
+    case "renewal-declined":
+      return isRealDate(event.declinedAt);
+    case "cancel-requested":
+      return isRealDate(event.canceledAt);
+    case "grace-ended":
+    case "period-ended":
+      return isRealDate(event.now);
+  }
+};
+
 export const applySubscriptionEvent = (
   state: SubscriptionState | null,
   event: SubscriptionEvent,
 ): SubscriptionTransition => {
+  if (!hasSoundDates(event)) {
+    throw new InternalServerError("Subscription event has unusable dates", { kind: event.kind });
+  }
+
   if (state === null) {
     return applyWithoutRow(event);
   }

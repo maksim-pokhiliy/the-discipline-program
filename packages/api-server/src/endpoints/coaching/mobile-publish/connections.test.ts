@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type LegacyMobileClientPort } from "../../../infrastructure/legacy-mobile";
+import type { LegacyMobileClientPort } from "../../../infrastructure/legacy-mobile";
 
 import { createConnectionsApi } from "./connections";
 import { decryptLegacyToken } from "./legacy-token-cipher";

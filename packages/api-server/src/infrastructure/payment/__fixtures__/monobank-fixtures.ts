@@ -42,6 +42,7 @@ export const UNAUTHORIZED_STATUS = 401;
 
 export const INVOICE_CREATE_PATH = "/api/merchant/invoice/create";
 export const INVOICE_STATUS_PATH = "/api/merchant/invoice/status";
+export const INVOICE_REMOVE_PATH = "/api/merchant/invoice/remove";
 export const WALLET_PAYMENT_PATH = "/api/merchant/wallet/payment";
 export const WALLET_CARD_PATH = "/api/merchant/wallet/card";
 export const PUBLIC_KEY_PATH = "/api/merchant/pubkey";
@@ -205,6 +206,11 @@ export const EVERY_PORT_CALL: PortCall[] = [
     "fetchPurchase",
     (adapter) => adapter.fetchPurchase(SYNTHETIC_INVOICE_ID),
     () => jsonResponse(OK_STATUS, makeInvoiceBody()),
+  ],
+  [
+    "removePurchase",
+    (adapter) => adapter.removePurchase(SYNTHETIC_INVOICE_ID),
+    () => emptyResponse(OK_STATUS),
   ],
   [
     "forgetStoredCard",

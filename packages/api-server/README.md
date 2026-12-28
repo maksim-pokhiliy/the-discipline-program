@@ -11,6 +11,7 @@ import {} from /* CMS endpoints */ "@repo/api-server/cms";
 import {} from /* LMS endpoints */ "@repo/api-server/lms";
 import {} from /* coaching endpoints */ "@repo/api-server/coaching";
 import {} from /* IAM endpoints */ "@repo/api-server/iam";
+import {} from /* billing endpoints */ "@repo/api-server/billing";
 import {} from /* storage endpoints */ "@repo/api-server/storage";
 import {} from /* ops endpoints */ "@repo/api-server/ops";
 import {} from /* monitoring */ "@repo/api-server/infrastructure/monitoring";

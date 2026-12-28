@@ -1,8 +1,3 @@
-import { monobankEnv } from "@repo/env/monobank";
-
-import { createDefaultPayment } from "./create-default-payment";
-import type { PaymentPort } from "./port";
-
 export type {
   BasketLine,
   ChargeOutcome,
@@ -17,6 +12,5 @@ export type {
   StoredCard,
   StoredCardStatus,
 } from "./port";
+export { getDefaultPayment } from "./default-payment";
 export { createMonobankAdapter } from "./monobank-adapter";
-
-export const defaultPayment: PaymentPort = createDefaultPayment(monobankEnv);

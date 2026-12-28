@@ -490,11 +490,9 @@ describe("applySubscriptionEvent boundaries", () => {
   it.each([
     ["a cancelled subscription", CANCELED],
     ["an expired subscription", EXPIRED],
-  ])("takes a purchase over %s that starts after the row's period start only", (_name, state) => {
-    expect(outcomeOf(state, purchase({ periodStart: PERIOD_START }))).toBe("STALE");
-    expect(outcomeOf(state, purchase({ periodStart: at(PERIOD_START, 1) }))).toBe(
-      SubscriptionStatus.ACTIVE,
-    );
+  ])("takes a purchase over %s that starts at the period end and not earlier", (_name, state) => {
+    expect(outcomeOf(state, purchase({ periodStart: at(PERIOD_END, -1) }))).toBe("STALE");
+    expect(outcomeOf(state, purchase({ periodStart: PERIOD_END }))).toBe(SubscriptionStatus.ACTIVE);
   });
 
   it.each([
