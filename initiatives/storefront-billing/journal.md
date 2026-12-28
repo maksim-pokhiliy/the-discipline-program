@@ -1116,3 +1116,27 @@ Production's `offer:terms` is empty, the round-2 brief draws the page with place
 - **Ruled by the owner:** one subscription per program, however many programs there are; what a payment does while a subscription lives; a declined charge is shown by email and on the screen with two ways out; the test token on his machine only. All of it is D-26. The email and the retry with the current card are 1.3's, the screen is 2.3's.
 - **Found by the planner:** one plan may be bound to several products, so one program could be paid for twice once 3.1 lets the coach bind them. The step refuses it.
 - **The run.** Mode full, in a cloud container. The answers are quoted in `step-1.1b-gate.md`.
+
+## 2026-12-28 — 1.1b: built, reviewed twice, handed over (claude)
+
+- **The code.** Three endpoints on the platform (start a purchase, my subscriptions, cancel), one additive table for purchases, the extension of a living subscription in the state machine, the Sentry and logger scrub, the boundary and lint rules. PR #512; the account is in `step-1.1b-gate.md`.
+- **How it ran.** The planner launched every stage as an agent of its own: research, design and plan, contract, spec tests, code, two reviews of three lenses and a breaker each (the first with a refuter), one fix pass after each.
+- **Counts.** Candidates before any cap: 47 and 55; reported by the lenses 23 and 21. Mutants: 72 run and 69 caught, then 50 and 47. Rulings on points that the reviews sent above the code: two in the first round, one in the second, none critical. Freeze violations: 0.
+- **What the reviews taught.** The hand-over to 1.2 and 1.3 was the weakest part: followed to the letter it would have undone a cancel, forgotten to make a paid row a cover, and charged a card beside an open page. The lists in the billing README are rewritten.
+- **Dropped with a reason:** the double catch around the invoice call (each has its own duty), the facts repeated across documents, a clock that goes back by minutes.
+- **SB-39, SB-40, SB-42, SB-46, SB-131, SB-133 and SB-134** close with the merge.
+- **Next:** the owner's check, then 1.2.
+
+## 2026-12-28 — 1.2 opened, an overnight run (claude)
+
+The owner asked for the next step in the same session, on top of #512, with the starting questions at once. Five went out with a recommendation each, and he answered «Согласен» to all (D-28, `step-1.2-gate.md`). Newcomers moved to 2.1: only a signed-in athlete can start a purchase today. The run ends in a pull request and a checklist; no code is merged and production is not touched.
+
+## 2026-12-28 — 1.2: built, reviewed twice, handed over (claude)
+
+- **The code.** The webhook, the ledger, the record of a payment and of a refund, the delivery of a program, the second door in the start of a purchase, the free product. PR #515 on top of #512; the account is in `step-1.2-gate.md`.
+- **How it ran.** As in 1.1b: every stage an agent of its own, two testers who never saw the code, two reviews of three lenses, a refuter and a breaker each, one fix pass after each.
+- **Counts.** Candidates before any cap: 63 and 67; reported by the lenses 28 and 29. Mutants of the breakers: 102 run and 74 caught, then 85 and 59; the gaps that changed behaviour got tests. Rulings of the reviews above the code: ten and nine, none critical. Spec tests: about 600 before the code, 67 and 73 after the reviews. Freeze violations: 0. One spec test was wrong and was changed by its author.
+- **What the reviews taught.** The arithmetic held from the first day; the weak part was what happens after a failure. "Stop at the first failure" is right for an outage of monobank and wrong for a broken purchase, and one rule had been written for both.
+- **Corrected on the way:** `docs/DEPLOY.md` named `www` as the platform's host, which is the marketing site; a webhook address built from it would never have arrived. The value on production is his to check before the token goes in.
+- **Closing with the merge:** SB-19, SB-41, SB-43, SB-45, SB-130, SB-141, SB-144.
+- **Next:** his check of #512 and #515, then the contour of 1.3.
