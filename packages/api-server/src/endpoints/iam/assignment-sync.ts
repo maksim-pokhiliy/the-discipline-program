@@ -6,6 +6,7 @@ import {
 import { NotFoundError } from "@repo/errors";
 
 import { type TxClient } from "../../db/tx";
+import { notImplemented } from "../../utils";
 
 export const assertCoachesExist = async (tx: TxClient, ids: string[]): Promise<void> => {
   if (ids.length === 0) {
@@ -63,6 +64,12 @@ export const syncAthleteAssignments = async (
     });
   }
 };
+
+export const assignAthleteToCoach = async (
+  _tx: TxClient,
+  _athleteId: string,
+  _coachUserId: string,
+): Promise<"assigned" | "no-coach-profile"> => notImplemented("assignAthleteToCoach");
 
 export const closeAthleteActionItemsBulk = async (
   tx: TxClient,

@@ -70,7 +70,7 @@ const settleOpenPurchase = async (
   isSameRequest: boolean,
   now: () => Date,
 ): Promise<"PAYABLE" | "DEAD"> => {
-  const fate = await settleInvoice(payment, purchase, isSameRequest, now);
+  const { fate } = await settleInvoice(payment, purchase, isSameRequest, now);
 
   switch (fate) {
     case "PAYABLE":

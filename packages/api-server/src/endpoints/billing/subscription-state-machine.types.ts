@@ -12,8 +12,15 @@ export type SubscriptionState = Pick<
 >;
 
 export type SubscriptionEvent =
-  | { kind: "purchase-paid"; periodStart: Date; periodEnd: Date; autoRenew: boolean }
+  | {
+      kind: "purchase-paid";
+      paidAt: Date;
+      periodStart: Date;
+      periodEnd: Date;
+      autoRenew: boolean;
+    }
   | { kind: "renewal-paid"; paidAt: Date; periodStart: Date; periodEnd: Date }
+  | { kind: "payment-refunded"; refundedAt: Date; periodEnd: Date }
   | { kind: "renewal-declined"; declinedAt: Date }
   | { kind: "grace-ended"; now: Date }
   | { kind: "cancel-requested"; canceledAt: Date }

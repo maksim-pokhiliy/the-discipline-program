@@ -71,7 +71,7 @@ type BuyerSubscription = Prisma.SubscriptionGetPayload<{ select: typeof buyerSub
 
 type Sale = { terms: PurchaseTerms; alreadyPaid: AlreadyPaidPlan[] };
 
-const lockAthletePurchases = async (
+export const lockAthletePurchases = async (
   tx: Pick<Prisma.TransactionClient, "$executeRaw">,
   userId: string,
 ): Promise<void> => {

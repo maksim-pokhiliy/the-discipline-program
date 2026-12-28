@@ -33,7 +33,7 @@ export type FakePayment = {
   invoices: LedgerInvoice[];
   hooks: FakePaymentHooks;
   countCalls: (method: PortCall["method"]) => number;
-  invoiceAt: (pageUrl: string) => LedgerInvoice;
+  invoiceAt: (pageUrl: string | null) => LedgerInvoice;
   invoiceFor: (reference: string) => LedgerInvoice;
 };
 
@@ -51,6 +51,7 @@ const stateOf = ({ providerRef, input, status }: LedgerInvoice): PurchaseState =
   modifiedAt: INVOICE_INSTANT,
   storedCard: null,
   paidWith: null,
+  returnedCents: null,
 });
 
 const expireWhenUnpaid = async (invoice: LedgerInvoice): Promise<void> => {
@@ -146,8 +147,8 @@ export const createFakePayment = (): FakePayment => {
 
 export const payablePagesHandedOut = (
   payment: FakePayment,
-  answers: { pageUrl: string }[],
+  answers: { pageUrl: string | null }[],
 ): string[] =>
-  [...new Set(answers.map(({ pageUrl }) => pageUrl))].filter(
+  [...new Set(answers.flatMap(({ pageUrl }) => pageUrl ?? []))].filter(
     (pageUrl) => payment.invoiceAt(pageUrl).status === "AWAITING_PAYMENT",
   );

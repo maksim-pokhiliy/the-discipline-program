@@ -15,8 +15,15 @@ export const alreadyPaidPlanSchema = z.object({
   productTitle: z.string(),
 });
 
-export const startPurchaseResponseSchema = z.object({
-  pageUrl: z.string().url(),
-  expiresAt: z.coerce.date(),
-  alreadyPaid: z.array(alreadyPaidPlanSchema),
-});
+export const startPurchaseResponseSchema = z.union([
+  z.object({
+    pageUrl: z.string().url(),
+    expiresAt: z.union([z.string(), z.date()]).pipe(z.coerce.date()),
+    alreadyPaid: z.array(alreadyPaidPlanSchema),
+  }),
+  z.object({
+    pageUrl: z.null(),
+    expiresAt: z.null(),
+    alreadyPaid: z.array(alreadyPaidPlanSchema),
+  }),
+]);

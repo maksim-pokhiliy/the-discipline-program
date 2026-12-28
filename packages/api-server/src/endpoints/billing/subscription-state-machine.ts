@@ -2,6 +2,7 @@ import { SubscriptionStatus } from "@repo/contracts/billing/subscription";
 import { InternalServerError } from "@repo/errors";
 
 import { MS_PER_DAY } from "../../utils/date-helpers";
+import { notImplemented } from "../../utils/not-implemented";
 
 import {
   type SubscriptionEvent,
@@ -79,12 +80,17 @@ const canRenew = (state: SubscriptionState, paidAt: Date): boolean => {
   }
 };
 
+const refusePaymentRefunded = (): never =>
+  notImplemented("applySubscriptionEvent for payment-refunded");
+
 const applyWithoutRow = (event: SubscriptionEvent): SubscriptionTransition => {
   switch (event.kind) {
     case "purchase-paid":
       return startPeriod(event, event.autoRenew);
     case "renewal-paid":
       return refused("UNAPPLIED_PAYMENT");
+    case "payment-refunded":
+      return refusePaymentRefunded();
     case "renewal-declined":
     case "grace-ended":
     case "cancel-requested":
@@ -233,6 +239,8 @@ const hasSoundDates = (event: SubscriptionEvent): boolean => {
       return isPeriodForward(event);
     case "renewal-paid":
       return isRealDate(event.paidAt) && isPeriodForward(event);
+    case "payment-refunded":
+      return refusePaymentRefunded();
     case "renewal-declined":
       return isRealDate(event.declinedAt);
     case "cancel-requested":
@@ -260,6 +268,8 @@ export const applySubscriptionEvent = (
       return applyPurchasePaid(state, event);
     case "renewal-paid":
       return applyRenewalPaid(state, event);
+    case "payment-refunded":
+      return refusePaymentRefunded();
     case "renewal-declined":
       return applyRenewalDeclined(state, event);
     case "grace-ended":

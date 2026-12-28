@@ -360,6 +360,7 @@ model Transaction {
   idempotencyKey String            @unique
   periodStart    DateTime?
   periodEnd      DateTime?
+  paidAt         DateTime?
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
 
@@ -371,25 +372,27 @@ model Transaction {
 }
 
 model Purchase {
-  id          String        @id @default(cuid())
-  userId      String
-  user        User          @relation(fields: [userId], references: [id], onDelete: Restrict)
-  productId   String
-  product     Product       @relation(fields: [productId], references: [id], onDelete: Restrict)
-  priceId     String
-  price       Price         @relation(fields: [priceId], references: [id], onDelete: Restrict)
-  kind        PurchaseKind
-  autoRenew   Boolean
-  amountCents Int
-  currency    Currency
-  periodCount Int
-  periodUnit  PeriodUnit
-  stage       PurchaseStage
-  providerRef String?       @unique
-  pageUrl     String?
-  expiresAt   DateTime
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  id            String                @id @default(cuid())
+  userId        String
+  user          User                  @relation(fields: [userId], references: [id], onDelete: Restrict)
+  productId     String
+  product       Product               @relation(fields: [productId], references: [id], onDelete: Restrict)
+  priceId       String
+  price         Price                 @relation(fields: [priceId], references: [id], onDelete: Restrict)
+  kind          PurchaseKind
+  autoRenew     Boolean
+  amountCents   Int
+  currency      Currency
+  periodCount   Int
+  periodUnit    PeriodUnit
+  stage         PurchaseStage
+  providerRef   String?               @unique
+  pageUrl       String?
+  expiresAt     DateTime
+  deliveredAt   DateTime?
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+  webhookEvents BillingWebhookEvent[]
 
   @@index([userId, stage])
   @@index([productId])
@@ -402,6 +405,8 @@ model BillingWebhookEvent {
   provider    BillingProvider
   eventKey    String
   payload     Json
+  purchaseId  String?
+  purchase    Purchase?       @relation(fields: [purchaseId], references: [id], onDelete: SetNull)
   receivedAt  DateTime        @default(now())
   processedAt DateTime?
   error       String?
@@ -409,6 +414,7 @@ model BillingWebhookEvent {
   @@unique([provider, eventKey])
   @@index([receivedAt])
   @@index([processedAt])
+  @@index([purchaseId])
   @@map("app_billing_webhook_events")
 }
 
@@ -504,7 +510,8 @@ model TrainingPlan {
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
   deletedAt          DateTime?
-  enrollments        PlanEnrollment[]
+  enrollments        PlanEnrollment[]    @relation("EnrollmentPlan")
+  copiedEnrollments  PlanEnrollment[]    @relation("EnrollmentCopySource")
   weeks              Week[]
   mobilePublishLinks MobilePublishLink[]
   productPlans       ProductPlan[]
@@ -518,7 +525,7 @@ model TrainingPlan {
 model PlanEnrollment {
   id                     String           @id @default(cuid())
   planId                 String
-  plan                   TrainingPlan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  plan                   TrainingPlan     @relation("EnrollmentPlan", fields: [planId], references: [id], onDelete: Cascade)
   athleteId              String
   athlete                User             @relation("EnrollmentAthlete", fields: [athleteId], references: [id], onDelete: Cascade)
   enrolledById           String
@@ -529,6 +536,8 @@ model PlanEnrollment {
   hidePastBeforeBoarding Boolean          @default(false)
   subscriptionId         String?
   subscription           Subscription?    @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  copiedFromPlanId       String?
+  copiedFromPlan         TrainingPlan?    @relation("EnrollmentCopySource", fields: [copiedFromPlanId], references: [id], onDelete: SetNull)
   createdAt              DateTime         @default(now())
   updatedAt              DateTime         @updatedAt
   deletedAt              DateTime?
@@ -538,6 +547,7 @@ model PlanEnrollment {
   @@index([enrolledById])
   @@index([deletedAt])
   @@index([subscriptionId])
+  @@index([copiedFromPlanId])
   @@map("lms_plan_enrollments")
 }
 

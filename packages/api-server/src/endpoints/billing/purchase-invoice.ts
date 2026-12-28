@@ -1,16 +1,18 @@
 import { formatPeriod, periodSchema } from "@repo/contracts/common";
 import { baseEnv } from "@repo/env/base";
-import { AppError, BadGatewayError, ERROR_CODES } from "@repo/errors";
+import { BadGatewayError } from "@repo/errors";
 import { logger } from "@repo/shared";
 
 import type {
   CreatePurchaseInput,
   CreatePurchaseResult,
   PaymentPort,
+  PurchaseState,
   PurchaseStatus,
 } from "../../infrastructure/payment";
 import { CURRENCY_MAP } from "../../mappers/common";
 
+import { failureCodeOf } from "./billing-report";
 import {
   type ClaimedPurchase,
   INVOICE_VALIDITY_SECONDS,
@@ -28,6 +30,8 @@ type InvoiceReading = "PAYABLE" | "BEING_PAID" | "PAID" | "DECLINED" | "DEAD";
 
 export type InvoiceFate = Exclude<InvoiceReading, "DECLINED">;
 
+type SettledInvoice = { fate: InvoiceFate; state: PurchaseState };
+
 const READING_BY_STATUS: Record<PurchaseStatus, InvoiceReading> = {
   AWAITING_PAYMENT: "PAYABLE",
   PROCESSING: "BEING_PAID",
@@ -37,9 +41,6 @@ const READING_BY_STATUS: Record<PurchaseStatus, InvoiceReading> = {
   REFUNDED: "DEAD",
   EXPIRED: "DEAD",
 };
-
-const failureCodeOf = (error: unknown): string =>
-  error instanceof AppError ? error.code : ERROR_CODES.INTERNAL_SERVER_ERROR;
 
 const platformUrl = (path: string): string =>
   new URL(path, baseEnv.NEXT_PUBLIC_PLATFORM_URL).toString();
@@ -98,7 +99,11 @@ export const removeInvoice = async (
 const readInvoice = async (
   payment: PaymentPort,
   { providerRef }: OpenPurchase,
-): Promise<InvoiceReading> => READING_BY_STATUS[(await payment.fetchPurchase(providerRef)).status];
+): Promise<{ reading: InvoiceReading; state: PurchaseState }> => {
+  const state = await payment.fetchPurchase(providerRef);
+
+  return { reading: READING_BY_STATUS[state.status], state };
+};
 
 const isPastItsLife = ({ expiresAt }: OpenPurchase, now: Date): boolean =>
   now.getTime() >= expiresAt.getTime() + EXPIRY_MARGIN_MS;
@@ -111,19 +116,19 @@ const retireInvoice = async (
   purchase: OpenPurchase,
   wasDeclined: boolean,
   now: () => Date,
-): Promise<InvoiceFate> => {
+): Promise<SettledInvoice> => {
   const isRemoved = await removeInvoice(payment, purchase);
-  const reading = await readInvoice(payment, purchase);
+  const { reading, state } = await readInvoice(payment, purchase);
 
   if (reading === "DECLINED" && ((wasDeclined && isRemoved) || isPastItsLife(purchase, now()))) {
-    return "DEAD";
+    return { fate: "DEAD", state };
   }
 
   if (reading === "DECLINED" || reading === "PAYABLE") {
     throw new BadGatewayError("monobank did not close the earlier invoice", { id: purchase.id });
   }
 
-  return reading;
+  return { fate: reading, state };
 };
 
 export const settleInvoice = async (
@@ -131,8 +136,8 @@ export const settleInvoice = async (
   purchase: OpenPurchase,
   isSameRequest: boolean,
   now: () => Date,
-): Promise<InvoiceFate> => {
-  const reading = await readInvoice(payment, purchase);
+): Promise<SettledInvoice> => {
+  const { reading, state } = await readInvoice(payment, purchase);
   const isDeclined = reading === "DECLINED";
   const canHandBack = isSameRequest && hasTimeToPay(purchase, now());
 
@@ -140,5 +145,5 @@ export const settleInvoice = async (
     return retireInvoice(payment, purchase, isDeclined, now);
   }
 
-  return reading;
+  return { fate: reading, state };
 };

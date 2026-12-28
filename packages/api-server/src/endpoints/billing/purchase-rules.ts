@@ -11,9 +11,9 @@ export type SaleRefusal =
   | "NO_PLAN"
   | "PLAN_NOT_DELIVERABLE"
   | "PRICE_INACTIVE"
-  | "AMOUNT_NOT_POSITIVE"
   | "CURRENCY_NOT_SUPPORTED"
-  | "AUTO_RENEW_NOT_OFFERED";
+  | "AUTO_RENEW_NOT_OFFERED"
+  | "FREE_ALREADY_USED";
 
 export type PriceForSale = Prisma.PriceGetPayload<{
   select: {
@@ -138,10 +138,6 @@ export const saleRefusalOf = (price: PriceForSale, autoRenew: boolean): SaleRefu
 
   if (!price.isActive) {
     return "PRICE_INACTIVE";
-  }
-
-  if (price.amountCents <= 0) {
-    return "AMOUNT_NOT_POSITIVE";
   }
 
   if (price.currency !== "UAH") {
