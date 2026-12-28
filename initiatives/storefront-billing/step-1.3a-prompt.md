@@ -2,7 +2,7 @@
 
 # Step 1.3a — renewals, grace, reconciliation
 
-Calibre **full**. This file is a request, not a design: verify its anchors against the tree.
+Calibre **full**. The planner orchestrates the stages; an agent that reads this file does the one stage it was given, spawns nobody, commits nothing and pushes nothing. This file is a request, not a design: verify its anchors against the tree.
 
 ## Mission
 

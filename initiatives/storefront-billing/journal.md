@@ -1151,5 +1151,5 @@ The owner asked for the next step in the same session, on top of #512, with the 
 ## 2026-12-28 — the contour of P1.3, and 1.3a starts (claude)
 
 - Split in two: the money first, then the emails and the athlete's own repeat. His answers are in `step-1.3-gate.md`.
-- He asked what happens when a coach raises a price or closes a program for good. Neither had a rule. D-29 gives both from the states that exist (deleted, archived, unbound), without a new field; the move of present subscribers to a new price is SB-158 for 3.1.
+- He asked what happens when a coach raises a price or closes a program for good. Neither had a rule. D-29 gives both from the states that exist (deleted, archived, unbound), without a new field; the move of present subscribers to a new price is SB-160 for 3.1.
 - Terms of a renewal come from the purchase and not from the price row, because the admin still edits that row in place (SB-16).

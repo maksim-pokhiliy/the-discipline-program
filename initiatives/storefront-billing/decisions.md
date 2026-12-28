@@ -293,6 +293,6 @@ cross-initiative architecture calls go to `docs/adr/` (ADR-0044 is this initiati
   3. A product taken off sale (`isActive: false`) goes on renewing. Only new purchases stop.
   4. A program that is closed for good is not charged for. There is no field for it, and none is added: a product is closed when it is deleted, when it has no program left, or when a program that the subscriber gets from it is deleted or archived. For a personal program that is his own copy, not the template. The access stays to the end of the paid period and then ends without a grace.
   5. A product of several programs, one of them closed: nobody is charged the full price for less. The renewal stops until the coach takes the closed program out of the product, which is his way to say that the rest is still sold at this price.
-  6. A raised price reaches new buyers only. Moving the present subscribers is an act of the coach, announced by email at least 30 days ahead with a way to cancel: step 3.1 (SB-158).
+  6. A raised price reaches new buyers only. Moving the present subscribers is an act of the coach, announced by email at least 30 days ahead with a way to cancel: step 3.1 (SB-160).
 - **Rationale.** Money is never taken for something that is no longer given, nor more than the buyer agreed to; both come back as chargebacks. The rule reads states the coach already sets.
-- **Links.** D-3, D-11, D-25, D-26, D-28; deferred SB-16, SB-113, SB-158.
+- **Links.** D-3, D-11, D-25, D-26, D-28; deferred SB-16, SB-113, SB-160.
