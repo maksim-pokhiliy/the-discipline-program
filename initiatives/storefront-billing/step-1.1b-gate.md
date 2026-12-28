@@ -44,7 +44,8 @@ He switches to the branch, applies the migration with `task stack:migrate`, load
 - [ ] A purchase opens a monobank page for 1 UAH
 - [ ] The same request gives the same page
 - [ ] The other form gives a new page, and the old one is dead
-- [ ] A declined card, then a new start gives a new page
 - [ ] After a paid page a new start answers `PAYMENT_PROCESSING`
 - [ ] With a paid subscription: the same product and a product with the same program are refused, a bundle is sold and names what is paid
 - [ ] A cancel keeps access open, and a new purchase of the same product is offered as an extension
+
+A declined card is not on the list: the test mode has no way to decline one (`monobank-notes.md`), so removing a declined invoice stays unverified (SB-148).
