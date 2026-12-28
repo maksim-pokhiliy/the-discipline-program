@@ -245,17 +245,18 @@ describe("what Sentry gets of a failure at another path", () => {
   it.each([
     ["error", errorAt],
     ["transaction", transactionAt],
-  ])("is the %s with the data of its request", (_name, eventAt) => {
+  ])("is the %s with its method and headers, and without its body", (_name, eventAt) => {
     const request = eventAt(CONTROL_PATH)?.request;
 
     expect(request).toMatchObject({
       method: "POST",
       headers: { "x-sign": controlSecrets.signature },
     });
-    expect(JSON.stringify(request?.data)).toContain(controlSecrets.cardToken);
+    expect(request).not.toHaveProperty("data");
   });
 
   it.each([
+    ["card token of the body", controlSecrets.cardToken],
     ["cookie", controlSecrets.cookie],
     ["bearer token", controlSecrets.bearer],
   ])("holds the %s in no envelope, neither raw nor encoded", (_name, secret) => {
