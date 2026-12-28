@@ -64,7 +64,7 @@ The optional fields read `null` and an empty string as absent: `reference`, `wal
 
 ### Failure code
 
-`PurchaseState.failureCode` is the `errCode` of an invoice, the reason of a `failure`. It comes from outside and is stored and logged, so only one to six digits pass; any other text reads as `UNREADABLE_CODE`, and an absent, `null` or empty one as `null`. `toFailureCode` does the same to the `errCode` of a refused call. Which codes blame the card is billing's rule (`charge-verdict.ts`).
+`PurchaseState.failureCode` is the `errCode` of an invoice, the reason of a `failure`. It comes from outside and is stored and logged, so only a text of one to six digits passes; anything else, a JSON number too, reads as `UNREADABLE_CODE`, and an absent, `null` or empty one as `null`. `toFailureCode` does the same to the `errCode` of a refused call. Which codes blame the card is billing's rule (`charge-verdict.ts`).
 
 ### Returned money
 

@@ -106,7 +106,7 @@ Vercel calls `GET /api/cron/billing` of the platform's production deployment at 
 - **By hand**, at any time and as often as you like: `curl -sS -H "Authorization: Bearer <CRON_SECRET>" https://platform.thedisciplineprogram.com/api/cron/billing`. With both variables set it charges the rows that are due.
 - **When it stands still** nothing tells of it, so look at that log. A subscription that renews itself stays open and unpaid for as long as no run comes. The next run charges one period, never the missed ones; when it comes more than 48 hours late, that period starts at the payment.
 - **To stop it** without a deployment, use "Disable Cron Jobs" on the same page. Then nothing is charged, ended or reconciled until it is enabled again.
-- **No rollback of the platform's code after the first renewal.** The code before step 1.3a cannot read a `Purchase` of kind `RENEWAL`: the starts and the webhook of those athletes fail. Fix forward. Before the first renewal a rollback is free.
+- **No rollback of the platform's code after the first attempt to charge**, a declined or failed one too. The attempt writes a `Purchase` of kind `RENEWAL`, and the code before step 1.3a cannot read it: the starts and the webhook of those athletes fail. Fix forward. As long as `app_purchases` holds no row of that kind, a rollback is free.
 
 #### Function duration
 
@@ -116,7 +116,7 @@ The limits of a purchase start add up to more than 300 s. It first works at most
 
 A start that is cut off loses no payment. What it recorded stays, a transaction that was open rolls back, and the next start or a webhook goes on from there. Cut off while it opens an invoice, it leaves a purchase that blocks the next start for 30 s; the page of that invoice was never shown to anyone.
 
-The run starts no question, charge or check later than 150 s after it began. The limits of the longest one, a charge of a row without a card, add up to about 180 s, so a run could be cut off at 300 s when Monobank and the database both answer at the last moment. That loses nothing: every step is recorded before the call, and the next run goes on from there.
+The run starts no question later than 100 s after it began, and no charge or check later than 150 s. The limits of the longest one, a charge of a row without a card, add up to about 180 s, so a run could be cut off at 300 s when Monobank and the database both answer at the last moment. That loses nothing: every step is recorded before the call, and the next run goes on from there.
 
 ### Build-time variables
 
@@ -218,7 +218,7 @@ There is **no automated database rollback**. Prisma does not generate down-migra
 1. Verify which commit is live: `curl https://<app-url>/api/version`
 2. Check database connectivity: `curl https://<app-url>/api/ready`
 3. If app-only issue: Vercel instant rollback to previous deployment.
-4. If the platform has charged a renewal: do NOT roll it back to code from before step 1.3a ("The hourly run" above).
+4. If the platform has tried to charge a renewal, even without success: do NOT roll it back to code from before step 1.3a ("The hourly run" above).
 5. If database issue: do NOT roll back the app without first assessing schema compatibility. A rolled-back app may not work with a forward-migrated schema.
 
 ## Deployment topology
