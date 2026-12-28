@@ -1140,3 +1140,10 @@ The owner asked for the next step in the same session, on top of #512, with the 
 - **Corrected on the way:** `docs/DEPLOY.md` named `www` as the platform's host, which is the marketing site; a webhook address built from it would never have arrived. The value on production is his to check before the token goes in.
 - **Closing with the merge:** SB-19, SB-41, SB-43, SB-45, SB-130, SB-141, SB-144.
 - **Next:** his check of #512 and #515, then the contour of 1.3.
+
+## 2026-12-28 — the hand check of P1.1b and P1.2 passed (claude)
+
+- The owner walked both steps in one check, with real test invoices through the tunnel. The record is in `step-1.2-gate.md`.
+- The planner's own walk had never called `GET subscriptions`; the owner met it first, over a leftover row with a hand-made id. Reproduced and ruled out in the code.
+- One refund message was lost and stayed lost, which is SB-152 in practice: it goes with 1.3, before the first real sale.
+- He gave his word for both merges and the two migrations («да, мержим, и делай всё что нужно по закрытию шага») and named no veto on the nine rulings of the night. #512 went in as `a6042b99d`, #515 as `efc85e018`; `db-migrate` applied `20261227225222_storefront_billing_purchases` and `20261228034658_storefront_billing_payments`.

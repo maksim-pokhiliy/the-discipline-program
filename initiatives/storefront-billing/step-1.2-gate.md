@@ -49,9 +49,16 @@ The design and the plan are ratified: one pull request, 15 tasks, one additive m
 
 Through the tunnel, with his test token in his local file; the runbook is `docs/runbooks/local-stack.md`, "Checking a payment end to end".
 
-- [ ] A purchase paid with a test card opens the group program on the timetable
-- [ ] The personal program opens as a copy whose first week is this week
-- [ ] With the server stopped during a payment, the next purchase answers `PAYMENT_PROCESSING` once and the program is there
-- [ ] A cancel keeps access open to the end of the period
-- [ ] A full refund takes the period back; the payload of its message is kept for comparison
-- [ ] The free product opens at once, and a second time it is refused
+- [x] A purchase paid with a test card opens the group program on the timetable
+- [x] The personal program opens as a copy whose first week is this week
+- [x] With the server stopped during a payment, the next purchase answers `PAYMENT_PROCESSING` once and the program is there
+- [x] A cancel keeps access open to the end of the period
+- [x] A full refund takes the period back; the payload of its message is kept for comparison
+- [x] The free product opens at once, and a second time it is refused
+
+**Passed, 2026-12-28.** He walked the combined check of #512 and #515 on `claude/billing-webhook` with real test invoices. Two things came up, neither in the code:
+
+- `GET subscriptions` answered 500 on a row left by an older hand check, whose id (`handcheck-two-closed`) is not a cuid. The application creates no such id.
+- The first refund never reached the ledger, most likely with the tunnel down, and nothing picked it up, as SB-152 says. The second, with the tunnel up, was recorded within a minute: a `REFUND` row, the period back from 22 March to 22 February.
+
+The refund message is what the code expects: `status: "reversed"`, `finalAmount: 0`, `cancelList` with one item of `status: "success"` and the full `amount`; no `walletData`. The adapter reads it as a full refund of 100. A `processing` message comes before it and moves nothing.
