@@ -58,7 +58,7 @@ Use `/api/ready` for load balancer health checks. Use `/api/version` to verify w
 
 ## Environment variables
 
-Every env var is validated by `@repo/env` (Zod via `@t3-oss/env-nextjs`) when its module loads. For most that happens at boot, and a missing or malformed variable crashes the app on startup, not at request time. The Monobank variables are validated when a billing route first loads, never from `next.config.ts`; `BILLING_ENCRYPTION_KEY` when the card-token cipher does, which no route imports yet.
+Every env var is validated by `@repo/env` (Zod via `@t3-oss/env-nextjs`) when its module loads. For most that happens at boot, and a missing or malformed variable crashes the app on startup, not at request time. The billing variables are validated when the code that uses them first loads, never from `next.config.ts`.
 
 ### Required variables
 
@@ -79,10 +79,10 @@ Every env var is validated by `@repo/env` (Zod via `@t3-oss/env-nextjs`) when it
 
 All optional, platform only:
 
-- `MONOBANK_MERCHANT_TOKEN` is the acquiring `X-Token`, read by the first purchase. Without it a purchase answers 503 `PAYMENTS_UNAVAILABLE` and writes nothing, and everything else works. Production takes the merchant token only; the test-mode token is a personal bank credential and belongs in neither preview nor production. The migration `20261227225222_storefront_billing_purchases` must be applied to a database before its app gets a token.
+- `MONOBANK_MERCHANT_TOKEN` is the acquiring `X-Token`, read by the first purchase. Without it a purchase answers 503 `PAYMENTS_UNAVAILABLE` and writes nothing, and everything else works. It is trimmed and must then be printable ASCII without spaces; a malformed one fails the import of every billing route. Production takes the merchant token only; the test-mode token is a personal bank credential and belongs in neither preview nor production. The migration `20261227225222_storefront_billing_purchases` must be applied to a database before its app gets a token.
 - `MONOBANK_API_URL` defaults to `https://api.monobank.ua`. A value that is not a URL fails the import of every billing route.
 - `MONOBANK_WEBHOOK_PUBLIC_KEY` stays unset in deployments: the adapter fetches the key.
-- `BILLING_ENCRYPTION_KEY` is the card-token cipher key, base64 of 32 random bytes (D-20). Nothing stores a card token yet, so no route reads it.
+- `BILLING_ENCRYPTION_KEY` is the card-token cipher key, base64 of 32 random bytes (D-20).
 
 ### Build-time variables
 

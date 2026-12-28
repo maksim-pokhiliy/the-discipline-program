@@ -140,7 +140,7 @@ All changes follow this order. Contracts are the single source of truth for API 
 
 ## Environment Variables
 
-Validated by `@repo/env` (Zod) when each variable's module loads: most at boot, the Monobank variables when a billing route first loads, never from `next.config.ts`, and `BILLING_ENCRYPTION_KEY` when the card-token cipher does, which no route imports yet. `SKIP_ENV_VALIDATION=1` bypasses validation (used by CI + local build). See [docs/DEPLOY.md](docs/DEPLOY.md) for per-app usage details.
+Validated by `@repo/env` (Zod) when each variable's module loads: most at boot, the billing variables when the code that uses them first loads, never from `next.config.ts`. `SKIP_ENV_VALIDATION=1` bypasses validation (used by CI + local build). See [docs/DEPLOY.md](docs/DEPLOY.md) for per-app usage details.
 
 ### Required
 
@@ -171,7 +171,7 @@ Validated by `@repo/env` (Zod) when each variable's module loads: most at boot, 
 | `SENTRY_ORG`                  | Sentry org slug (source-map upload).                                                                                                                                                             |
 | `SENTRY_PROJECT`              | Sentry project slug (source-map upload).                                                                                                                                                         |
 | `MONOBANK_MERCHANT_TOKEN`     | Platform: Monobank acquiring `X-Token`; unset, a purchase answers 503. Production takes the merchant token; the test-mode one, a personal bank credential, stays in its owner's local file.      |
-| `BILLING_ENCRYPTION_KEY`      | Platform: AES-256-GCM key for the stored card token (D-20), never `MOBILE_PUBLISH_ENCRYPTION_KEY`; no route reads it yet. Generate: `openssl rand -base64 32`.                                   |
+| `BILLING_ENCRYPTION_KEY`      | Platform: AES-256-GCM key for the stored card token (D-20), never `MOBILE_PUBLISH_ENCRYPTION_KEY`; optional today. Generate: `openssl rand -base64 32`.                                          |
 | `MONOBANK_API_URL`            | Monobank acquiring API base URL; defaults to `https://api.monobank.ua`.                                                                                                                          |
 | `MONOBANK_WEBHOOK_PUBLIC_KEY` | Pins the webhook signing key (base64, as `GET /api/merchant/pubkey` returns it) for tests and air-gapped runs; leave unset in deployments, where the payment adapter fetches and caches the key. |
 | `SKIP_ENV_VALIDATION`         | Set to `1` to bypass Zod env validation. Used by CI + local builds.                                                                                                                              |
