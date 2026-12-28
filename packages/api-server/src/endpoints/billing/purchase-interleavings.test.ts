@@ -5,6 +5,7 @@ import {
   cleanupBillingFixtures,
   createBillingFixtureIds,
   createTestProductPlan,
+  createTrackedBuyer,
 } from "../../test/billing-helpers";
 import {
   answersOf,
@@ -24,6 +25,7 @@ import {
   type PurchaseStand,
 } from "../../test/purchase-stand";
 import {
+  createPlanOnSale,
   createProductOnSale,
   createTestPurchase,
   listPurchases,
@@ -157,6 +159,60 @@ describe("two open pages whose products come to share a plan", () => {
       payablePagesHandedOut(stand.payment, [answer, otherPage.answer, ...answersOf([again])]),
     ).toEqual([answer.pageUrl]);
     expect(await readPurchase(otherPage.purchase.id)).toMatchObject({ stage: "CLOSED" });
+  });
+});
+
+const startWhileThePlanIsSwapped = async (stand: PurchaseStand) => {
+  const productId = stand.onSale.product.id;
+  const plan = await createPlanOnSale(ids);
+  const held = await holdTransaction(
+    (tx) => tx.$executeRaw`LOCK TABLE app_subscriptions IN ACCESS EXCLUSIVE MODE`,
+  );
+  const starting = start(stand);
+
+  try {
+    expect(await untilBlockedOrSettled("app_subscriptions", starting)).toBe("blocked");
+    await cleanupRaw.productPlan.deleteMany({ where: { productId } });
+    await createTestProductPlan(productId, plan.id);
+  } finally {
+    await held.commit();
+  }
+
+  return starting;
+};
+
+describe("a product whose plan is swapped while a start reads it", () => {
+  it("still meets its own open page", async () => {
+    const stand = await createPurchaseStand(ids);
+    const { answer } = await openPage(stand);
+
+    expect(await startWhileThePlanIsSwapped(stand)).toEqual({ kind: "answered", answer });
+    expect(stand.payment.countCalls("createPurchase")).toBe(1);
+  });
+
+  it("still meets its own paid purchase", async () => {
+    const stand = await createPurchaseStand(ids);
+    const { purchase } = await openPage(stand);
+
+    await cleanupRaw.purchase.update({ where: { id: purchase.id }, data: { stage: "PAID" } });
+
+    expect(await startWhileThePlanIsSwapped(stand)).toMatchObject({
+      kind: "refused",
+      code: "PAYMENT_PROCESSING",
+    });
+    expect(stand.payment.countCalls("createPurchase")).toBe(1);
+  });
+});
+
+describe("another athlete's claim that ran out of time", () => {
+  it("is not taken over", async () => {
+    const stand = await createPurchaseStand(ids);
+    const other = await createTrackedBuyer(ids);
+    const startedAt = new Date(PURCHASE_NOW.getTime() - CLAIM_MS);
+    const claimed = await createTestPurchase(other.id, stand.onSale, startedAt);
+
+    expect(await start(stand)).toMatchObject({ kind: "answered" });
+    expect(await readPurchase(claimed.id)).toEqual(claimed);
   });
 });
 
