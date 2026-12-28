@@ -30,6 +30,7 @@ import type {
   CreatePurchaseResult,
   PaymentPort,
   PurchaseState,
+  StatementEntry,
 } from "./port";
 
 export type MonobankAdapterConfig = {
@@ -126,6 +127,10 @@ export const createMonobankAdapter = (config: MonobankAdapterConfig): PaymentPor
     return readPurchaseState(await http.send({ method: "GET", path, query }));
   };
 
+  const listPayments = async (_period: { from: Date; to: Date }): Promise<StatementEntry[]> => {
+    throw new Error("listPayments is not implemented");
+  };
+
   const removePurchase = async (providerRef: string): Promise<void> => {
     const path = MONOBANK_PATH.invoiceRemove;
     const body = checkOutgoing(invoiceRemoveRequestSchema, { invoiceId: providerRef }, path);
@@ -145,6 +150,7 @@ export const createMonobankAdapter = (config: MonobankAdapterConfig): PaymentPor
     createPurchase,
     chargeStoredCard,
     fetchPurchase,
+    listPayments,
     removePurchase,
     forgetStoredCard,
     verifyWebhook: verifier.verify,

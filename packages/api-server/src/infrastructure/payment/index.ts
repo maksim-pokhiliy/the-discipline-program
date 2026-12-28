@@ -9,6 +9,7 @@ export type {
   PurchaseState,
   PurchaseStatus,
   SignedWebhook,
+  StatementEntry,
   StoredCard,
   StoredCardStatus,
 } from "./port";

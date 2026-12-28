@@ -84,6 +84,12 @@ export type PurchaseState = {
   storedCard: StoredCard | null;
   paidWith: PaidWith | null;
   returnedCents: number | null;
+  failureCode: string | null;
+};
+
+export type StatementEntry = {
+  providerRef: string;
+  reference: string | null;
 };
 
 export type SignedWebhook = {
@@ -95,6 +101,7 @@ export type PaymentPort = {
   createPurchase(input: CreatePurchaseInput): Promise<CreatePurchaseResult>;
   chargeStoredCard(input: ChargeStoredCardInput): Promise<ChargeOutcome>;
   fetchPurchase(providerRef: string): Promise<PurchaseState>;
+  listPayments(period: { from: Date; to: Date }): Promise<StatementEntry[]>;
   removePurchase(providerRef: string): Promise<void>;
   forgetStoredCard(cardToken: string): Promise<void>;
   verifyWebhook(webhook: SignedWebhook): Promise<boolean>;

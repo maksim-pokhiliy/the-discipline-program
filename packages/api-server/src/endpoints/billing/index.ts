@@ -2,6 +2,7 @@ import "../../instrumentation/ensure-di";
 
 import { getDefaultPayment, type PaymentPort } from "../../infrastructure/payment";
 
+import { createBillingRunApi } from "./billing-run";
 import { requireCardTokenKey } from "./card-token-cipher";
 import { createBillingPurchaseApi } from "./purchase";
 import { createBillingSubscriptionApi } from "./subscription";
@@ -14,6 +15,8 @@ const getPayment = (): PaymentPort => {
 
   return getDefaultPayment();
 };
+
+export const billingRunApi = createBillingRunApi({ getPayment });
 
 export const billingPurchaseApi = createBillingPurchaseApi({ getPayment });
 

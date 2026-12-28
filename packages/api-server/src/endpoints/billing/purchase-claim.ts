@@ -224,7 +224,9 @@ export const claimPurchase = async (
 type StageMove =
   | { from: "CLAIMED"; to: { stage: "OPEN"; providerRef: string; pageUrl: string } }
   | { from: "CLAIMED"; to: { stage: "UNCONFIRMED" } }
-  | { from: "OPEN"; providerRef: string; to: { stage: "CLOSED" } };
+  | { from: "CLAIMED"; to: { stage: "CLOSED" | "UNCONFIRMED"; failureCode: string } }
+  | { from: "OPEN"; providerRef: string; to: { stage: "CLOSED" } }
+  | { from: "OPEN"; providerRef: string; to: { stage: "UNCONFIRMED"; failureCode: string } };
 
 export const movePurchase = async (
   id: string,
@@ -246,10 +248,11 @@ export const closeOpenPurchase = async (id: string, providerRef: string): Promis
   await movePurchase(id, { from: "OPEN", providerRef, to: { stage: "CLOSED" } });
 };
 
-type PaymentOwner = Pick<Purchase, "id" | "providerRef" | "autoRenew">;
+type PaymentOwner = Pick<Purchase, "id" | "providerRef" | "kind" | "autoRenew">;
 
-export const paymentKindOf = ({ autoRenew }: Pick<Purchase, "autoRenew">): TransactionKind =>
-  autoRenew ? "INITIAL" : "ONE_OFF";
+export const paymentKindOf = ({
+  autoRenew,
+}: Pick<Purchase, "kind" | "autoRenew">): TransactionKind => (autoRenew ? "INITIAL" : "ONE_OFF");
 
 export const findPaymentOf = (
   client: Pick<TxClient, "transaction">,

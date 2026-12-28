@@ -1,11 +1,14 @@
 import { BadGatewayError } from "@repo/errors";
 
 import type {
+  ChargeOutcome,
+  ChargeStoredCardInput,
   CreatePurchaseInput,
   PaymentPort,
   PurchaseState,
   PurchaseStatus,
   SignedWebhook,
+  StatementEntry,
   StoredCard,
 } from "../infrastructure/payment/port";
 
@@ -31,7 +34,12 @@ type Message = {
 };
 
 type PortCall = {
-  method: "createPurchase" | "fetchPurchase" | "removePurchase";
+  method:
+    | "createPurchase"
+    | "chargeStoredCard"
+    | "fetchPurchase"
+    | "listPayments"
+    | "removePurchase";
   subject: string;
 };
 
@@ -39,6 +47,13 @@ type FakePaymentHooks = {
   beforeCreate?: ((input: CreatePurchaseInput, index: number) => Promise<void>) | undefined;
   beforeFetch?: ((invoice: LedgerInvoice, index: number) => Promise<void>) | undefined;
   onRemove?: ((invoice: LedgerInvoice) => Promise<void>) | undefined;
+  beforeCharge?: ((input: ChargeStoredCardInput, index: number) => Promise<void>) | undefined;
+  onCharge?:
+    | ((invoice: LedgerInvoice, index: number) => Promise<Pick<ChargeOutcome, "challengeUrl">>)
+    | undefined;
+  onList?:
+    | ((period: { from: Date; to: Date }, index: number) => Promise<StatementEntry[]>)
+    | undefined;
 };
 
 export type FakePayment = {
@@ -74,6 +89,7 @@ export const invoiceStateOf = ({
   storedCard: null,
   paidWith: null,
   returnedCents: null,
+  failureCode: null,
   ...facts,
 });
 
@@ -206,6 +222,7 @@ export const createFakePayment = (now: () => Date = () => INVOICE_INSTANT): Fake
       await (hooks.onRemove ?? expireWhenUnpaid)(byProviderRef(providerRef));
     },
     chargeStoredCard: async () => outsideThisStep("chargeStoredCard"),
+    listPayments: async () => outsideThisStep("listPayments"),
     forgetStoredCard: async () => outsideThisStep("forgetStoredCard"),
     verifyWebhook: async ({ rawBody, signature }) => signedBodies.get(signature) === rawBody,
     parseWebhook: readTold,

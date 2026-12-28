@@ -137,6 +137,7 @@ const toPurchaseState = (invoice: MonobankInvoice): PurchaseState => ({
   storedCard: invoice.walletData === undefined ? null : toStoredCard(invoice.walletData),
   paidWith: toPaidWith(invoice.paymentInfo),
   returnedCents: toReturnedCents(invoice),
+  failureCode: null,
 });
 
 export const readPurchaseState = (text: string): PurchaseState =>
