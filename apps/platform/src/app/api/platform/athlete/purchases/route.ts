@@ -7,6 +7,8 @@ import {
 
 import { withAthleteAuth } from "@app/lib/server/auth";
 
+export const maxDuration = 300;
+
 export const POST = withAthleteAuth(
   withAuthRateLimit(
     createAuthPostHandler(

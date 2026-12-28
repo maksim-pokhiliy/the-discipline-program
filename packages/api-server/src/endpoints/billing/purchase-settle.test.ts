@@ -171,7 +171,7 @@ describe("a second request by the first read of the earlier invoice", () => {
   });
 
   it.each(REQUESTS)(
-    "marks a paid invoice and refuses %s, then the next one without asking Monobank",
+    "applies a paid invoice and refuses %s once, then opens a page for the next one",
     async (_name, isAutoRenewAsked) => {
       const stand = await createPurchaseStand(ids);
       const { invoice, purchase } = await openPage(stand);
@@ -185,14 +185,14 @@ describe("a second request by the first read of the earlier invoice", () => {
       expect(await readPurchase(purchase.id)).toMatchObject({ stage: "PAID" });
       expect(stand.payment.countCalls("removePurchase")).toBe(0);
 
-      const callsBefore = stand.payment.calls.length;
-
       expect(await startAgain(stand, isAutoRenewAsked)).toMatchObject({
-        kind: "refused",
-        code: "PAYMENT_PROCESSING",
+        kind: "answered",
+        answer: { pageUrl: stand.payment.invoices[1]?.pageUrl },
       });
-      expect(stand.payment.calls).toHaveLength(callsBefore);
-      expect(await listPurchases(stand.buyer.id)).toHaveLength(1);
+      expect(await listPurchases(stand.buyer.id)).toMatchObject([
+        { id: purchase.id, stage: "PAID" },
+        { stage: "OPEN", kind: "EXTENSION" },
+      ]);
     },
   );
 

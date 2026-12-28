@@ -7,6 +7,8 @@ import { MONOBANK_PATH } from "./monobank-wire";
 import type { SignedWebhook } from "./port";
 
 const KEY_REFETCH_MIN_INTERVAL_MS = 60_000;
+const COLD_KEY_FETCH_WINDOW_MS = 60_000;
+const MAX_COLD_KEY_FETCHES = 5;
 const MIN_DER_SIGNATURE_BYTES = 8;
 const MAX_DER_SIGNATURE_BYTES = 72;
 const DER_SEQUENCE_TAG = 0x30;
@@ -40,8 +42,9 @@ type KeyCache = {
 
 type KeyCacheState = {
   key: KeyObject | null;
-  lastFetchStartedAt: number | null;
+  fetchStarts: number[];
   inFlight: Promise<KeyObject> | null;
+  lastFetch: Promise<KeyObject> | null;
 };
 
 const toPem = (value: string): string => {
@@ -100,14 +103,24 @@ const fetchAndDecode = async (fetchKey: () => Promise<string>): Promise<KeyObjec
 };
 
 const createKeyCache = (fetchKey: () => Promise<string>): KeyCache => {
-  const state: KeyCacheState = { key: null, lastFetchStartedAt: null, inFlight: null };
+  const state: KeyCacheState = { key: null, fetchStarts: [], inFlight: null, lastFetch: null };
 
   const load = (): Promise<KeyObject> => {
     if (state.inFlight !== null) {
       return state.inFlight;
     }
 
-    state.lastFetchStartedAt = Date.now();
+    const startedAt = Date.now();
+    const recentStarts = state.fetchStarts.filter(
+      (start) => startedAt - start < COLD_KEY_FETCH_WINDOW_MS,
+    );
+    const isColdLimitReached = state.key === null && recentStarts.length >= MAX_COLD_KEY_FETCHES;
+
+    if (isColdLimitReached && state.lastFetch !== null) {
+      return state.lastFetch;
+    }
+
+    state.fetchStarts = [...recentStarts, startedAt];
     state.inFlight = fetchAndDecode(fetchKey)
       .then((key) => {
         state.key = key;
@@ -117,6 +130,7 @@ const createKeyCache = (fetchKey: () => Promise<string>): KeyCache => {
       .finally(() => {
         state.inFlight = null;
       });
+    state.lastFetch = state.inFlight;
 
     return state.inFlight;
   };
@@ -126,10 +140,9 @@ const createKeyCache = (fetchKey: () => Promise<string>): KeyCache => {
       return true;
     }
 
-    return (
-      state.lastFetchStartedAt !== null &&
-      Date.now() - state.lastFetchStartedAt >= KEY_REFETCH_MIN_INTERVAL_MS
-    );
+    const lastStart = state.fetchStarts.at(-1);
+
+    return lastStart !== undefined && Date.now() - lastStart >= KEY_REFETCH_MIN_INTERVAL_MS;
   };
 
   return { current: () => state.key, load, isRefetchAllowed };

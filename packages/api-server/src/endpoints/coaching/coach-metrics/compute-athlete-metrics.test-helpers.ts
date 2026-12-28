@@ -68,6 +68,7 @@ export const makeEnrollment = (input: EnrollmentInput): WindowedEnrollment => {
     statusChangedAt: EPOCH,
     hidePastBeforeBoarding: false,
     subscriptionId: null,
+    copiedFromPlanId: null,
     createdAt: EPOCH,
     updatedAt: EPOCH,
     deletedAt: null,

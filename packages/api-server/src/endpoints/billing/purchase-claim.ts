@@ -1,10 +1,9 @@
-import { type Prisma, type Purchase, type PurchaseStage } from "@prisma/client";
+import { type Prisma, type Purchase, type Transaction, type TransactionKind } from "@prisma/client";
 
 import { type AlreadyPaidPlan, type StartPurchaseRequest } from "@repo/contracts/billing/purchase";
 import {
   AlreadyCoveredError,
   AlreadySubscribedError,
-  InternalServerError,
   NotForSaleError,
   PaymentProcessingError,
   PurchaseInProgressError,
@@ -15,15 +14,21 @@ import { TX_BUDGET_DEFAULT } from "../../db/transaction-config";
 import { type TxClient } from "../../db/tx";
 import { findOrThrow, handlePrismaError } from "../../utils";
 
-import { priceForSaleSelect, productForSaleSelect, saleDecisionOf } from "./purchase-rules";
+import { type OpenPurchase, readPurchasesInTheWay, toOpenPurchase } from "./purchase-in-the-way";
+import {
+  isFreePrice,
+  priceForSaleSelect,
+  productForSaleSelect,
+  saleDecisionOf,
+} from "./purchase-rules";
 import { subscriptionStateSelect, toSubscriptionState } from "./subscription-now";
 
-const CLAIM_MS = 30_000;
 const MS_PER_SECOND = 1_000;
 
-export const INVOICE_VALIDITY_SECONDS = 3_600;
+export const START_LOCK_WAIT_MS = 4_000;
+export const PAYMENT_LOCK_WAIT_MS = 30_000;
 
-const STAGES_IN_THE_WAY: PurchaseStage[] = ["CLAIMED", "OPEN", "PAID"];
+export const INVOICE_VALIDITY_SECONDS = 3_600;
 
 const TERM_FIELDS = [
   "productId",
@@ -40,11 +45,6 @@ type PurchaseTerms = Pick<Purchase, (typeof TERM_FIELDS)[number]>;
 
 export type ClaimedPurchase = Pick<Purchase, "id" | "userId" | "expiresAt"> &
   PurchaseTerms & { productTitle: string };
-
-export type OpenPurchase = Pick<Purchase, "id" | "expiresAt"> & {
-  providerRef: string;
-  pageUrl: string;
-};
 
 export type ClaimOutcome = { alreadyPaid: AlreadyPaidPlan[] } & (
   | { kind: "claimed"; purchase: ClaimedPurchase }
@@ -69,18 +69,36 @@ const buyerSubscriptionSelect = {
 
 type BuyerSubscription = Prisma.SubscriptionGetPayload<{ select: typeof buyerSubscriptionSelect }>;
 
+type SaleInputs = { price: PriceToBuy; subscriptions: BuyerSubscription[] };
+
 type Sale = { terms: PurchaseTerms; alreadyPaid: AlreadyPaidPlan[] };
 
-const lockAthletePurchases = async (
+export const lockAthletePurchases = async (
   tx: Pick<Prisma.TransactionClient, "$executeRaw">,
   userId: string,
+  waitMs: number,
 ): Promise<void> => {
+  await tx.$executeRaw`SELECT set_config('lock_timeout', ${String(waitMs)}, true)`;
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`billing-purchase:${userId}`}))`;
 };
 
-const decideSale = (
-  price: PriceToBuy,
-  subscriptions: BuyerSubscription[],
+export const readSaleInputs = async (
+  tx: TxClient,
+  userId: string,
+  priceId: string,
+): Promise<SaleInputs> => ({
+  price: await findOrThrow(
+    tx.price.findUnique({ where: { id: priceId }, select: priceToBuySelect }),
+    "Price",
+  ),
+  subscriptions: await tx.subscription.findMany({
+    where: { userId },
+    select: buyerSubscriptionSelect,
+  }),
+});
+
+export const decideSale = (
+  { price, subscriptions }: SaleInputs,
   autoRenew: boolean,
   now: Date,
 ): Sale => {
@@ -105,59 +123,10 @@ const decideSale = (
   }
 };
 
-const readProductsInTheWay = async (
-  tx: TxClient,
-  { productId: boughtProductId, product }: PriceToBuy,
-): Promise<string[]> => {
-  const bindings = await tx.productPlan.findMany({
-    where: { planId: { in: product.plans.map(({ planId }) => planId) } },
-    distinct: ["productId"],
-    select: { productId: true },
-  });
-
-  return [boughtProductId, ...bindings.map(({ productId }) => productId)];
-};
-
-const readPurchasesInTheWay = async (
-  tx: TxClient,
-  userId: string,
-  price: PriceToBuy,
-  now: Date,
-): Promise<Purchase[]> => {
-  const productId = { in: await readProductsInTheWay(tx, price) };
-
-  await tx.purchase.updateMany({
-    where: {
-      userId,
-      productId,
-      stage: "CLAIMED",
-      createdAt: { lte: new Date(now.getTime() - CLAIM_MS) },
-    },
-    data: { stage: "UNCONFIRMED" },
-  });
-
-  return tx.purchase.findMany({
-    where: { userId, productId, stage: { in: STAGES_IN_THE_WAY } },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-  });
-};
-
-const toOpenPurchase = ({ id, expiresAt, providerRef, pageUrl }: Purchase): OpenPurchase => {
-  if (providerRef === null || pageUrl === null) {
-    throw new InternalServerError("An open purchase has no invoice", { id });
-  }
-
-  return { id, expiresAt, providerRef, pageUrl };
-};
-
 const splitOpenInTheWay = (
   inTheWay: Purchase[],
   terms: PurchaseTerms,
 ): { same: OpenPurchase | null; different: OpenPurchase[] } => {
-  if (inTheWay.some(({ stage }) => stage === "PAID")) {
-    throw new PaymentProcessingError();
-  }
-
   if (inTheWay.some(({ stage }) => stage === "CLAIMED")) {
     throw new PurchaseInProgressError();
   }
@@ -170,6 +139,19 @@ const splitOpenInTheWay = (
     same: same === undefined ? null : toOpenPurchase(same),
     different: inTheWay.filter((purchase) => purchase !== same).map(toOpenPurchase),
   };
+};
+
+const hasUndeliveredPayment = async (
+  tx: TxClient,
+  userId: string,
+  productId: string,
+): Promise<boolean> => {
+  const undelivered = await tx.purchase.findFirst({
+    where: { userId, productId, stage: "PAID", deliveredAt: null },
+    select: { id: true },
+  });
+
+  return undelivered !== null;
 };
 
 const insertClaim = (
@@ -194,19 +176,22 @@ const claimInTx = async (
   { priceId, autoRenew }: StartPurchaseRequest,
   now: () => Date,
 ): Promise<ClaimOutcome> => {
-  await lockAthletePurchases(tx, userId);
+  await lockAthletePurchases(tx, userId, START_LOCK_WAIT_MS);
 
   const decidedAt = now();
-  const price = await findOrThrow(
-    tx.price.findUnique({ where: { id: priceId }, select: priceToBuySelect }),
-    "Price",
-  );
-  const subscriptions = await tx.subscription.findMany({
-    where: { userId },
-    select: buyerSubscriptionSelect,
-  });
-  const { terms, alreadyPaid } = decideSale(price, subscriptions, autoRenew, decidedAt);
-  const inTheWay = await readPurchasesInTheWay(tx, userId, price, decidedAt);
+  const inputs = await readSaleInputs(tx, userId, priceId);
+  const { productId, product } = inputs.price;
+
+  if (await hasUndeliveredPayment(tx, userId, productId)) {
+    throw new PaymentProcessingError();
+  }
+
+  if (isFreePrice(inputs.price)) {
+    throw new PurchaseInProgressError();
+  }
+
+  const { terms, alreadyPaid } = decideSale(inputs, autoRenew, decidedAt);
+  const inTheWay = await readPurchasesInTheWay(tx, userId, productId, product.plans, decidedAt);
 
   if (inTheWay.length > 0) {
     return { kind: "open-in-the-way", alreadyPaid, ...splitOpenInTheWay(inTheWay, terms) };
@@ -217,7 +202,7 @@ const claimInTx = async (
   return {
     kind: "claimed",
     alreadyPaid,
-    purchase: { ...purchase, productTitle: price.product.title },
+    purchase: { ...purchase, productTitle: product.title },
   };
 };
 
@@ -239,14 +224,44 @@ export const claimPurchase = async (
 type StageMove =
   | { from: "CLAIMED"; to: { stage: "OPEN"; providerRef: string; pageUrl: string } }
   | { from: "CLAIMED"; to: { stage: "UNCONFIRMED" } }
-  | { from: "OPEN"; to: { stage: "CLOSED" | "PAID" } };
+  | { from: "OPEN"; providerRef: string; to: { stage: "CLOSED" } };
 
-export const movePurchase = async (id: string, { from, to }: StageMove): Promise<boolean> => {
+export const movePurchase = async (
+  id: string,
+  { from, to, ...held }: StageMove,
+): Promise<boolean> => {
   try {
-    const { count } = await prisma.purchase.updateMany({ where: { id, stage: from }, data: to });
+    const { count } = await prisma.purchase.updateMany({
+      where: { id, stage: from, ...held },
+      data: to,
+    });
 
     return count === 1;
   } catch (error) {
     return handlePrismaError(error, { entity: "Purchase" });
   }
 };
+
+export const closeOpenPurchase = async (id: string, providerRef: string): Promise<void> => {
+  await movePurchase(id, { from: "OPEN", providerRef, to: { stage: "CLOSED" } });
+};
+
+type PaymentOwner = Pick<Purchase, "id" | "providerRef" | "autoRenew">;
+
+export const paymentKindOf = ({ autoRenew }: Pick<Purchase, "autoRenew">): TransactionKind =>
+  autoRenew ? "INITIAL" : "ONE_OFF";
+
+export const findPaymentOf = (
+  client: Pick<TxClient, "transaction">,
+  purchase: PaymentOwner,
+): Promise<Transaction | null> =>
+  client.transaction.findFirst({
+    where:
+      purchase.providerRef === null
+        ? { provider: "FREE", providerTxId: purchase.id, kind: "ONE_OFF" }
+        : {
+            provider: "MONOBANK",
+            providerTxId: purchase.providerRef,
+            kind: paymentKindOf(purchase),
+          },
+  });

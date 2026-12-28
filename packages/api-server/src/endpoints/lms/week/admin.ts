@@ -16,44 +16,17 @@ import { prisma } from "../../../db/client";
 import { mapToDaySlot, mapToPopulatedWeek, mapToWeek } from "../../../mappers/lms";
 import { handlePrismaError, marshalNullableJson, retryOnP2034 } from "../../../utils";
 import {
+  cloneWeekDays,
   DAY_OF_WEEK_TO_PRISMA,
-  deepCloneSessionsInto,
   resolveWeekStartDate,
   SCHEMA_BODY_INCLUDE,
-  SESSION_SUBTREE_INCLUDE,
-  type TxClient,
+  type SourceWeek,
+  WEEK_SUBTREE_INCLUDE,
 } from "../_shared";
 import { assertPlanWritable } from "../schema/create-steps";
 
-const WEEK_SUBTREE_INCLUDE = {
-  days: {
-    include: {
-      label: true,
-      sessions: { orderBy: { order: "asc" }, include: SESSION_SUBTREE_INCLUDE },
-    },
-  },
-} satisfies Prisma.WeekInclude;
-
-type SourceWeek = Prisma.WeekGetPayload<{ include: typeof WEEK_SUBTREE_INCLUDE }>;
-type SourceDay = SourceWeek["days"][number];
-
 const isEmptySource = (source: SourceWeek): boolean =>
   source.days.length === 0 || source.days.every((day) => day.sessions.length === 0);
-
-const cloneWeekDays = async (tx: TxClient, weekId: string, days: SourceDay[]): Promise<void> => {
-  for (const srcDay of days) {
-    const newDay = await tx.day.create({
-      data: {
-        weekId,
-        dayOfWeek: srcDay.dayOfWeek,
-        labelId: srcDay.labelId,
-        notes: marshalNullableJson(srcDay.notes),
-      },
-    });
-
-    await deepCloneSessionsInto(tx, srcDay.sessions, newDay.id);
-  }
-};
 
 export const lmsWeekApi = {
   getByPlanAndDate: async (

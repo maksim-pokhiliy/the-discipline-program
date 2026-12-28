@@ -3,6 +3,7 @@ import { type Purchase, type User } from "@prisma/client";
 import { type StartPurchaseResponse } from "@repo/contracts/billing/purchase";
 
 import { type BillingPurchaseApi, createBillingPurchaseApi } from "../endpoints/billing/purchase";
+import { type BillingWebhookApi, createBillingWebhookApi } from "../endpoints/billing/webhook";
 
 import { type BillingFixtureIds, createTrackedBuyer } from "./billing-helpers";
 import { type Clock, createClock } from "./concurrency";
@@ -15,8 +16,14 @@ export const MS_PER_MINUTE = 60_000;
 export const MS_PER_HOUR = 3_600_000;
 export const MS_PER_DAY = 86_400_000;
 
+const INVOICE_LIFE_MARGIN_MS = 30 * MS_PER_SECOND;
+
+export const endOfLifeOf = ({ expiresAt }: Pick<Purchase, "expiresAt">): Date =>
+  new Date(expiresAt.getTime() + INVOICE_LIFE_MARGIN_MS);
+
 export type PurchaseStand = {
   api: BillingPurchaseApi;
+  webhook: BillingWebhookApi;
   payment: FakePayment;
   clock: Clock;
   buyer: User;
@@ -27,11 +34,13 @@ export const createPurchaseStand = async (
   ids: BillingFixtureIds,
   onSale?: ProductOnSale,
 ): Promise<PurchaseStand> => {
-  const payment = createFakePayment();
   const clock = createClock(PURCHASE_NOW);
+  const payment = createFakePayment(clock.now);
+  const deps = { getPayment: () => payment.port, now: clock.now };
 
   return {
-    api: createBillingPurchaseApi({ getPayment: () => payment.port, now: clock.now }),
+    api: createBillingPurchaseApi(deps),
+    webhook: createBillingWebhookApi(deps),
     payment,
     clock,
     buyer: await createTrackedBuyer(ids),

@@ -3,7 +3,7 @@ import { z } from "zod";
 
 export const billingEnv = createEnv({
   server: {
-    BILLING_ENCRYPTION_KEY: z.string().length(44),
+    BILLING_ENCRYPTION_KEY: z.string().length(44).optional(),
   },
   client: {},
   experimental__runtimeEnv: {},

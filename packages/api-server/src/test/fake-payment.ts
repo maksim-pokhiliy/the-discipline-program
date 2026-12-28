@@ -1,19 +1,33 @@
+import { BadGatewayError } from "@repo/errors";
+
 import type {
   CreatePurchaseInput,
   PaymentPort,
   PurchaseState,
   PurchaseStatus,
+  SignedWebhook,
+  StoredCard,
 } from "../infrastructure/payment/port";
+
+import { toWireBody } from "./fake-payment-wire";
 
 const PAGE_ORIGIN = "https://pay.monobank.test";
 const INVOICE_INSTANT = new Date("2027-01-01T00:00:00.000Z");
 const REMOVABLE_STATUSES: ReadonlySet<PurchaseStatus> = new Set(["AWAITING_PAYMENT", "FAILED"]);
+
+export type InvoiceFacts = Partial<Omit<PurchaseState, "status">>;
 
 export type LedgerInvoice = {
   providerRef: string;
   pageUrl: string;
   input: CreatePurchaseInput;
   status: PurchaseStatus;
+  facts?: InvoiceFacts | undefined;
+};
+
+type Message = {
+  told?: Partial<PurchaseState> | undefined;
+  extra?: Record<string, unknown> | undefined;
 };
 
 type PortCall = {
@@ -32,8 +46,11 @@ export type FakePayment = {
   calls: PortCall[];
   invoices: LedgerInvoice[];
   hooks: FakePaymentHooks;
+  addInvoice: (input: CreatePurchaseInput) => LedgerInvoice;
+  sign: (rawBody: string) => SignedWebhook;
+  tell: (invoice: LedgerInvoice, message?: Message) => SignedWebhook;
   countCalls: (method: PortCall["method"]) => number;
-  invoiceAt: (pageUrl: string) => LedgerInvoice;
+  invoiceAt: (pageUrl: string | null) => LedgerInvoice;
   invoiceFor: (reference: string) => LedgerInvoice;
 };
 
@@ -41,7 +58,12 @@ const outsideThisStep = (method: string): never => {
   throw new Error(`a purchase must not call ${method}`);
 };
 
-const stateOf = ({ providerRef, input, status }: LedgerInvoice): PurchaseState => ({
+export const invoiceStateOf = ({
+  providerRef,
+  input,
+  status,
+  facts,
+}: LedgerInvoice): PurchaseState => ({
   providerRef,
   status,
   amountCents: input.amountCents,
@@ -51,7 +73,27 @@ const stateOf = ({ providerRef, input, status }: LedgerInvoice): PurchaseState =
   modifiedAt: INVOICE_INSTANT,
   storedCard: null,
   paidWith: null,
+  returnedCents: null,
+  ...facts,
 });
+
+export const payInvoice = (
+  invoice: LedgerInvoice,
+  paidAt: Date,
+  storedCard: StoredCard | null = null,
+): void => {
+  invoice.status = "SUCCEEDED";
+  invoice.facts = { ...invoice.facts, modifiedAt: paidAt, storedCard, returnedCents: 0 };
+};
+
+export const refundInvoice = (
+  invoice: LedgerInvoice,
+  refundedAt: Date,
+  returnedCents = invoice.input.amountCents,
+): void => {
+  invoice.status = returnedCents === invoice.input.amountCents ? "REFUNDED" : "SUCCEEDED";
+  invoice.facts = { ...invoice.facts, modifiedAt: refundedAt, returnedCents };
+};
 
 const expireWhenUnpaid = async (invoice: LedgerInvoice): Promise<void> => {
   if (REMOVABLE_STATUSES.has(invoice.status)) {
@@ -73,9 +115,11 @@ const findInvoice = (
   return invoice;
 };
 
-export const createFakePayment = (): FakePayment => {
+export const createFakePayment = (now: () => Date = () => INVOICE_INSTANT): FakePayment => {
   const calls: PortCall[] = [];
   const invoices: LedgerInvoice[] = [];
+  const signedBodies = new Map<string, string>();
+  const toldStates = new Map<string, PurchaseState>();
   const hooks: FakePaymentHooks = {};
 
   const countCalls = (method: PortCall["method"]): number =>
@@ -96,16 +140,56 @@ export const createFakePayment = (): FakePayment => {
       (invoice) => invoice.providerRef === providerRef,
     );
 
+  const addInvoice = (input: CreatePurchaseInput): LedgerInvoice => {
+    const providerRef = `test-invoice-${crypto.randomUUID()}`;
+    const openedAt = now();
+    const invoice: LedgerInvoice = {
+      providerRef,
+      pageUrl: `${PAGE_ORIGIN}/${providerRef}`,
+      input,
+      status: "AWAITING_PAYMENT",
+      facts: { createdAt: openedAt, modifiedAt: openedAt },
+    };
+
+    invoices.push(invoice);
+
+    return invoice;
+  };
+
+  const sign = (rawBody: string): SignedWebhook => {
+    const signature = `test-signature-${crypto.randomUUID()}`;
+
+    signedBodies.set(signature, rawBody);
+
+    return { rawBody, signature };
+  };
+
+  const tell = (invoice: LedgerInvoice, { told, extra }: Message = {}): SignedWebhook => {
+    const state = { ...invoiceStateOf(invoice), ...told };
+    const message = sign(JSON.stringify({ ...toWireBody(state), ...extra }));
+
+    toldStates.set(message.rawBody, state);
+
+    return message;
+  };
+
+  const readTold = (rawBody: string): PurchaseState => {
+    const state = toldStates.get(rawBody);
+
+    if (state === undefined) {
+      throw new BadGatewayError("monobank sent an invoice we cannot read");
+    }
+
+    return state;
+  };
+
   const port: PaymentPort = {
     createPurchase: async (input) => {
       const index = record("createPurchase", input.reference);
 
       await hooks.beforeCreate?.(input, index);
 
-      const providerRef = `test-invoice-${crypto.randomUUID()}`;
-      const pageUrl = `${PAGE_ORIGIN}/${providerRef}`;
-
-      invoices.push({ providerRef, pageUrl, input, status: "AWAITING_PAYMENT" });
+      const { providerRef, pageUrl } = addInvoice(input);
 
       return { providerRef, redirectUrl: pageUrl };
     },
@@ -115,7 +199,7 @@ export const createFakePayment = (): FakePayment => {
 
       await hooks.beforeFetch?.(invoice, index);
 
-      return stateOf(invoice);
+      return invoiceStateOf(invoice);
     },
     removePurchase: async (providerRef) => {
       record("removePurchase", providerRef);
@@ -123,8 +207,8 @@ export const createFakePayment = (): FakePayment => {
     },
     chargeStoredCard: async () => outsideThisStep("chargeStoredCard"),
     forgetStoredCard: async () => outsideThisStep("forgetStoredCard"),
-    verifyWebhook: async () => outsideThisStep("verifyWebhook"),
-    parseWebhook: () => outsideThisStep("parseWebhook"),
+    verifyWebhook: async ({ rawBody, signature }) => signedBodies.get(signature) === rawBody,
+    parseWebhook: readTold,
   };
 
   return {
@@ -132,6 +216,9 @@ export const createFakePayment = (): FakePayment => {
     calls,
     invoices,
     hooks,
+    addInvoice,
+    sign,
+    tell,
     countCalls,
     invoiceAt: (pageUrl) =>
       findInvoice(invoices, `the page ${pageUrl}`, (invoice) => invoice.pageUrl === pageUrl),
@@ -146,8 +233,8 @@ export const createFakePayment = (): FakePayment => {
 
 export const payablePagesHandedOut = (
   payment: FakePayment,
-  answers: { pageUrl: string }[],
+  answers: { pageUrl: string | null }[],
 ): string[] =>
-  [...new Set(answers.map(({ pageUrl }) => pageUrl))].filter(
+  [...new Set(answers.flatMap(({ pageUrl }) => pageUrl ?? []))].filter(
     (pageUrl) => payment.invoiceAt(pageUrl).status === "AWAITING_PAYMENT",
   );

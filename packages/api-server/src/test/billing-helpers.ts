@@ -175,13 +175,30 @@ export const createTrackedWebhookEvent = (
 ): Promise<BillingWebhookEvent> =>
   trackFixture(ids.webhookEventIds, createTestWebhookEvent(overrides));
 
+const readPersonalCopyIds = async (athleteIds: string[]): Promise<string[]> => {
+  const enrollments = await cleanupRaw.planEnrollment.findMany({
+    where: { athleteId: { in: athleteIds }, copiedFromPlanId: { not: null } },
+    distinct: ["planId"],
+    select: { planId: true },
+  });
+
+  return enrollments.map(({ planId }) => planId);
+};
+
 export const cleanupBillingFixtures = async (ids: BillingFixtureIds): Promise<void> => {
-  await cleanupRaw.transaction.deleteMany({ where: { userId: { in: ids.buyerIds } } });
-  await cleanupRaw.subscription.deleteMany({ where: { userId: { in: ids.buyerIds } } });
-  await cleanupRaw.purchase.deleteMany({ where: { userId: { in: ids.buyerIds } } });
-  await cleanupRaw.user.deleteMany({ where: { id: { in: ids.buyerIds } } });
+  const ofBuyers = { in: ids.buyerIds };
+  const planIds = [...ids.planIds, ...(await readPersonalCopyIds(ids.buyerIds))];
+
+  await cleanupRaw.billingWebhookEvent.deleteMany({
+    where: { OR: [{ id: { in: ids.webhookEventIds } }, { purchase: { userId: ofBuyers } }] },
+  });
+  await cleanupRaw.planEnrollment.deleteMany({ where: { athleteId: ofBuyers } });
+  await cleanupRaw.coachAthleteAssignment.deleteMany({ where: { athleteId: ofBuyers } });
+  await cleanupRaw.transaction.deleteMany({ where: { userId: ofBuyers } });
+  await cleanupRaw.subscription.deleteMany({ where: { userId: ofBuyers } });
+  await cleanupRaw.purchase.deleteMany({ where: { userId: ofBuyers } });
+  await cleanupRaw.trainingPlan.deleteMany({ where: { id: { in: planIds } } });
+  await cleanupRaw.user.deleteMany({ where: { id: ofBuyers } });
   await cleanupRaw.product.deleteMany({ where: { id: { in: ids.productIds } } });
-  await cleanupRaw.trainingPlan.deleteMany({ where: { id: { in: ids.planIds } } });
   await cleanupRaw.user.deleteMany({ where: { id: { in: ids.planCreatorIds } } });
-  await cleanupRaw.billingWebhookEvent.deleteMany({ where: { id: { in: ids.webhookEventIds } } });
 };

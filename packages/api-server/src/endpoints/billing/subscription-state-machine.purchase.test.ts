@@ -51,8 +51,14 @@ const FORMS: [formName: string, autoRenew: boolean][] = [
   ["the one-period form", false],
 ];
 
-const purchase = (periodStart: Date, periodEnd: Date, autoRenew: boolean): SubscriptionEvent => ({
+const purchase = (
+  periodStart: Date,
+  periodEnd: Date,
+  autoRenew: boolean,
+  paidAt: Date = periodStart,
+): SubscriptionEvent => ({
   kind: "purchase-paid",
+  paidAt,
   periodStart,
   periodEnd,
   autoRenew,
@@ -106,6 +112,7 @@ type TableCell = [cellName: string, state: SubscriptionState, periodStart: Date,
 const stale: ExpectedOf = () => refused("STALE");
 const unapplied: ExpectedOf = () => refused("UNAPPLIED_PAYMENT");
 const extended: ExpectedOf = (_start, autoRenew) => activeFor(PERIOD_START, PAID_END, autoRenew);
+const extendedRenewing: ExpectedOf = () => activeFor(PERIOD_START, PAID_END, true);
 const newPeriod: ExpectedOf = (start, autoRenew) => activeFor(start, PAID_END, autoRenew);
 
 const JUST_BEFORE = at(PERIOD_END, -1);
@@ -123,13 +130,13 @@ const CHANGED_CELLS: TableCell[] = [
     stale,
   ],
   ["expired, a millisecond before its period's end", EXPIRED, JUST_BEFORE, stale],
+  ["auto-renewing, at its end", RENEWING, PERIOD_END, extendedRenewing],
   ["not renewing, at its end", ONE_OFF, PERIOD_END, extended],
   ["cancelled, at its end", CANCELED, PERIOD_END, extended],
   ["in the grace, at its period's end", PAST_DUE, PERIOD_END, newPeriod],
 ];
 
 const KEPT_CELLS: TableCell[] = [
-  ["auto-renewing, at its end", RENEWING, PERIOD_END, unapplied],
   ["auto-renewing, a millisecond after its end", RENEWING, JUST_AFTER, unapplied],
   ["auto-renewing, long after its end", RENEWING, at(PAID_END, -1), unapplied],
   ["not renewing, a millisecond after its end", ONE_OFF, JUST_AFTER, unapplied],
@@ -262,7 +269,7 @@ describe("a paid purchase and the state it is given", () => {
 type BrokenEvent = [name: string, event: SubscriptionEvent];
 
 const BROKEN_EVENTS: BrokenEvent[] = [
-  ["a purchase without a start", purchase(INVALID_DATE, PAID_END, false)],
+  ["a purchase without a start", purchase(INVALID_DATE, PAID_END, false, PERIOD_END)],
   ["a purchase without an end", purchase(PERIOD_END, INVALID_DATE, false)],
   ["a purchase that ends at its start", purchase(LONG_AFTER, LONG_AFTER, false)],
   ["a purchase that ends before its start", purchase(LONG_AFTER, at(LONG_AFTER, -1), false)],

@@ -134,19 +134,43 @@ describe("a page that is handed back", () => {
 });
 
 describe("a paid purchase and a claim in the way at once", () => {
-  it("answer that the payment is being processed", async () => {
+  it("answer by the claim alone, for a paid purchase is not in the way", async () => {
     const stand = await createPurchaseStand(ids);
     const { buyer, onSale, payment } = stand;
     const overlapping = await createProductOnSale(ids, { plans: onSale.plans });
 
     await createTestPurchase(buyer.id, overlapping, PURCHASE_NOW);
-    await createTestPurchase(buyer.id, onSale, PURCHASE_NOW, { stage: PurchaseStage.PAID });
+    await createTestPurchase(buyer.id, onSale, PURCHASE_NOW, {
+      stage: PurchaseStage.PAID,
+      deliveredAt: PURCHASE_NOW,
+    });
 
     expect(await start(stand, false)).toMatchObject({
       kind: "refused",
-      code: "PAYMENT_PROCESSING",
+      code: "PURCHASE_IN_PROGRESS",
     });
     expect(payment.calls).toEqual([]);
+  });
+});
+
+describe("a claim on another product that shares a plan", () => {
+  it("is not in the way once its 30 seconds are over", async () => {
+    const stand = await createPurchaseStand(ids);
+    const { buyer, onSale, payment } = stand;
+    const dead = await createTestPurchase(
+      buyer.id,
+      await createProductOnSale(ids, { plans: onSale.plans }),
+      new Date(PURCHASE_NOW.getTime() - 30 * MS_PER_SECOND),
+    );
+
+    expect(await start(stand, false)).toMatchObject({
+      kind: "answered",
+      answer: { pageUrl: payment.invoices[0]?.pageUrl },
+    });
+    expect(await listPurchases(buyer.id)).toMatchObject([
+      { id: dead.id, stage: "UNCONFIRMED" },
+      { productId: onSale.product.id, stage: "OPEN" },
+    ]);
   });
 });
 

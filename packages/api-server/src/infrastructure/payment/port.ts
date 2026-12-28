@@ -83,6 +83,7 @@ export type PurchaseState = {
   modifiedAt: Date;
   storedCard: StoredCard | null;
   paidWith: PaidWith | null;
+  returnedCents: number | null;
 };
 
 export type SignedWebhook = {

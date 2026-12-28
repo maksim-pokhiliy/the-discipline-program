@@ -11,9 +11,9 @@ export type SaleRefusal =
   | "NO_PLAN"
   | "PLAN_NOT_DELIVERABLE"
   | "PRICE_INACTIVE"
-  | "AMOUNT_NOT_POSITIVE"
   | "CURRENCY_NOT_SUPPORTED"
-  | "AUTO_RENEW_NOT_OFFERED";
+  | "AUTO_RENEW_NOT_OFFERED"
+  | "FREE_ALREADY_USED";
 
 export type PriceForSale = Prisma.PriceGetPayload<{
   select: {
@@ -121,6 +121,9 @@ const isDeliverable = ({ delivery, plan }: BoundPlan): boolean => {
   }
 };
 
+export const isFreePrice = ({ amountCents }: Pick<PriceForSale, "amountCents">): boolean =>
+  amountCents === 0;
+
 export const saleRefusalOf = (price: PriceForSale, autoRenew: boolean): SaleRefusal | null => {
   const { product } = price;
 
@@ -140,15 +143,13 @@ export const saleRefusalOf = (price: PriceForSale, autoRenew: boolean): SaleRefu
     return "PRICE_INACTIVE";
   }
 
-  if (price.amountCents <= 0) {
-    return "AMOUNT_NOT_POSITIVE";
-  }
-
   if (price.currency !== "UAH") {
     return "CURRENCY_NOT_SUPPORTED";
   }
 
-  return autoRenew && !price.autoRenew ? "AUTO_RENEW_NOT_OFFERED" : null;
+  const isAutoRenewOffered = price.autoRenew && !isFreePrice(price);
+
+  return autoRenew && !isAutoRenewOffered ? "AUTO_RENEW_NOT_OFFERED" : null;
 };
 
 export const findAlreadyPaidPlans = (
@@ -190,6 +191,10 @@ export const saleDecisionOf = (
 
   if (purchaseKind === null) {
     return { kind: "already-subscribed" };
+  }
+
+  if (ownState !== null && isFreePrice(price)) {
+    return { kind: "not-for-sale", reason: "FREE_ALREADY_USED" };
   }
 
   const reason = saleRefusalOf(price, autoRenew);
