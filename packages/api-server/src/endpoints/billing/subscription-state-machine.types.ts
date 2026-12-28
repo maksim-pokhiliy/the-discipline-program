@@ -26,6 +26,13 @@ export type SubscriptionEvent =
   | { kind: "cancel-requested"; canceledAt: Date }
   | { kind: "period-ended"; now: Date };
 
+export type EventOf<Kind extends SubscriptionEvent["kind"]> = Extract<
+  SubscriptionEvent,
+  { kind: Kind }
+>;
+
+export type PaidPeriod = { periodStart: Date; periodEnd: Date };
+
 export type SubscriptionRefusal = "NO_TRANSITION" | "STALE" | "NOT_DUE" | "UNAPPLIED_PAYMENT";
 
 export type SubscriptionTransition =
