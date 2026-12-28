@@ -1,0 +1,108 @@
+import { BadGatewayError, PaymentProcessingError } from "@repo/errors";
+
+import { reportBillingProblem } from "./billing-report";
+import { applyInvoiceState, isOutage, type SettlementDeps } from "./payment-settlement";
+import { closeOpenPurchase } from "./purchase-claim";
+import { type OpenPurchase } from "./purchase-in-the-way";
+import { type SettledInvoice, settleInvoice } from "./purchase-invoice";
+
+type PagesInTheWay = { same: OpenPurchase | null; different: OpenPurchase[] };
+
+type PageProblem = { purchaseId: string; error: unknown };
+
+type PageOutcome =
+  | { kind: "PAYABLE" | "SETTLED" }
+  | { kind: "PROBLEM"; error: unknown; isLastRead: boolean };
+
+const applyMovedMoney = async (
+  deps: SettlementDeps,
+  { id }: OpenPurchase,
+  { state }: SettledInvoice,
+): Promise<void> => {
+  const outcome = await applyInvoiceState(deps, id, state);
+
+  if (outcome === "APPLIED" || outcome === "INVOICE_MISMATCH") {
+    throw new PaymentProcessingError();
+  }
+};
+
+const applyFate = async (
+  deps: SettlementDeps,
+  page: OpenPurchase,
+  invoice: SettledInvoice,
+): Promise<"PAYABLE" | "SETTLED"> => {
+  const { fate, state } = invoice;
+
+  switch (fate) {
+    case "PAYABLE":
+      return fate;
+    case "DEAD":
+      if (state.status === "REFUNDED") {
+        await applyMovedMoney(deps, page, invoice);
+      } else {
+        await closeOpenPurchase(page.id, page.providerRef);
+      }
+
+      return "SETTLED";
+    case "PAID":
+      await applyMovedMoney(deps, page, invoice);
+
+      return "SETTLED";
+    case "BEING_PAID":
+      throw new PaymentProcessingError();
+    case "NOT_CLOSED":
+      throw new BadGatewayError("monobank did not close the earlier invoice", { id: page.id });
+  }
+};
+
+const settlePage = async (
+  deps: SettlementDeps,
+  page: OpenPurchase,
+  isSameRequest: boolean,
+): Promise<PageOutcome> => {
+  let invoice: SettledInvoice;
+
+  try {
+    invoice = await settleInvoice(deps.payment, page, isSameRequest, deps.now);
+  } catch (error) {
+    return { kind: "PROBLEM", error, isLastRead: isOutage(error) };
+  }
+
+  try {
+    return { kind: await applyFate(deps, page, invoice) };
+  } catch (error) {
+    return { kind: "PROBLEM", error, isLastRead: false };
+  }
+};
+
+export const settlePages = async (
+  deps: SettlementDeps,
+  { same, different }: PagesInTheWay,
+): Promise<{ isSamePayable: boolean; problems: PageProblem[] }> => {
+  const problems: PageProblem[] = [];
+  let isSamePayable = false;
+
+  for (const page of same === null ? different : [...different, same]) {
+    const outcome = await settlePage(deps, page, page === same);
+
+    if (outcome.kind !== "PROBLEM") {
+      isSamePayable ||= outcome.kind === "PAYABLE";
+      continue;
+    }
+
+    const { error, isLastRead } = outcome;
+    const purchaseId = page.id;
+
+    problems.push({ purchaseId, error });
+
+    if (!(error instanceof PaymentProcessingError)) {
+      reportBillingProblem("billing.recovery.failed", { purchaseId }, error);
+    }
+
+    if (isLastRead) {
+      break;
+    }
+  }
+
+  return { isSamePayable, problems };
+};

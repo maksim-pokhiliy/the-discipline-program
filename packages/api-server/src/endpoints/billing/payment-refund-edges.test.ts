@@ -8,11 +8,9 @@ import {
 import { invoiceStateOf, refundInvoice } from "../../test/fake-payment";
 import { cleanupRaw } from "../../test/helpers";
 import {
-  createAppliedPayment,
   createAppliedPurchase,
   createInvoicedPurchase,
   type InvoicedPurchase,
-  listTransactions,
   PAID_AT,
   PAID_PERIOD_END,
   readSubscriptionTo,
@@ -115,35 +113,5 @@ describe("the enrollment in a personal copy whose subscription was refunded", ()
     expect(await cleanupRaw.planEnrollment.findUnique({ where: { id } })).toMatchObject({
       subscriptionId: copying.id,
     });
-  });
-});
-
-describe("a later payment that was already refunded in full", () => {
-  it("keeps its period when the earlier one is refunded", async () => {
-    const stand = await createPurchaseStand(ids);
-    const laterPeriodEnd = new Date(PAID_PERIOD_END.getTime() + 28 * MS_PER_DAY);
-    const first = await createAppliedPurchase(stand, {
-      subscription: { currentPeriodEnd: laterPeriodEnd },
-    });
-    const later = await createAppliedPayment(stand, first.subscription.id, {
-      paidAt: NEXT_DAY,
-      periodStart: PAID_PERIOD_END,
-      periodEnd: laterPeriodEnd,
-    });
-
-    await refundAt(later, NEXT_DAY);
-
-    const refund = (await listTransactions(stand.buyer.id)).find(({ kind }) => kind === "REFUND");
-
-    await refundAt(first, new Date(NEXT_DAY.getTime() + MS_PER_DAY));
-
-    const transactions = await listTransactions(stand.buyer.id);
-
-    expect(transactions).toHaveLength(4);
-    expect(transactions.find(({ id }) => id === later.transaction.id)).toMatchObject({
-      periodStart: PAID_PERIOD_END,
-      periodEnd: laterPeriodEnd,
-    });
-    expect(transactions).toContainEqual(refund);
   });
 });

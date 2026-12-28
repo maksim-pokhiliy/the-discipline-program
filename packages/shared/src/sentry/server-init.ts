@@ -5,6 +5,7 @@ const isProduction = process.env.NODE_ENV === "production";
 const MONOBANK_API_PATH = "/api/merchant/";
 const BILLING_WEBHOOK_PATH = "/api/billing/monobank/";
 const REQUEST_HEADER_ATTRIBUTE = "http.request.header.";
+const QUERY_OF_ADDRESS = /\?.*$/;
 const ADDRESS_OUTSIDE_MONOBANK_API = new RegExp(`^(?!.*${MONOBANK_API_PATH})`);
 
 const dropMonobankBreadcrumb = (breadcrumb: Sentry.Breadcrumb): Sentry.Breadcrumb | null => {
@@ -30,6 +31,10 @@ const dropBillingWebhookRequest = <Event extends Sentry.Event>(event: Event): Ev
   delete event.request?.cookies;
   delete event.request?.headers;
   delete event.request?.query_string;
+
+  if (event.request?.url !== undefined) {
+    event.request.url = event.request.url.replace(QUERY_OF_ADDRESS, "");
+  }
 
   const trace = event.contexts?.trace;
 

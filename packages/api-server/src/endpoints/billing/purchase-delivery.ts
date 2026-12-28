@@ -11,22 +11,23 @@ import { logger } from "@repo/shared";
 import { prisma } from "../../db/client";
 import { TX_BUDGET_BULK } from "../../db/transaction-config";
 import { type TxClient } from "../../db/tx";
-import { findOrThrow, handlePrismaError } from "../../utils";
+import { findOrThrow } from "../../utils";
 import { assignAthleteToCoach } from "../iam/assignment-sync";
-import { boardAthlete, findPersonalCopy } from "../lms/plan-enrollment";
+import { boardAthlete, findPersonalCopy, reactivateCopy } from "../lms/plan-enrollment";
 import { copyPlanForAthlete } from "../lms/training-plan";
 
-import { reportBillingProblem } from "./billing-report";
+import { reportBillingProblem, throwServerError } from "./billing-report";
 import { kyivDateOf } from "./kyiv-calendar";
 import { isEndingLater } from "./paid-period";
-import { findPaymentOf, lockAthletePurchases } from "./purchase-claim";
+import { findPaymentOf, lockAthletePurchases, PAYMENT_LOCK_WAIT_MS } from "./purchase-claim";
 import { subscriptionStateSelect, toSubscriptionState } from "./subscription-now";
 
 export type UndeliveredReason =
   | "PLAN_DELETED"
   | "PLAN_NOT_ACTIVE"
   | "PRODUCT_WITHOUT_PLANS"
-  | "COACH_PROFILE_MISSING";
+  | "COACH_PROFILE_MISSING"
+  | "ATHLETE_DELETED";
 
 type Gap = { planId: string | null; reason: UndeliveredReason };
 
@@ -49,7 +50,7 @@ const purchaseToDeliverSelect = {
   providerRef: true,
   autoRenew: true,
   deliveredAt: true,
-  user: { select: { id: true, name: true } },
+  user: { select: { id: true, name: true, deletedAt: true } },
   product: {
     select: {
       plans: {
@@ -104,13 +105,6 @@ const joinPlan = async (
   }
 
   return deletedAt === null ? "PLAN_NOT_ACTIVE" : "PLAN_DELETED";
-};
-
-const reactivateCopy = async (tx: TxClient, planId: string): Promise<void> => {
-  await tx.trainingPlan.updateMany({
-    where: { id: planId, status: "ARCHIVED", deletedAt: null },
-    data: { status: "ACTIVE" },
-  });
 };
 
 const copyPlan = async (
@@ -203,6 +197,26 @@ const readDelivery = async (
   };
 };
 
+const deliverProgram = async (
+  tx: TxClient,
+  purchase: PurchaseToDeliver,
+  now: Date,
+): Promise<Gap[]> => {
+  if (purchase.user.deletedAt !== null) {
+    return [{ planId: null, reason: "ATHLETE_DELETED" }];
+  }
+
+  const { plans } = purchase.product;
+  const delivery = await readDelivery(tx, purchase, now);
+  const gaps: Gap[] = plans.length === 0 ? [{ planId: null, reason: "PRODUCT_WITHOUT_PLANS" }] : [];
+
+  for (const bound of plans) {
+    gaps.push(...(await deliverPlan(tx, delivery, bound)));
+  }
+
+  return gaps;
+};
+
 const deliverInTx = async (
   tx: TxClient,
   purchaseId: string,
@@ -214,7 +228,7 @@ const deliverInTx = async (
     "Purchase",
   );
 
-  await lockAthletePurchases(tx, userId);
+  await lockAthletePurchases(tx, userId, PAYMENT_LOCK_WAIT_MS);
 
   const purchase = await findOrThrow(
     tx.purchase.findUnique({ where, select: purchaseToDeliverSelect }),
@@ -225,18 +239,11 @@ const deliverInTx = async (
     return null;
   }
 
-  const { productId, product } = purchase;
-  const delivery = await readDelivery(tx, purchase, now);
-  const gaps: Gap[] =
-    product.plans.length === 0 ? [{ planId: null, reason: "PRODUCT_WITHOUT_PLANS" }] : [];
-
-  for (const bound of product.plans) {
-    gaps.push(...(await deliverPlan(tx, delivery, bound)));
-  }
+  const gaps = await deliverProgram(tx, purchase, now);
 
   await tx.purchase.update({ where, data: { deliveredAt: now } });
 
-  return { productId, gaps };
+  return { productId: purchase.productId, gaps };
 };
 
 const reportGaps = (purchaseId: string, { productId, gaps }: DeliveredPurchase): void => {
@@ -267,6 +274,6 @@ export const deliverPurchase = async (purchaseId: string, now: Date): Promise<vo
       reportGaps(purchaseId, delivered);
     }
   } catch (error) {
-    handlePrismaError(error, { entity: "Purchase delivery" });
+    throwServerError(error, "Purchase delivery");
   }
 };

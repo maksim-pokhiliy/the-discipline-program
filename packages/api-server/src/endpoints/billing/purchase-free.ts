@@ -1,18 +1,26 @@
+import { type Purchase } from "@prisma/client";
+
 import {
   type AlreadyPaidPlan,
   type StartPurchaseRequest,
   type StartPurchaseResponse,
 } from "@repo/contracts/billing/purchase";
 import { periodSchema } from "@repo/contracts/common";
-import { PurchaseInProgressError } from "@repo/errors";
+import { AppError, PurchaseInProgressError } from "@repo/errors";
 
 import { prisma } from "../../db/client";
 import { TX_BUDGET_DEFAULT } from "../../db/transaction-config";
 import { type TxClient } from "../../db/tx";
-import { handlePrismaError } from "../../utils";
 
+import { throwServerError } from "./billing-report";
 import { applyPayment } from "./paid-period";
-import { decideSale, lockAthletePurchases, readSaleInputs } from "./purchase-claim";
+import {
+  decideSale,
+  findPaymentOf,
+  lockAthletePurchases,
+  readSaleInputs,
+  START_LOCK_WAIT_MS,
+} from "./purchase-claim";
 import { deliverPurchase } from "./purchase-delivery";
 import { findAlreadyPaidPlans, isFreePrice } from "./purchase-rules";
 
@@ -20,15 +28,24 @@ type FreeGrant = { purchaseId: string; alreadyPaid: AlreadyPaidPlan[] };
 
 type FreeTerms = ReturnType<typeof decideSale>["terms"];
 
-const findUndeliveredGrant = (
+const findUndeliveredPurchase = async (
   tx: TxClient,
   userId: string,
   productId: string,
-): Promise<{ id: string } | null> =>
-  tx.purchase.findFirst({
-    where: { userId, productId, amountCents: 0, stage: "PAID", deliveredAt: null },
-    select: { id: true },
+): Promise<Purchase | null> => {
+  const undelivered = await tx.purchase.findMany({
+    where: { userId, productId, stage: "PAID", deliveredAt: null },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
+
+  for (const purchase of undelivered) {
+    if ((await findPaymentOf(tx, purchase)) !== null) {
+      return purchase;
+    }
+  }
+
+  return null;
+};
 
 const writeGrant = async (
   tx: TxClient,
@@ -76,12 +93,12 @@ const grantInTx = async (
   { priceId, autoRenew }: StartPurchaseRequest,
   now: Date,
 ): Promise<FreeGrant> => {
-  await lockAthletePurchases(tx, userId);
+  await lockAthletePurchases(tx, userId, START_LOCK_WAIT_MS);
 
   const inputs = await readSaleInputs(tx, userId, priceId);
   const { price, subscriptions } = inputs;
   const { productId, product } = price;
-  const undelivered = await findUndeliveredGrant(tx, userId, productId);
+  const undelivered = await findUndeliveredPurchase(tx, userId, productId);
 
   if (undelivered !== null) {
     const alreadyPaid = findAlreadyPaidPlans(product.plans, subscriptions, productId, now);
@@ -109,7 +126,11 @@ const recordGrant = async (
       TX_BUDGET_DEFAULT,
     );
   } catch (error) {
-    return handlePrismaError(error, { entity: "Purchase" });
+    if (error instanceof AppError) {
+      throw error;
+    }
+
+    return throwServerError(error, "Purchase");
   }
 };
 

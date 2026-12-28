@@ -1,57 +1,68 @@
 import { type Purchase } from "@prisma/client";
 
-import { BadGatewayError, TimeoutError } from "@repo/errors";
+import { InternalServerError } from "@repo/errors";
 
 import { prisma } from "../../db/client";
+import { withMappedErrors } from "../../utils";
 
 import { reportBillingProblem } from "./billing-report";
 import {
-  type InvoiceReading,
-  readInvoice,
+  isOutage,
+  readStatus,
   type SettlementDeps,
   type SettlementOutcome,
   type SettlementTarget,
   settleReading,
+  type StatusReading,
 } from "./payment-settlement";
 import { findPaymentOf } from "./purchase-claim";
 import { deliverPurchase } from "./purchase-delivery";
 import { readProductsInTheWay } from "./purchase-in-the-way";
-import { readUnfinishedInvoices, type UnfinishedInvoice } from "./webhook-ledger";
+import { readUnfinishedMessages, type UnfinishedMessage } from "./webhook-ledger";
 
 const MAX_PURCHASES = 5;
 
-type Work =
-  | { kind: "deliver"; purchase: Purchase }
-  | { kind: "settle"; purchase: Purchase; target: SettlementTarget };
+type Work = { purchase: Purchase; told: UnfinishedMessage | undefined } & (
+  | { kind: "deliver" }
+  | { kind: "settle"; target: SettlementTarget }
+);
 
-type ReadAttempt = { kind: "READ"; reading: InvoiceReading } | { kind: "FAILED" | "OUTAGE" };
+type FailedRead = "FAILED" | "REJECTED" | "OUTAGE";
 
-type WorkOutcome = SettlementOutcome | "FAILED" | "OUTAGE";
+type ReadAttempt = { kind: "READ"; reading: StatusReading } | { kind: FailedRead };
+
+type WorkOutcome = SettlementOutcome | FailedRead;
 
 const readUnappliedPurchases = async (
   userId: string,
   askedProductId: string,
-  unfinished: UnfinishedInvoice[],
-): Promise<Purchase[]> =>
-  prisma.purchase.findMany({
-    where: {
-      userId,
-      OR: [
-        { stage: "PAID", deliveredAt: null },
-        { stage: "OPEN", productId: { notIn: await readProductsInTheWay(askedProductId) } },
-        { stage: { not: "OPEN" }, id: { in: unfinished.map(({ purchaseId }) => purchaseId) } },
-      ],
-    },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-  });
+  unfinished: UnfinishedMessage[],
+): Promise<Purchase[]> => {
+  const inTheWay = await readProductsInTheWay(askedProductId);
 
-const tellsOfRefund = ({ toldStatus, toldReturnedCents }: UnfinishedInvoice): boolean =>
+  return withMappedErrors(
+    prisma.purchase.findMany({
+      where: {
+        userId,
+        OR: [
+          { stage: "PAID", deliveredAt: null },
+          { stage: "OPEN", productId: { notIn: inTheWay } },
+          { stage: { not: "OPEN" }, id: { in: unfinished.map(({ purchaseId }) => purchaseId) } },
+        ],
+      },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    }),
+    "Purchase",
+  );
+};
+
+const tellsOfRefund = ({ toldStatus, toldReturnedCents }: UnfinishedMessage): boolean =>
   toldStatus === "REFUNDED" || toldReturnedCents > 0;
 
-const findToldInvoice = (
+const findToldMessage = (
   { id, providerRef }: Purchase,
-  unfinished: UnfinishedInvoice[],
-): UnfinishedInvoice | undefined => {
+  unfinished: UnfinishedMessage[],
+): UnfinishedMessage | undefined => {
   const told = unfinished
     .filter(
       (invoice) =>
@@ -64,15 +75,20 @@ const findToldInvoice = (
 
 const findWork = async (
   purchase: Purchase,
-  unfinished: UnfinishedInvoice[],
+  unfinished: UnfinishedMessage[],
 ): Promise<Work | null> => {
   const { id: purchaseId, stage, deliveredAt } = purchase;
-  const told = findToldInvoice(purchase, unfinished);
+  const told = findToldMessage(purchase, unfinished);
   const isUndelivered = stage === "PAID" && deliveredAt === null;
   const isRefundTold = told !== undefined && tellsOfRefund(told);
 
-  if (isUndelivered && !isRefundTold && (await findPaymentOf(prisma, purchase)) !== null) {
-    return { kind: "deliver", purchase };
+  const isDeliverable =
+    isUndelivered &&
+    !isRefundTold &&
+    (await withMappedErrors(findPaymentOf(prisma, purchase), "Payment")) !== null;
+
+  if (isDeliverable) {
+    return { kind: "deliver", purchase, told };
   }
 
   const providerRef = purchase.providerRef ?? told?.providerRef;
@@ -88,12 +104,21 @@ const findWork = async (
     toldReturnedCents: told?.toldReturnedCents ?? 0,
   };
 
-  return { kind: "settle", purchase, target };
+  return { kind: "settle", purchase, told, target };
+};
+
+const urgencyOf = ({ purchase, told }: Work, askedProductId: string): number => {
+  if (purchase.productId === askedProductId) {
+    return 0;
+  }
+
+  return told === undefined ? 2 : 1;
 };
 
 const planWork = async (
   purchases: Purchase[],
-  unfinished: UnfinishedInvoice[],
+  unfinished: UnfinishedMessage[],
+  askedProductId: string,
 ): Promise<Work[]> => {
   const work: Work[] = [];
 
@@ -105,29 +130,35 @@ const planWork = async (
     }
   }
 
+  work.sort((one, other) => urgencyOf(one, askedProductId) - urgencyOf(other, askedProductId));
+
   return [
     ...work.filter(({ kind }) => kind === "deliver"),
     ...work.filter(({ kind }) => kind === "settle"),
   ].slice(0, MAX_PURCHASES);
 };
 
-const isOutage = (error: unknown): boolean =>
-  error instanceof TimeoutError ||
-  (error instanceof BadGatewayError && error.details?.issues === undefined);
+const failedReadOf = (error: unknown): FailedRead => {
+  if (isOutage(error)) {
+    return "OUTAGE";
+  }
+
+  return error instanceof InternalServerError ? "REJECTED" : "FAILED";
+};
 
 const reportFailure = (purchaseId: string, error: unknown): void =>
   reportBillingProblem("billing.recovery.failed", { purchaseId }, error);
 
-const tryReadInvoice = async (
+const tryReadStatus = async (
   deps: SettlementDeps,
   { purchaseId, providerRef }: SettlementTarget,
 ): Promise<ReadAttempt> => {
   try {
-    return { kind: "READ", reading: await readInvoice(deps, providerRef) };
+    return { kind: "READ", reading: await readStatus(deps, providerRef) };
   } catch (error) {
     reportFailure(purchaseId, error);
 
-    return { kind: isOutage(error) ? "OUTAGE" : "FAILED" };
+    return { kind: failedReadOf(error) };
   }
 };
 
@@ -141,7 +172,7 @@ const doWork = async (deps: SettlementDeps, work: Work): Promise<WorkOutcome> =>
       return "NOTHING_DUE";
     }
 
-    const attempt = await tryReadInvoice(deps, work.target);
+    const attempt = await tryReadStatus(deps, work.target);
 
     return attempt.kind === "READ"
       ? await settleReading(deps, purchase, work.target, attempt.reading)
@@ -153,24 +184,32 @@ const doWork = async (deps: SettlementDeps, work: Work): Promise<WorkOutcome> =>
   }
 };
 
+const leavesPaymentUnsettled = ({ purchase, told }: Work, outcome: WorkOutcome): boolean =>
+  (outcome === "FAILED" || outcome === "OUTAGE") &&
+  purchase.stage !== "PAID" &&
+  told?.toldStatus === "SUCCEEDED" &&
+  told.toldReturnedCents < purchase.amountCents;
+
 export const recoverUnappliedPurchases = async (
   deps: SettlementDeps,
   userId: string,
   askedProductId: string,
-): Promise<{ isAskedProductPaid: boolean }> => {
-  const unfinished = await readUnfinishedInvoices(userId);
+): Promise<{ isAskedPaymentProcessing: boolean }> => {
+  const unfinished = await readUnfinishedMessages(userId);
   const purchases = await readUnappliedPurchases(userId, askedProductId, unfinished);
-  let isAskedProductPaid = false;
+  let isAskedPaymentProcessing = false;
 
-  for (const work of await planWork(purchases, unfinished)) {
+  for (const work of await planWork(purchases, unfinished, askedProductId)) {
     const outcome = await doWork(deps, work);
+
+    if (work.purchase.productId === askedProductId) {
+      isAskedPaymentProcessing ||= outcome === "APPLIED" || leavesPaymentUnsettled(work, outcome);
+    }
 
     if (outcome === "OUTAGE") {
       break;
     }
-
-    isAskedProductPaid ||= outcome === "APPLIED" && work.purchase.productId === askedProductId;
   }
 
-  return { isAskedProductPaid };
+  return { isAskedPaymentProcessing };
 };

@@ -10,12 +10,29 @@ import {
   ServiceUnavailableError,
 } from "@repo/errors";
 
+const LOCK_NOT_AVAILABLE = "55P03";
+
+const isLockWaitCut = (error: unknown): boolean => {
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    return error.code === "P2010" && error.meta?.code === LOCK_NOT_AVAILABLE;
+  }
+
+  return (
+    error instanceof Prisma.PrismaClientUnknownRequestError &&
+    error.message.includes(`code: "${LOCK_NOT_AVAILABLE}"`)
+  );
+};
+
 export const handlePrismaError = (
   error: unknown,
   context: { entity: string; field?: string },
 ): never => {
   if (error instanceof AppError) {
     throw error;
+  }
+
+  if (isLockWaitCut(error)) {
+    throw new ServiceUnavailableError(`${context.entity} operation timed out, please retry`);
   }
 
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
@@ -75,4 +92,12 @@ export const handlePrismaError = (
   }
 
   throw new InternalServerError(`Database operation failed for ${context.entity}`);
+};
+
+export const withMappedErrors = async <T>(query: Promise<T>, entity: string): Promise<T> => {
+  try {
+    return await query;
+  } catch (error) {
+    return handlePrismaError(error, { entity });
+  }
 };

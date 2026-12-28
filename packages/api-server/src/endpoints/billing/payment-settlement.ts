@@ -1,10 +1,11 @@
 import { type Purchase } from "@prisma/client";
 
-import { BadGatewayError, InternalServerError } from "@repo/errors";
+import { BadGatewayError, InternalServerError, TimeoutError } from "@repo/errors";
 
 import { prisma } from "../../db/client";
 import type { PaymentPort, PurchaseState, PurchaseStatus } from "../../infrastructure/payment";
 import { CURRENCY_MAP } from "../../mappers/common";
+import { withMappedErrors } from "../../utils";
 
 import { failureCodeOf, reportBillingProblem } from "./billing-report";
 import { recordPayment } from "./payment-record";
@@ -12,7 +13,7 @@ import { readRefund } from "./payment-refund";
 import { closeOpenPurchase } from "./purchase-claim";
 import { deliverPurchase } from "./purchase-delivery";
 import { isPastItsLife } from "./purchase-invoice";
-import { finishEventsOfPurchase, readUnfinishedInvoices } from "./webhook-ledger";
+import { finishEventsOfPurchase, readUnfinishedMessages } from "./webhook-ledger";
 
 const NOT_CONFIRMED = "NOT_CONFIRMED";
 
@@ -38,7 +39,7 @@ export type SettlementTarget = {
   toldReturnedCents: number;
 };
 
-export type InvoiceReading = { state: PurchaseState; readAt: Date };
+export type StatusReading = { state: PurchaseState; readAt: Date };
 
 export type SettlementOutcome =
   | "APPLIED"
@@ -56,7 +57,7 @@ export const settlementFailureCodeOf = (error: unknown): string =>
     : failureCodeOf(error);
 
 const readRecord = (purchaseId: string): Promise<Purchase | null> =>
-  prisma.purchase.findUnique({ where: { id: purchaseId } });
+  withMappedErrors(prisma.purchase.findUnique({ where: { id: purchaseId } }), "Purchase");
 
 const findMismatch = (
   { id, providerRef, amountCents, currency }: Purchase,
@@ -153,10 +154,10 @@ const isShownBy = (
 
 const finishIncludedEvents = async (
   { id: purchaseId, userId }: Purchase,
-  { state, readAt }: InvoiceReading,
+  { state, readAt }: StatusReading,
   now: Date,
 ): Promise<void> => {
-  const unfinished = await readUnfinishedInvoices(userId);
+  const unfinished = await readUnfinishedMessages(userId);
   const isEveryMessageShown = unfinished
     .filter((told) => told.purchaseId === purchaseId && told.providerRef === state.providerRef)
     .every((told) => isShownBy(state, told));
@@ -166,10 +167,14 @@ const finishIncludedEvents = async (
   }
 };
 
-export const readInvoice = async (
+export const isOutage = (error: unknown): boolean =>
+  error instanceof TimeoutError ||
+  (error instanceof BadGatewayError && error.details?.issues === undefined);
+
+export const readStatus = async (
   { payment, now }: SettlementDeps,
   providerRef: string,
-): Promise<InvoiceReading> => {
+): Promise<StatusReading> => {
   const readAt = now();
 
   return { state: await payment.fetchPurchase(providerRef), readAt };
@@ -179,7 +184,7 @@ export const settleReading = async (
   deps: SettlementDeps,
   purchase: Purchase,
   target: SettlementTarget,
-  reading: InvoiceReading,
+  reading: StatusReading,
 ): Promise<SettlementOutcome> => {
   const { purchaseId, providerRef } = target;
   const { state } = reading;
@@ -218,7 +223,7 @@ export const settlePayment = async (
     return refuseInvoice(purchaseId, providerRef, "invoice");
   }
 
-  return settleReading(deps, purchase, target, await readInvoice(deps, providerRef));
+  return settleReading(deps, purchase, target, await readStatus(deps, providerRef));
 };
 
 export const settleDeclined = async (

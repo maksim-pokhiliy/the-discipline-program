@@ -16,28 +16,20 @@ import {
 import { logger } from "@repo/shared";
 
 import { prisma } from "../../db/client";
-import type {
-  CreatePurchaseResult,
-  PaymentPort,
-  PurchaseState,
-} from "../../infrastructure/payment";
+import type { CreatePurchaseResult, PaymentPort } from "../../infrastructure/payment";
+import { withMappedErrors } from "../../utils";
 
-import { reportBillingProblem } from "./billing-report";
-import { applyInvoiceState, type SettlementDeps } from "./payment-settlement";
+import { type SettlementDeps } from "./payment-settlement";
 import {
   type ClaimedPurchase,
   type ClaimOutcome,
   claimPurchase,
-  closeOpenPurchase,
   movePurchase,
 } from "./purchase-claim";
 import { grantFreeProduct } from "./purchase-free";
-import {
-  type OpenPurchase,
-  readOpenPurchasesInTheWay,
-  toOpenPurchase,
-} from "./purchase-in-the-way";
-import { createInvoice, removeInvoice, settleInvoice } from "./purchase-invoice";
+import { readOpenPurchasesInTheWay } from "./purchase-in-the-way";
+import { createInvoice, removeInvoice } from "./purchase-invoice";
+import { settlePages } from "./purchase-page-settlement";
 import { recoverUnappliedPurchases } from "./purchase-recovery";
 import { isFreePrice } from "./purchase-rules";
 
@@ -89,53 +81,16 @@ const openPage = async (
   return { pageUrl, expiresAt, alreadyPaid };
 };
 
-const applyMovedMoney = async (
-  deps: SettlementDeps,
-  { id }: OpenPurchase,
-  state: PurchaseState,
-): Promise<void> => {
-  const outcome = await applyInvoiceState(deps, id, state);
-
-  if (outcome === "APPLIED" || outcome === "INVOICE_MISMATCH") {
-    throw new PaymentProcessingError();
-  }
-};
-
-const settleOpenPurchase = async (
-  deps: SettlementDeps,
-  purchase: OpenPurchase,
-  isSameRequest: boolean,
-): Promise<"PAYABLE" | "SETTLED"> => {
-  const { id, providerRef } = purchase;
-  const { fate, state } = await settleInvoice(deps.payment, purchase, isSameRequest, deps.now);
-
-  switch (fate) {
-    case "PAYABLE":
-      return fate;
-    case "DEAD":
-      if (state.status === "REFUNDED") {
-        await applyMovedMoney(deps, purchase, state);
-      } else {
-        await closeOpenPurchase(id, providerRef);
-      }
-
-      return "SETTLED";
-    case "PAID":
-      await applyMovedMoney(deps, purchase, state);
-
-      return "SETTLED";
-    case "BEING_PAID":
-      throw new PaymentProcessingError();
-  }
-};
-
 const isSaleRefusal = (error: unknown): boolean =>
   error instanceof AlreadySubscribedError ||
   error instanceof NotForSaleError ||
   error instanceof AlreadyCoveredError;
 
 const isPaid = async (id: string): Promise<boolean> => {
-  const purchase = await prisma.purchase.findUnique({ where: { id }, select: { stage: true } });
+  const purchase = await withMappedErrors(
+    prisma.purchase.findUnique({ where: { id }, select: { stage: true } }),
+    "Purchase",
+  );
 
   return purchase?.stage === "PAID";
 };
@@ -145,19 +100,12 @@ const settleBehindRefusal = async (
   userId: string,
   productId: string,
 ): Promise<void> => {
-  for (const purchase of await readOpenPurchasesInTheWay(userId, productId)) {
-    try {
-      await settleOpenPurchase(deps, toOpenPurchase(purchase), false);
-    } catch (error) {
-      if (error instanceof PaymentProcessingError) {
-        throw error;
-      }
+  const different = await readOpenPurchasesInTheWay(userId, productId);
+  const { problems } = await settlePages(deps, { same: null, different });
 
-      reportBillingProblem("billing.recovery.failed", { purchaseId: purchase.id }, error);
-
-      if (await isPaid(purchase.id)) {
-        throw new PaymentProcessingError();
-      }
+  for (const { purchaseId, error } of problems) {
+    if (error instanceof PaymentProcessingError || (await isPaid(purchaseId))) {
+      throw new PaymentProcessingError();
     }
   }
 };
@@ -180,10 +128,13 @@ const claimOrSettle = async (
 };
 
 const readPrice = (priceId: string): Promise<Pick<Price, "amountCents" | "productId"> | null> =>
-  prisma.price.findUnique({
-    where: { id: priceId },
-    select: { amountCents: true, productId: true },
-  });
+  withMappedErrors(
+    prisma.price.findUnique({
+      where: { id: priceId },
+      select: { amountCents: true, productId: true },
+    }),
+    "Price",
+  );
 
 const startPricedPurchase = async (
   deps: SettlementDeps,
@@ -198,15 +149,14 @@ const startPricedPurchase = async (
       return openPage(deps.payment, claim.purchase, claim.alreadyPaid);
     }
 
-    for (const purchase of claim.different) {
-      await settleOpenPurchase(deps, purchase, false);
+    const { isSamePayable, problems } = await settlePages(deps, claim);
+    const [firstProblem] = problems;
+
+    if (firstProblem !== undefined) {
+      throw firstProblem.error;
     }
 
-    if (claim.same === null) {
-      continue;
-    }
-
-    if ((await settleOpenPurchase(deps, claim.same, true)) === "PAYABLE") {
+    if (claim.same !== null && isSamePayable) {
       const { pageUrl, expiresAt } = claim.same;
 
       return { pageUrl, expiresAt, alreadyPaid: claim.alreadyPaid };
@@ -234,9 +184,9 @@ export const createBillingPurchaseApi = ({
     }
 
     const { productId } = price;
-    const { isAskedProductPaid } = await recoverUnappliedPurchases(deps, userId, productId);
+    const { isAskedPaymentProcessing } = await recoverUnappliedPurchases(deps, userId, productId);
 
-    if (isAskedProductPaid) {
+    if (isAskedPaymentProcessing) {
       throw new PaymentProcessingError();
     }
 

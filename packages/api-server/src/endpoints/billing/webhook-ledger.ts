@@ -5,7 +5,7 @@ import { logger } from "@repo/shared";
 import { prisma } from "../../db/client";
 import { type TxClient } from "../../db/tx";
 import type { PurchaseState, PurchaseStatus } from "../../infrastructure/payment";
-import { handlePrismaError, toInputJson } from "../../utils";
+import { handlePrismaError, toInputJson, withMappedErrors } from "../../utils";
 
 const PROVIDER = "MONOBANK";
 const CARD_TOKEN_KEY = "cardToken";
@@ -26,7 +26,7 @@ export type RecordedWebhookEvent = {
   isProcessed: boolean;
 };
 
-export type UnfinishedInvoice = {
+export type UnfinishedMessage = {
   purchaseId: string;
   providerRef: string;
   toldStatus: PurchaseStatus;
@@ -176,12 +176,15 @@ export const readToldPaymentInstant = async (
   return instants.length === 0 ? null : new Date(Math.min(...instants));
 };
 
-export const readUnfinishedInvoices = async (userId: string): Promise<UnfinishedInvoice[]> => {
-  const events = await prisma.billingWebhookEvent.findMany({
-    where: { provider: PROVIDER, processedAt: null, purchase: { userId } },
-    orderBy: [{ receivedAt: "asc" }, { id: "asc" }],
-    select: { purchaseId: true, eventKey: true },
-  });
+export const readUnfinishedMessages = async (userId: string): Promise<UnfinishedMessage[]> => {
+  const events = await withMappedErrors(
+    prisma.billingWebhookEvent.findMany({
+      where: { provider: PROVIDER, processedAt: null, purchase: { userId } },
+      orderBy: [{ receivedAt: "asc" }, { id: "asc" }],
+      select: { purchaseId: true, eventKey: true },
+    }),
+    "Billing event",
+  );
 
   return events.flatMap(({ purchaseId, eventKey }) => {
     const message = readMoneyMessage(eventKey);

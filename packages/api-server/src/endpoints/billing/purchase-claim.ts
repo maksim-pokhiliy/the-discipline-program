@@ -25,6 +25,9 @@ import { subscriptionStateSelect, toSubscriptionState } from "./subscription-now
 
 const MS_PER_SECOND = 1_000;
 
+export const START_LOCK_WAIT_MS = 4_000;
+export const PAYMENT_LOCK_WAIT_MS = 30_000;
+
 export const INVOICE_VALIDITY_SECONDS = 3_600;
 
 const TERM_FIELDS = [
@@ -73,7 +76,9 @@ type Sale = { terms: PurchaseTerms; alreadyPaid: AlreadyPaidPlan[] };
 export const lockAthletePurchases = async (
   tx: Pick<Prisma.TransactionClient, "$executeRaw">,
   userId: string,
+  waitMs: number,
 ): Promise<void> => {
+  await tx.$executeRaw`SELECT set_config('lock_timeout', ${String(waitMs)}, true)`;
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`billing-purchase:${userId}`}))`;
 };
 
@@ -171,7 +176,7 @@ const claimInTx = async (
   { priceId, autoRenew }: StartPurchaseRequest,
   now: () => Date,
 ): Promise<ClaimOutcome> => {
-  await lockAthletePurchases(tx, userId);
+  await lockAthletePurchases(tx, userId, START_LOCK_WAIT_MS);
 
   const decidedAt = now();
   const inputs = await readSaleInputs(tx, userId, priceId);

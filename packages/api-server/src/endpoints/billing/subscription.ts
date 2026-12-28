@@ -9,7 +9,7 @@ import { ConflictError, NotFoundError } from "@repo/errors";
 
 import { prisma } from "../../db/client";
 import { mapToAthleteSubscription } from "../../mappers/billing";
-import { handlePrismaError } from "../../utils";
+import { handlePrismaError, withMappedErrors } from "../../utils";
 
 import { priceForSaleSelect, productForSaleSelect, saleDecisionOf } from "./purchase-rules";
 import {
@@ -58,11 +58,14 @@ type ListedSubscriptionRow = Prisma.SubscriptionGetPayload<{
 type CurrentPriceRow = Prisma.PriceGetPayload<{ select: typeof priceForSaleSelect }>;
 
 const readOwnSubscriptions = (userId: string): Promise<ListedSubscriptionRow[]> =>
-  prisma.subscription.findMany({
-    where: { userId },
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    select: listedSubscriptionSelect,
-  });
+  withMappedErrors(
+    prisma.subscription.findMany({
+      where: { userId },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: listedSubscriptionSelect,
+    }),
+    "Subscription",
+  );
 
 const currentPriceOf = ({ price, product }: ListedSubscriptionRow): CurrentPriceRow | null =>
   price?.isActive ? price : (product.prices[0] ?? price);

@@ -4,6 +4,7 @@ import { InternalServerError } from "@repo/errors";
 
 import { prisma } from "../../db/client";
 import { type TxClient } from "../../db/tx";
+import { withMappedErrors } from "../../utils";
 
 const CLAIM_MS = 30_000;
 const STAGES_IN_THE_WAY: PurchaseStage[] = ["CLAIMED", "OPEN"];
@@ -65,7 +66,7 @@ export const readPurchasesInTheWay = async (
   });
 };
 
-export const readProductsInTheWay = async (askedProductId: string): Promise<string[]> => {
+const readProductsSharingWith = async (askedProductId: string): Promise<string[]> => {
   const askedPlans = await prisma.productPlan.findMany({
     where: { productId: askedProductId },
     select: { planId: true },
@@ -74,15 +75,21 @@ export const readProductsInTheWay = async (askedProductId: string): Promise<stri
   return readProductsSharing(prisma, askedProductId, askedPlans);
 };
 
+export const readProductsInTheWay = (askedProductId: string): Promise<string[]> =>
+  withMappedErrors(readProductsSharingWith(askedProductId), "Product plan");
+
 export const readOpenPurchasesInTheWay = async (
   userId: string,
   askedProductId: string,
-): Promise<Purchase[]> =>
-  prisma.purchase.findMany({
-    where: {
-      userId,
-      stage: "OPEN",
-      productId: { in: await readProductsInTheWay(askedProductId) },
-    },
-    orderBy: OLDEST_FIRST,
-  });
+): Promise<OpenPurchase[]> => {
+  const productId = { in: await readProductsInTheWay(askedProductId) };
+  const open = await withMappedErrors(
+    prisma.purchase.findMany({
+      where: { userId, stage: "OPEN", productId },
+      orderBy: OLDEST_FIRST,
+    }),
+    "Purchase",
+  );
+
+  return open.map(toOpenPurchase);
+};

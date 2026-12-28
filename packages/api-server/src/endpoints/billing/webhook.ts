@@ -1,9 +1,9 @@
-import { AppError, InternalServerError, UnauthorizedError } from "@repo/errors";
+import { UnauthorizedError } from "@repo/errors";
 import { logger } from "@repo/shared";
 
 import type { PaymentPort, PurchaseState, SignedWebhook } from "../../infrastructure/payment";
 
-import { reportBillingProblem } from "./billing-report";
+import { reportBillingProblem, toServerError } from "./billing-report";
 import {
   settleDeclined,
   type SettlementDeps,
@@ -98,11 +98,6 @@ const reportFailed = ({ id: eventId, purchaseId }: RecordedWebhookEvent, error: 
   reportBillingProblem("billing.webhook.failed", ids, error);
 };
 
-const toServerError = (eventId: string, error: unknown): unknown =>
-  error instanceof AppError && error.statusCode < 500
-    ? new InternalServerError("The message could not be worked", { eventId, code: error.code })
-    : error;
-
 export const createBillingWebhookApi = ({
   getPayment,
   now = () => new Date(),
@@ -131,7 +126,7 @@ export const createBillingWebhookApi = ({
       reportFailed(event, error);
       await markFailed(event.id, error);
 
-      throw toServerError(event.id, error);
+      throw toServerError(error);
     }
   },
 });

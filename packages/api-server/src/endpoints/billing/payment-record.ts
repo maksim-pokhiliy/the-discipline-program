@@ -9,12 +9,18 @@ import { prisma } from "../../db/client";
 import { TX_BUDGET_LONG } from "../../db/transaction-config";
 import { type TxClient } from "../../db/tx";
 import type { PurchaseState } from "../../infrastructure/payment";
-import { findOrThrow, handlePrismaError } from "../../utils";
+import { findOrThrow } from "../../utils";
 
+import { reportBillingProblem, throwServerError } from "./billing-report";
 import { encryptCardToken } from "./card-token-cipher";
 import { type AppliedPayment, applyPayment } from "./paid-period";
 import { findDueRefund, readRefund, recordRefund, type RefundReading } from "./payment-refund";
-import { findPaymentOf, lockAthletePurchases, paymentKindOf } from "./purchase-claim";
+import {
+  findPaymentOf,
+  lockAthletePurchases,
+  PAYMENT_LOCK_WAIT_MS,
+  paymentKindOf,
+} from "./purchase-claim";
 import { lockSubscription, toSubscriptionState } from "./subscription-now";
 import { type SubscriptionState } from "./subscription-state-machine.types";
 import { readToldPaymentInstant } from "./webhook-ledger";
@@ -36,8 +42,11 @@ type BoughtPeriod = { subscriptionId: string; isCardMissing: boolean } & Pick<
   "periodStart" | "periodEnd"
 >;
 
+type FirstSight = { hasPeriod: boolean; isCardMissing: boolean; isPeriodOver: boolean };
+
 type RecordedPayment = PaymentRecordOutcome & {
   isCardMissing: boolean;
+  isPeriodOver: boolean;
   refund: RefundReading["kind"];
 };
 
@@ -80,6 +89,9 @@ const paidTermsOf = (
   };
 };
 
+const isBuyerDeleted = async (tx: TxClient, id: string): Promise<boolean> =>
+  (await tx.user.findUnique({ where: { id }, select: { id: true } })) === null;
+
 const buyPeriod = async (
   tx: TxClient,
   purchase: Purchase,
@@ -98,17 +110,21 @@ const buyPeriod = async (
     },
   );
   const terms = paidTermsOf(purchase, before, next, encryptStoredCard(state, purchase));
+  const paid = { ...next, ...terms };
+  const row = (await isBuyerDeleted(tx, userId))
+    ? { ...paid, autoRenew: false, cardToken: null }
+    : paid;
   const { id: subscriptionId } =
     before === null
-      ? await tx.subscription.create({ data: { userId, productId, ...next, ...terms } })
-      : await tx.subscription.update({ where: { id: before.id }, data: { ...next, ...terms } });
-  const isCanceled = next.status === SubscriptionStatus.CANCELED;
+      ? await tx.subscription.create({ data: { userId, productId, ...row } })
+      : await tx.subscription.update({ where: { id: before.id }, data: row });
+  const isCanceled = row.status === SubscriptionStatus.CANCELED;
 
   return {
     subscriptionId,
     periodStart,
     periodEnd,
-    isCardMissing: autoRenew && !isCanceled && terms.cardToken === null,
+    isCardMissing: autoRenew && row.autoRenew && !isCanceled && row.cardToken === null,
   };
 };
 
@@ -116,7 +132,7 @@ const recordFirstSight = async (
   tx: TxClient,
   purchase: Purchase,
   input: RecordPaymentInput,
-): Promise<{ hasPeriod: boolean; isCardMissing: boolean }> => {
+): Promise<FirstSight> => {
   const { state, now } = input;
   const { providerRef } = state;
   const { id, userId, amountCents, currency } = purchase;
@@ -148,7 +164,11 @@ const recordFirstSight = async (
     },
   });
 
-  return { hasPeriod: bought !== null, isCardMissing: bought?.isCardMissing ?? false };
+  return {
+    hasPeriod: bought !== null,
+    isCardMissing: bought?.isCardMissing ?? false,
+    isPeriodOver: bought !== null && bought.periodEnd <= now,
+  };
 };
 
 const fillMissingCard = async (
@@ -163,6 +183,11 @@ const fillMissingCard = async (
   }
 
   const { userId, productId } = purchase;
+
+  if (await isBuyerDeleted(tx, userId)) {
+    return;
+  }
+
   const latestPayment = await tx.transaction.findFirst({
     where: { subscription: { userId, productId }, kind: { not: "REFUND" } },
     orderBy: [{ paidAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
@@ -185,7 +210,7 @@ const recordInTx = async (tx: TxClient, input: RecordPaymentInput): Promise<Reco
     findOrThrow(tx.purchase.findUnique({ where: { id: purchaseId } }), "Purchase");
   const { userId } = await readPurchase();
 
-  await lockAthletePurchases(tx, userId);
+  await lockAthletePurchases(tx, userId, PAYMENT_LOCK_WAIT_MS);
 
   const { providerRef } = state;
   const purchase = await readPurchase();
@@ -199,7 +224,7 @@ const recordInTx = async (tx: TxClient, input: RecordPaymentInput): Promise<Reco
   const isNew = payment === null;
   const written = isNew
     ? await recordFirstSight(tx, purchase, input)
-    : { hasPeriod: payment.periodStart !== null, isCardMissing: false };
+    : { hasPeriod: payment.periodStart !== null, isCardMissing: false, isPeriodOver: false };
 
   if (!isNew) {
     await fillMissingCard(tx, purchase, state);
@@ -222,10 +247,18 @@ const recordInTx = async (tx: TxClient, input: RecordPaymentInput): Promise<Reco
 
 const logRecorded = (
   purchaseId: string,
-  { isNew, hasPeriod, isCardMissing, productId, refund }: RecordedPayment,
+  { isNew, hasPeriod, isCardMissing, isPeriodOver, productId, refund }: RecordedPayment,
 ): void => {
   if (isNew && hasPeriod) {
     logger.info("billing.payment.applied", { purchaseId, productId });
+  }
+
+  if (isPeriodOver) {
+    reportBillingProblem(
+      "billing.payment.period_over",
+      { purchaseId, productId },
+      new InternalServerError("A payment was applied after its whole period was over"),
+    );
   }
 
   if (isCardMissing) {
@@ -246,6 +279,6 @@ export const recordPayment = async (input: RecordPaymentInput): Promise<PaymentR
 
     return { hasPeriod, isNew, productId };
   } catch (error) {
-    return handlePrismaError(error, { entity: "Payment" });
+    return throwServerError(error, "Payment");
   }
 };

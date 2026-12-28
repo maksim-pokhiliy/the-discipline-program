@@ -104,3 +104,10 @@ export const findPersonalCopy = async (
 
   return copy === null ? null : { planId: copy.id };
 };
+
+export const reactivateCopy = async (tx: TxClient, planId: string): Promise<void> => {
+  await tx.trainingPlan.updateMany({
+    where: { id: planId, status: "ARCHIVED", deletedAt: null },
+    data: { status: "ACTIVE" },
+  });
+};

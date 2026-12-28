@@ -1,6 +1,5 @@
 import { formatPeriod, periodSchema } from "@repo/contracts/common";
 import { baseEnv } from "@repo/env/base";
-import { BadGatewayError } from "@repo/errors";
 import { logger } from "@repo/shared";
 
 import type {
@@ -25,9 +24,9 @@ const MIN_TIME_TO_PAY_MS = 60_000;
 
 type InvoiceReading = "PAYABLE" | "BEING_PAID" | "PAID" | "DECLINED" | "DEAD";
 
-export type InvoiceFate = Exclude<InvoiceReading, "DECLINED">;
+export type InvoiceFate = Exclude<InvoiceReading, "DECLINED"> | "NOT_CLOSED";
 
-type SettledInvoice = { fate: InvoiceFate; state: PurchaseState };
+export type SettledInvoice = { fate: InvoiceFate; state: PurchaseState };
 
 const READING_BY_STATUS: Record<PurchaseStatus, InvoiceReading> = {
   AWAITING_PAYMENT: "PAYABLE",
@@ -122,7 +121,7 @@ const retireInvoice = async (
   }
 
   if (reading === "DECLINED" || reading === "PAYABLE") {
-    throw new BadGatewayError("monobank did not close the earlier invoice", { id: purchase.id });
+    return { fate: "NOT_CLOSED", state };
   }
 
   return { fate: reading, state };
