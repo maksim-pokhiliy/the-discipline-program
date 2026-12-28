@@ -181,15 +181,18 @@ describe.each(CRON_PATHS)("what Sentry gets of a failure at %s", (path) => {
 });
 
 describe("what Sentry gets of a failure outside the scheduled jobs", () => {
-  it.each(["error", "transaction"])("is the %s with the data of its request", (kind) => {
+  it.each(["error", "transaction"])("is the %s with its request, all but the body", (kind) => {
     const { header, query, body } = marksOf(CONTROL_PATH);
     const event = eventAt(kind, CONTROL_PATH);
 
     expect(event.request).toMatchObject({
+      method: "POST",
       headers: { "x-synthetic": header },
       url: expect.stringContaining(query),
     });
-    expect(JSON.stringify(event.request?.data)).toContain(body);
+    expect(JSON.stringify(event.request?.query_string)).toContain(query);
+    expect(event.request).not.toHaveProperty("data");
+    expect(JSON.stringify(event)).not.toContain(body);
   });
 
   it("keeps the header attributes of its trace", () => {
