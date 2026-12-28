@@ -1,20 +1,31 @@
+import { type Price } from "@prisma/client";
+
 import {
   type AlreadyPaidPlan,
   type StartPurchaseRequest,
   type StartPurchaseResponse,
 } from "@repo/contracts/billing/purchase";
-import { PaymentProcessingError, PurchaseInProgressError } from "@repo/errors";
+import { NotFoundError, PaymentProcessingError, PurchaseInProgressError } from "@repo/errors";
 import { logger } from "@repo/shared";
 
-import type { CreatePurchaseResult, PaymentPort } from "../../infrastructure/payment";
+import { prisma } from "../../db/client";
+import type {
+  CreatePurchaseResult,
+  PaymentPort,
+  PurchaseState,
+} from "../../infrastructure/payment";
 
+import { applyInvoiceState, type SettlementDeps } from "./payment-settlement";
 import {
   type ClaimedPurchase,
   claimPurchase,
   movePurchase,
   type OpenPurchase,
 } from "./purchase-claim";
+import { grantFreeProduct } from "./purchase-free";
 import { createInvoice, removeInvoice, settleInvoice } from "./purchase-invoice";
+import { recoverUnappliedPurchases } from "./purchase-recovery";
+import { isFreePrice } from "./purchase-rules";
 
 const MAX_ROUNDS = 3;
 
@@ -64,28 +75,80 @@ const openPage = async (
   return { pageUrl, expiresAt, alreadyPaid };
 };
 
+const applyMovedMoney = async (
+  deps: SettlementDeps,
+  { id }: OpenPurchase,
+  state: PurchaseState,
+): Promise<void> => {
+  const outcome = await applyInvoiceState(deps, id, state);
+
+  if (outcome === "APPLIED" || outcome === "INVOICE_MISMATCH") {
+    throw new PaymentProcessingError();
+  }
+};
+
 const settleOpenPurchase = async (
-  payment: PaymentPort,
+  deps: SettlementDeps,
   purchase: OpenPurchase,
   isSameRequest: boolean,
-  now: () => Date,
-): Promise<"PAYABLE" | "DEAD"> => {
-  const { fate } = await settleInvoice(payment, purchase, isSameRequest, now);
+): Promise<"PAYABLE" | "SETTLED"> => {
+  const { id, providerRef } = purchase;
+  const { fate, state } = await settleInvoice(deps.payment, purchase, isSameRequest, deps.now);
 
   switch (fate) {
     case "PAYABLE":
       return fate;
     case "DEAD":
-      await movePurchase(purchase.id, { from: "OPEN", to: { stage: "CLOSED" } });
+      if (state.status === "REFUNDED") {
+        await applyMovedMoney(deps, purchase, state);
+      } else {
+        await movePurchase(id, { from: "OPEN", providerRef, to: { stage: "CLOSED" } });
+      }
 
-      return fate;
+      return "SETTLED";
     case "PAID":
-      await movePurchase(purchase.id, { from: "OPEN", to: { stage: "PAID" } });
+      await applyMovedMoney(deps, purchase, state);
 
-      throw new PaymentProcessingError();
+      return "SETTLED";
     case "BEING_PAID":
       throw new PaymentProcessingError();
   }
+};
+
+const readPrice = (priceId: string): Promise<Pick<Price, "amountCents" | "productId"> | null> =>
+  prisma.price.findUnique({
+    where: { id: priceId },
+    select: { amountCents: true, productId: true },
+  });
+
+const startPricedPurchase = async (
+  deps: SettlementDeps,
+  userId: string,
+  request: StartPurchaseRequest,
+): Promise<StartPurchaseResponse> => {
+  for (let round = 0; round < MAX_ROUNDS; round++) {
+    const claim = await claimPurchase(userId, request, deps.now);
+
+    if (claim.kind === "claimed") {
+      return openPage(deps.payment, claim.purchase, claim.alreadyPaid);
+    }
+
+    for (const purchase of claim.different) {
+      await settleOpenPurchase(deps, purchase, false);
+    }
+
+    if (claim.same === null) {
+      continue;
+    }
+
+    if ((await settleOpenPurchase(deps, claim.same, true)) === "PAYABLE") {
+      const { pageUrl, expiresAt } = claim.same;
+
+      return { pageUrl, expiresAt, alreadyPaid: claim.alreadyPaid };
+    }
+  }
+
+  throw new PurchaseInProgressError();
 };
 
 export const createBillingPurchaseApi = ({
@@ -93,30 +156,24 @@ export const createBillingPurchaseApi = ({
   now = () => new Date(),
 }: BillingPurchaseDeps): BillingPurchaseApi => ({
   start: async (userId, request) => {
-    const payment = getPayment();
+    const price = await readPrice(request.priceId);
 
-    for (let round = 0; round < MAX_ROUNDS; round++) {
-      const claim = await claimPurchase(userId, request, now);
-
-      if (claim.kind === "claimed") {
-        return openPage(payment, claim.purchase, claim.alreadyPaid);
-      }
-
-      for (const purchase of claim.different) {
-        await settleOpenPurchase(payment, purchase, false, now);
-      }
-
-      if (claim.same === null) {
-        continue;
-      }
-
-      if ((await settleOpenPurchase(payment, claim.same, true, now)) === "PAYABLE") {
-        const { pageUrl, expiresAt } = claim.same;
-
-        return { pageUrl, expiresAt, alreadyPaid: claim.alreadyPaid };
-      }
+    if (price !== null && isFreePrice(price)) {
+      return grantFreeProduct(userId, request, now());
     }
 
-    throw new PurchaseInProgressError();
+    const deps = { payment: getPayment(), now };
+
+    if (price === null) {
+      throw new NotFoundError("Price not found");
+    }
+
+    const { isAskedProductPaid } = await recoverUnappliedPurchases(deps, userId, price.productId);
+
+    if (isAskedProductPaid) {
+      throw new PaymentProcessingError();
+    }
+
+    return startPricedPurchase(deps, userId, request);
   },
 });

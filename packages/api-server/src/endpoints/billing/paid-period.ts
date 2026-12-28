@@ -35,6 +35,13 @@ export const accessEndOf = (state: SubscriptionState): Date | null => {
   }
 };
 
+export const isEndingLater = (state: SubscriptionState, other: SubscriptionState): boolean => {
+  const end = accessEndOf(state);
+  const otherEnd = accessEndOf(other);
+
+  return otherEnd !== null && (end === null || end > otherEnd);
+};
+
 const paidPeriodStart = (state: SubscriptionState | null, paidAt: Date): Date => {
   if (state === null) {
     return paidAt;

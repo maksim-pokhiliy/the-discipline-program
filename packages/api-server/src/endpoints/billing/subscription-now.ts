@@ -1,9 +1,10 @@
-import { type Prisma } from "@prisma/client";
+import { type Prisma, type Subscription } from "@prisma/client";
 
 import { SubscriptionStatus } from "@repo/contracts/billing/subscription";
 import { EnrollmentAccess } from "@repo/contracts/lms/plan-enrollment";
 
 import { type EnrollmentAccessInput, resolveEnrollmentAccess } from "../../authz/enrollment-access";
+import { type TxClient } from "../../db/tx";
 import { SUBSCRIPTION_STATUS_MAP } from "../../mappers/billing";
 
 import { applySubscriptionEvent } from "./subscription-state-machine";
@@ -22,6 +23,16 @@ export const subscriptionStateSelect = {
 export type SubscriptionStateRow = Prisma.SubscriptionGetPayload<{
   select: typeof subscriptionStateSelect;
 }>;
+
+export const lockSubscription = async (
+  tx: TxClient,
+  userId: string,
+  productId: string,
+): Promise<Subscription | null> => {
+  await tx.$executeRaw`SELECT 1 FROM app_subscriptions WHERE "userId" = ${userId} AND "productId" = ${productId} FOR UPDATE`;
+
+  return tx.subscription.findUnique({ where: { userId_productId: { userId, productId } } });
+};
 
 export const toSubscriptionState = (row: SubscriptionStateRow): SubscriptionState => ({
   status: SUBSCRIPTION_STATUS_MAP[row.status],

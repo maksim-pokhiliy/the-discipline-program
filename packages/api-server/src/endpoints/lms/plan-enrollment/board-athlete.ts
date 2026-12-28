@@ -19,6 +19,17 @@ export type PersonalCopyQuery = {
   sourcePlanId: string;
 };
 
+export const linkEnrollment = async (
+  tx: TxClient,
+  enrollmentId: string,
+  subscriptionId: string,
+): Promise<void> => {
+  await tx.planEnrollment.updateMany({
+    where: { id: enrollmentId, deletedAt: null },
+    data: { subscriptionId },
+  });
+};
+
 const renewLiveEnrollment = async (
   tx: TxClient,
   enrollmentId: string,
@@ -39,10 +50,7 @@ const renewLiveEnrollment = async (
   }
 
   if (subscriptionId !== null) {
-    await tx.planEnrollment.updateMany({
-      where: { id: enrollmentId, deletedAt: null },
-      data: { subscriptionId },
-    });
+    await linkEnrollment(tx, enrollmentId, subscriptionId);
   }
 };
 

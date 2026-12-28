@@ -1,6 +1,18 @@
+import { type Prisma } from "@prisma/client";
+
+import { logger } from "@repo/shared";
+
+import { prisma } from "../../db/client";
 import { type TxClient } from "../../db/tx";
 import type { PurchaseState, PurchaseStatus } from "../../infrastructure/payment";
-import { notImplemented } from "../../utils";
+import { handlePrismaError, toInputJson } from "../../utils";
+
+const PROVIDER = "MONOBANK";
+const CARD_TOKEN_KEY = "cardToken";
+const CARD_TOKEN_MARKER = "[REDACTED]";
+const NO_CARD = "NO_CARD";
+const MONEY_EVENT_KEY =
+  /^(?<providerRef>.+):(?<status>SUCCEEDED|REFUNDED):(?<toldAt>[\dT:.-]+Z):(?<returnedCents>\d+):[A-Z_]+$/;
 
 export type RecordWebhookEventInput = {
   rawBody: string;
@@ -20,30 +32,161 @@ export type UnfinishedInvoice = {
   toldStatus: PurchaseStatus;
 };
 
-export const recordWebhookEvent = async (
-  _input: RecordWebhookEventInput,
-): Promise<RecordedWebhookEvent> => notImplemented("recordWebhookEvent");
+type MoneyMessage = {
+  providerRef: string;
+  toldStatus: "SUCCEEDED" | "REFUNDED";
+  toldAt: Date;
+  hasReturned: boolean;
+};
 
-export const finishWebhookEvent = async (
-  _eventId: string,
-  _now: Date,
-  _error: "UNKNOWN_PURCHASE" | "INVOICE_MISMATCH" | null,
-): Promise<void> => notImplemented("finishWebhookEvent");
+const toEventKey = ({
+  providerRef,
+  status,
+  modifiedAt,
+  returnedCents,
+  storedCard,
+}: PurchaseState): string =>
+  [
+    providerRef,
+    status,
+    modifiedAt.toISOString(),
+    returnedCents ?? 0,
+    storedCard?.status ?? NO_CARD,
+  ].join(":");
 
-export const failWebhookEvent = async (_eventId: string, _error: string): Promise<void> =>
-  notImplemented("failWebhookEvent");
+const readMoneyMessage = (eventKey: string): MoneyMessage | null => {
+  const { providerRef, status, toldAt, returnedCents } =
+    MONEY_EVENT_KEY.exec(eventKey)?.groups ?? {};
 
-export const finishEventsOfPurchase = async (
-  _purchaseId: string,
-  _receivedBefore: Date,
-  _now: Date,
-): Promise<void> => notImplemented("finishEventsOfPurchase");
+  if (providerRef === undefined || toldAt === undefined) {
+    return null;
+  }
+
+  return {
+    providerRef,
+    toldStatus: status === "REFUNDED" ? "REFUNDED" : "SUCCEEDED",
+    toldAt: new Date(toldAt),
+    hasReturned: Number(returnedCents) > 0,
+  };
+};
+
+const toCleanPayload = (rawBody: string): Prisma.InputJsonValue =>
+  toInputJson(
+    JSON.parse(rawBody, (key: string, value: unknown) =>
+      key === CARD_TOKEN_KEY ? CARD_TOKEN_MARKER : value,
+    ),
+  );
+
+const findPurchaseId = async (reference: string | null): Promise<string | null> => {
+  if (reference === null) {
+    return null;
+  }
+
+  const purchase = await prisma.purchase.findUnique({
+    where: { id: reference },
+    select: { id: true },
+  });
+
+  return purchase?.id ?? null;
+};
+
+export const recordWebhookEvent = async ({
+  rawBody,
+  state,
+  now,
+}: RecordWebhookEventInput): Promise<RecordedWebhookEvent> => {
+  const eventKey = toEventKey(state);
+
+  try {
+    const { count } = await prisma.billingWebhookEvent.createMany({
+      data: {
+        provider: PROVIDER,
+        eventKey,
+        payload: toCleanPayload(rawBody),
+        purchaseId: await findPurchaseId(state.reference),
+        receivedAt: now,
+      },
+      skipDuplicates: true,
+    });
+    const { id, purchaseId, processedAt } = await prisma.billingWebhookEvent.findUniqueOrThrow({
+      where: { provider_eventKey: { provider: PROVIDER, eventKey } },
+      select: { id: true, purchaseId: true, processedAt: true },
+    });
+
+    if (count > 0) {
+      logger.info("billing.webhook.recorded", { eventId: id, purchaseId, status: state.status });
+    }
+
+    return { id, purchaseId, isProcessed: processedAt !== null };
+  } catch (error) {
+    return handlePrismaError(error, { entity: "Billing event" });
+  }
+};
+
+const updateEvents = async (
+  where: Prisma.BillingWebhookEventWhereInput,
+  data: { processedAt?: Date; error: string | null },
+): Promise<void> => {
+  try {
+    await prisma.billingWebhookEvent.updateMany({ where, data });
+  } catch (error) {
+    handlePrismaError(error, { entity: "Billing event" });
+  }
+};
+
+export const finishWebhookEvent = (
+  eventId: string,
+  now: Date,
+  error: "UNKNOWN_PURCHASE" | "INVOICE_MISMATCH" | null,
+): Promise<void> => updateEvents({ id: eventId }, { processedAt: now, error });
+
+export const failWebhookEvent = (eventId: string, error: string): Promise<void> =>
+  updateEvents({ id: eventId, processedAt: null }, { error });
+
+export const finishEventsOfPurchase = (
+  purchaseId: string,
+  receivedBefore: Date,
+  now: Date,
+): Promise<void> =>
+  updateEvents(
+    { purchaseId, processedAt: null, receivedAt: { lte: receivedBefore } },
+    { processedAt: now, error: null },
+  );
 
 export const readToldPaymentInstant = async (
-  _tx: TxClient,
-  _purchaseId: string,
-  _providerRef: string,
-): Promise<Date | null> => notImplemented("readToldPaymentInstant");
+  tx: TxClient,
+  purchaseId: string,
+  providerRef: string,
+): Promise<Date | null> => {
+  const events = await tx.billingWebhookEvent.findMany({
+    where: { provider: PROVIDER, purchaseId },
+    select: { eventKey: true },
+  });
+  const instants = events.flatMap(({ eventKey }) => {
+    const message = readMoneyMessage(eventKey);
+    const isCleanSuccess =
+      message?.providerRef === providerRef &&
+      message.toldStatus === "SUCCEEDED" &&
+      !message.hasReturned;
 
-export const readUnfinishedInvoices = async (_userId: string): Promise<UnfinishedInvoice[]> =>
-  notImplemented("readUnfinishedInvoices");
+    return isCleanSuccess ? [message.toldAt.getTime()] : [];
+  });
+
+  return instants.length === 0 ? null : new Date(Math.min(...instants));
+};
+
+export const readUnfinishedInvoices = async (userId: string): Promise<UnfinishedInvoice[]> => {
+  const events = await prisma.billingWebhookEvent.findMany({
+    where: { provider: PROVIDER, processedAt: null, purchase: { userId } },
+    orderBy: [{ receivedAt: "asc" }, { id: "asc" }],
+    select: { purchaseId: true, eventKey: true },
+  });
+
+  return events.flatMap(({ purchaseId, eventKey }) => {
+    const message = readMoneyMessage(eventKey);
+
+    return purchaseId === null || message === null
+      ? []
+      : [{ purchaseId, providerRef: message.providerRef, toldStatus: message.toldStatus }];
+  });
+};

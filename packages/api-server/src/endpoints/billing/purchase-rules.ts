@@ -121,6 +121,9 @@ const isDeliverable = ({ delivery, plan }: BoundPlan): boolean => {
   }
 };
 
+export const isFreePrice = ({ amountCents }: Pick<PriceForSale, "amountCents">): boolean =>
+  amountCents === 0;
+
 export const saleRefusalOf = (price: PriceForSale, autoRenew: boolean): SaleRefusal | null => {
   const { product } = price;
 
@@ -144,7 +147,9 @@ export const saleRefusalOf = (price: PriceForSale, autoRenew: boolean): SaleRefu
     return "CURRENCY_NOT_SUPPORTED";
   }
 
-  return autoRenew && !price.autoRenew ? "AUTO_RENEW_NOT_OFFERED" : null;
+  const isAutoRenewOffered = price.autoRenew && !isFreePrice(price);
+
+  return autoRenew && !isAutoRenewOffered ? "AUTO_RENEW_NOT_OFFERED" : null;
 };
 
 export const findAlreadyPaidPlans = (
@@ -186,6 +191,10 @@ export const saleDecisionOf = (
 
   if (purchaseKind === null) {
     return { kind: "already-subscribed" };
+  }
+
+  if (ownState !== null && isFreePrice(price)) {
+    return { kind: "not-for-sale", reason: "FREE_ALREADY_USED" };
   }
 
   const reason = saleRefusalOf(price, autoRenew);
