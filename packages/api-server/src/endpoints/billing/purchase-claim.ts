@@ -12,7 +12,7 @@ import {
 import { prisma } from "../../db/client";
 import { TX_BUDGET_DEFAULT } from "../../db/transaction-config";
 import { type TxClient } from "../../db/tx";
-import { findOrThrow, handlePrismaError } from "../../utils";
+import { findOrThrow, handlePrismaError, withMappedErrors } from "../../utils";
 
 import { type OpenPurchase, readPurchasesInTheWay, toOpenPurchase } from "./purchase-in-the-way";
 import {
@@ -127,7 +127,13 @@ const splitOpenInTheWay = (
   inTheWay: Purchase[],
   terms: PurchaseTerms,
 ): { same: OpenPurchase | null; different: OpenPurchase[] } => {
-  if (inTheWay.some(({ stage }) => stage === "CLAIMED")) {
+  const claimed = inTheWay.filter(({ stage }) => stage === "CLAIMED");
+
+  if (claimed.some(({ kind }) => kind === "RENEWAL")) {
+    throw new PaymentProcessingError();
+  }
+
+  if (claimed.length > 0) {
     throw new PurchaseInProgressError();
   }
 
@@ -221,28 +227,28 @@ export const claimPurchase = async (
   }
 };
 
-type StageMove =
+export type StageMove =
   | { from: "CLAIMED"; to: { stage: "OPEN"; providerRef: string; pageUrl: string } }
   | { from: "CLAIMED"; to: { stage: "UNCONFIRMED" } }
   | { from: "CLAIMED"; to: { stage: "CLOSED" | "UNCONFIRMED"; failureCode: string } }
   | { from: "OPEN"; providerRef: string; to: { stage: "CLOSED" } }
   | { from: "OPEN"; providerRef: string; to: { stage: "UNCONFIRMED"; failureCode: string } };
 
-export const movePurchase = async (
+export const movePurchaseIn = async (
+  client: Pick<TxClient, "purchase">,
   id: string,
   { from, to, ...held }: StageMove,
 ): Promise<boolean> => {
-  try {
-    const { count } = await prisma.purchase.updateMany({
-      where: { id, stage: from, ...held },
-      data: to,
-    });
+  const { count } = await client.purchase.updateMany({
+    where: { id, stage: from, ...held },
+    data: to,
+  });
 
-    return count === 1;
-  } catch (error) {
-    return handlePrismaError(error, { entity: "Purchase" });
-  }
+  return count === 1;
 };
+
+export const movePurchase = (id: string, move: StageMove): Promise<boolean> =>
+  withMappedErrors(movePurchaseIn(prisma, id, move), "Purchase");
 
 export const closeOpenPurchase = async (id: string, providerRef: string): Promise<void> => {
   await movePurchase(id, { from: "OPEN", providerRef, to: { stage: "CLOSED" } });
@@ -251,8 +257,15 @@ export const closeOpenPurchase = async (id: string, providerRef: string): Promis
 type PaymentOwner = Pick<Purchase, "id" | "providerRef" | "kind" | "autoRenew">;
 
 export const paymentKindOf = ({
+  kind,
   autoRenew,
-}: Pick<Purchase, "kind" | "autoRenew">): TransactionKind => (autoRenew ? "INITIAL" : "ONE_OFF");
+}: Pick<Purchase, "kind" | "autoRenew">): TransactionKind => {
+  if (kind === "RENEWAL") {
+    return "RENEWAL";
+  }
+
+  return autoRenew ? "INITIAL" : "ONE_OFF";
+};
 
 export const findPaymentOf = (
   client: Pick<TxClient, "transaction">,
