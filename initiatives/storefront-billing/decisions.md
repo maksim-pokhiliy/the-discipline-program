@@ -283,3 +283,17 @@ cross-initiative architecture calls go to `docs/adr/` (ADR-0044 is this initiati
 - **Rationale.** The buyer sees one simple rule, and nobody has to sort such payments by hand. Refusing the money after it was taken would mean a refund and a letter for each case.
 - **Consequences.** It settles SB-130 and the owner's half of SB-141. The state machine of 1.1a changes for these payments.
 - **Links.** D-4, D-5, D-26; deferred SB-130, SB-141; `domain-model.md` §4 and §5.
+
+### D-29 — Renewals: one automatic repeat, the price of the sale, and a program that is closed for good
+
+- **Status:** points 1 to 3 RATIFIED (owner 2026-12-28, contour of 1.3; `step-1.3-gate.md`). Points 4 to 7 are not confirmed by him: 4 to 6 answer his two questions of the same message; they were told to him as the rule the work starts with, he has not confirmed them, and he may change them.
+- **Decision.**
+  1. A period that ended is charged by a scheduled run every hour. A declined charge is repeated once by the platform, 24 hours after the decline and inside the 48 hours of grace.
+  2. A subscriber pays the terms he bought: the amount and the period of his latest paid purchase, whatever the price row says now.
+  3. A product taken off sale (`isActive: false`) goes on renewing. Only new purchases stop.
+  4. A program that is closed for good is not charged for. There is no field for it, and none is added: a product is closed when it is deleted, when it has no program left, or when a program that the subscriber gets from it is deleted or archived. For a personal program that is his own copy, not the template. The access stays to the end of the paid period and then ends without a grace.
+  5. A product of several programs, one of them closed: nobody is charged the full price for less. The renewal stops until the coach takes the closed program out of the product, which is his way to say that the rest is still sold at this price.
+  6. A raised price reaches new buyers only. Moving the present subscribers is an act of the coach, announced by email at least 30 days ahead with a way to cancel: step 3.1 (SB-160).
+  7. An athlete whom the coach removed from the program is not charged again, as if the program were closed for him; a pause by the coach does not stop the charges. If our run stands still for more than 48 hours, the days that passed are free and the new period starts at the payment. (Added at the plan gate the same day by the planner; told to him, open to his change.)
+- **Rationale.** Money is never taken for something that is no longer given, nor more than the buyer agreed to; both come back as chargebacks. The rule reads states the coach already sets.
+- **Links.** D-3, D-11, D-25, D-26, D-28; deferred SB-16, SB-113, SB-160.
