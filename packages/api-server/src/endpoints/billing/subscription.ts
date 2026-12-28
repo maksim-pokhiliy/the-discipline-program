@@ -1,4 +1,4 @@
-import { type Prisma } from "@prisma/client";
+import { type Prisma, type PurchaseStage } from "@prisma/client";
 
 import {
   type AthleteSubscription,
@@ -8,9 +8,13 @@ import {
 import { ConflictError, NotFoundError } from "@repo/errors";
 
 import { prisma } from "../../db/client";
+import { TX_BUDGET_DEFAULT } from "../../db/transaction-config";
+import { type TxClient } from "../../db/tx";
 import { mapToAthleteSubscription } from "../../mappers/billing";
-import { handlePrismaError, withMappedErrors } from "../../utils";
+import { withMappedErrors } from "../../utils";
 
+import { moveEnrollmentsToLaterCover } from "./enrollment-cover";
+import { lockAthletePurchases, START_LOCK_WAIT_MS } from "./purchase-claim";
 import { priceForSaleSelect, productForSaleSelect, saleDecisionOf } from "./purchase-rules";
 import {
   isSubscriptionOpen,
@@ -22,6 +26,7 @@ import { applySubscriptionEvent } from "./subscription-state-machine";
 import { type SubscriptionState } from "./subscription-state-machine.types";
 
 const MAX_CANCEL_ATTEMPTS = 3;
+const STAGES_THAT_MAY_BE_PAID: PurchaseStage[] = ["CLAIMED", "OPEN", "UNCONFIRMED"];
 
 export type BillingSubscriptionDeps = {
   now?: (() => Date) | undefined;
@@ -125,23 +130,72 @@ const cancelState = (state: SubscriptionState, now: Date): SubscriptionState => 
   return transition.kind === "applied" ? transition.next : settled;
 };
 
-const writeCancel = async (
-  userId: string,
-  id: string,
-  read: SubscriptionState,
-  next: SubscriptionState,
-): Promise<boolean> => {
-  try {
-    const { count } = await prisma.subscription.updateMany({
-      where: { id, userId, ...read },
-      data: { ...next, cardToken: null },
-    });
+const isRenewingPaymentComing = async (userId: string, productId: string): Promise<boolean> => {
+  const coming = await withMappedErrors(
+    prisma.purchase.findFirst({
+      where: { userId, productId, autoRenew: true, stage: { in: STAGES_THAT_MAY_BE_PAID } },
+      select: { id: true },
+    }),
+    "Purchase",
+  );
 
-    return count === 1;
-  } catch (error) {
-    return handlePrismaError(error, { entity: "Subscription" });
-  }
+  return coming !== null;
 };
+
+const stateAfterCancel = async (
+  userId: string,
+  { productId }: ListedSubscriptionRow,
+  state: SubscriptionState,
+  now: Date,
+): Promise<SubscriptionState> => {
+  const next = cancelState(state, now);
+  const isRepeated = state.canceledAt !== null;
+
+  return isRepeated && (await isRenewingPaymentComing(userId, productId))
+    ? { ...next, canceledAt: now }
+    : next;
+};
+
+const isSameCancel = (state: SubscriptionState, next: SubscriptionState): boolean =>
+  state.status === next.status && state.canceledAt?.getTime() === next.canceledAt?.getTime();
+
+const isPlanShared = (
+  { id, product }: ListedSubscriptionRow,
+  ownSubscriptions: ListedSubscriptionRow[],
+): boolean => {
+  const planIds = new Set(product.plans.map(({ planId }) => planId));
+
+  return ownSubscriptions.some(
+    (other) => other.id !== id && other.product.plans.some(({ planId }) => planIds.has(planId)),
+  );
+};
+
+type CancelWrite = { userId: string; id: string; read: SubscriptionState; next: SubscriptionState };
+
+const updateCanceled = async (
+  client: Pick<TxClient, "subscription">,
+  { userId, id, read, next }: CancelWrite,
+): Promise<boolean> => {
+  const { count } = await client.subscription.updateMany({
+    where: { id, userId, ...read },
+    data: { ...next, cardToken: null },
+  });
+
+  return count === 1;
+};
+
+const cancelAndMoveEnrollments = (write: CancelWrite, now: Date): Promise<boolean> =>
+  prisma.$transaction(async (tx) => {
+    await lockAthletePurchases(tx, write.userId, START_LOCK_WAIT_MS);
+
+    const isWritten = await updateCanceled(tx, write);
+
+    if (isWritten) {
+      await moveEnrollmentsToLaterCover(tx, write, now);
+    }
+
+    return isWritten;
+  }, TX_BUDGET_DEFAULT);
 
 const cancelSubscription = async (
   userId: string,
@@ -157,10 +211,18 @@ const cancelSubscription = async (
     }
 
     const state = toSubscriptionState(subscription);
-    const next = cancelState(state, now);
-    const isUnchanged = next.status === state.status;
+    const next = await stateAfterCancel(userId, subscription, state, now);
+    const write = { userId, id: subscriptionId, read: state, next };
 
-    if (isUnchanged || (await writeCancel(userId, subscriptionId, state, next))) {
+    if (isSameCancel(state, next)) {
+      return answerFor(subscription, next, ownSubscriptions, now);
+    }
+
+    const writing = isPlanShared(subscription, ownSubscriptions)
+      ? cancelAndMoveEnrollments(write, now)
+      : updateCanceled(prisma, write);
+
+    if (await withMappedErrors(writing, "Subscription")) {
       return answerFor(subscription, next, ownSubscriptions, now);
     }
   }

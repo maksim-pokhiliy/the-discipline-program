@@ -30,7 +30,7 @@ type Cover = Awaited<ReturnType<typeof readCovers>>[number];
 
 export const moveEnrollmentsToLaterCover = async (
   tx: TxClient,
-  { id: subscriptionId, userId }: Subscription,
+  { id: subscriptionId, userId }: Pick<Subscription, "id" | "userId">,
   now: Date,
 ): Promise<void> => {
   const enrollments = await tx.planEnrollment.findMany({
@@ -38,10 +38,10 @@ export const moveEnrollmentsToLaterCover = async (
     select: { id: true, planId: true, copiedFromPlanId: true },
   });
   const subscriptions = await readCovers(tx, userId);
-  const refunded = subscriptions.find(({ id }) => id === subscriptionId);
+  const closing = subscriptions.find(({ id }) => id === subscriptionId);
   const open = subscriptions.filter((subscription) => isSubscriptionOpen(subscription, now));
 
-  if (refunded === undefined) {
+  if (closing === undefined) {
     return;
   }
 
@@ -55,10 +55,10 @@ export const moveEnrollmentsToLaterCover = async (
       .reduce(
         (best, cover) =>
           isEndingLater(toSubscriptionState(cover), toSubscriptionState(best)) ? cover : best,
-        refunded,
+        closing,
       );
 
-    if (latest !== refunded) {
+    if (latest !== closing) {
       await linkEnrollment(tx, id, latest.id);
     }
   }
