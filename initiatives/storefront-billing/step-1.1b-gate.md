@@ -27,3 +27,24 @@ The design and the plan are ratified as written: one pull request, 14 tasks, one
 - **The list also carries the price's id and whether it renews**, or 2.3 would have a pay button and nothing to send.
 - **Fence:** one false sentence each in `packages/api-server/src/infrastructure/README.md` and `apps/platform/README.md`.
 - **Open for the owner's check:** what monobank does with a `localhost` webhook address; what a declined invoice answers afterwards.
+
+## Built and reviewed, 2026-12-28
+
+- **What stands.** PR #512, branch `claude/project-thread-toko2f`, verified at `15b34220`. The contract and the spec tests came before the code (405 tests, 316 of them red until the code was there) and no code agent touched them.
+- **The first review** closed two narrow ways to a second payable page: a product whose plan was rebound meanwhile, and a card declined while its invoice was being removed. It also made a malformed merchant token fail early and widened the boundary rules.
+- **The second review**, by agents that had not seen the first, found no fault with money in the shipped code: about 1,900 random schedules against a fake monobank and 50 mutations, of which 47 were caught at once and two more got a test. It gave one ruling: a page with a minute or less to live is replaced and not handed back.
+- **The planner's own check at `15b34220`:** 3,587 api-server tests and 4,723 in the other projects, types, lint, boundaries, format, the platform build without the billing variables with and without a Sentry DSN, the migration on an empty database and on one with rows, and the checklist below walked in a browser with a stub in place of monobank.
+- **Rulings of the reviews.** A declined invoice counts as dead only when it was declined before the removal and the removal was answered, or when its hour is over; until then the start answers 502. An open purchase that monobank does not read is never closed blindly.
+- **Left over:** SB-141 to SB-150.
+
+## The handoff, 2026-12-28
+
+He switches to the branch, applies the migration with `task stack:migrate`, loads the test products and drives the endpoints from the browser console, since no screen exists yet. His test token stays in his local file.
+
+- [ ] A purchase opens a monobank page for 1 UAH
+- [ ] The same request gives the same page
+- [ ] The other form gives a new page, and the old one is dead
+- [ ] A declined card, then a new start gives a new page
+- [ ] After a paid page a new start answers `PAYMENT_PROCESSING`
+- [ ] With a paid subscription: the same product and a product with the same program are refused, a bundle is sold and names what is paid
+- [ ] A cancel keeps access open, and a new purchase of the same product is offered as an extension
