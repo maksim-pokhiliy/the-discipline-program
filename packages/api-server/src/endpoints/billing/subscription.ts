@@ -9,15 +9,9 @@ import { ConflictError, NotFoundError } from "@repo/errors";
 
 import { prisma } from "../../db/client";
 import { mapToAthleteSubscription } from "../../mappers/billing";
-import { handlePrismaError } from "../../utils/prisma-error-handler";
+import { handlePrismaError } from "../../utils";
 
-import {
-  findAlreadyPaidPlans,
-  isEveryPlanPaid,
-  productForSaleSelect,
-  purchaseKindOf,
-  saleRefusalOf,
-} from "./purchase-rules";
+import { priceForSaleSelect, productForSaleSelect, saleDecisionOf } from "./purchase-rules";
 import {
   isSubscriptionOpen,
   settleSubscription,
@@ -38,22 +32,12 @@ export type BillingSubscriptionApi = {
   cancel(userId: string, subscriptionId: string): Promise<AthleteSubscription>;
 };
 
-const currentPriceSelect = {
-  id: true,
-  amountCents: true,
-  currency: true,
-  periodCount: true,
-  periodUnit: true,
-  autoRenew: true,
-  isActive: true,
-} satisfies Prisma.PriceSelect;
-
-const ownSubscriptionSelect = {
+const listedSubscriptionSelect = {
   ...subscriptionStateSelect,
   id: true,
   productId: true,
   provider: true,
-  price: { select: currentPriceSelect },
+  price: { select: priceForSaleSelect },
   product: {
     select: {
       ...productForSaleSelect,
@@ -61,48 +45,54 @@ const ownSubscriptionSelect = {
         where: { isActive: true },
         orderBy: { id: "asc" },
         take: 1,
-        select: currentPriceSelect,
+        select: priceForSaleSelect,
       },
     },
   },
 } satisfies Prisma.SubscriptionSelect;
 
-type OwnSubscriptionRow = Prisma.SubscriptionGetPayload<{ select: typeof ownSubscriptionSelect }>;
+type ListedSubscriptionRow = Prisma.SubscriptionGetPayload<{
+  select: typeof listedSubscriptionSelect;
+}>;
 
-type CurrentPriceRow = Prisma.PriceGetPayload<{ select: typeof currentPriceSelect }>;
+type CurrentPriceRow = Prisma.PriceGetPayload<{ select: typeof priceForSaleSelect }>;
 
-const readOwnSubscriptions = (userId: string): Promise<OwnSubscriptionRow[]> =>
+const readOwnSubscriptions = (userId: string): Promise<ListedSubscriptionRow[]> =>
   prisma.subscription.findMany({
     where: { userId },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    select: ownSubscriptionSelect,
+    select: listedSubscriptionSelect,
   });
 
-const currentPriceOf = ({ price, product }: OwnSubscriptionRow): CurrentPriceRow | null =>
+const currentPriceOf = ({ price, product }: ListedSubscriptionRow): CurrentPriceRow | null =>
   price?.isActive ? price : (product.prices[0] ?? price);
 
 const canCancel = ({ status, autoRenew }: SubscriptionState): boolean =>
   status === SubscriptionStatus.PAST_DUE || (status === SubscriptionStatus.ACTIVE && autoRenew);
 
 const canPay = (
-  { productId, product }: OwnSubscriptionRow,
+  { productId, product }: ListedSubscriptionRow,
   state: SubscriptionState,
   currentPrice: CurrentPriceRow | null,
-  ownSubscriptions: OwnSubscriptionRow[],
+  ownSubscriptions: ListedSubscriptionRow[],
   now: Date,
 ): boolean =>
   currentPrice !== null &&
-  purchaseKindOf(state, now) !== null &&
-  saleRefusalOf({ ...currentPrice, product }, false) === null &&
-  !isEveryPlanPaid(
-    product.plans,
-    findAlreadyPaidPlans(product.plans, ownSubscriptions, productId, now),
-  );
+  saleDecisionOf(
+    {
+      price: { ...currentPrice, product },
+      productId,
+      autoRenew: false,
+      ownState: state,
+      subscriptions: ownSubscriptions,
+    },
+    now,
+  ).kind === "for-sale";
 
 const answerFor = (
-  subscription: OwnSubscriptionRow,
+  subscription: ListedSubscriptionRow,
   state: SubscriptionState,
-  ownSubscriptions: OwnSubscriptionRow[],
+  ownSubscriptions: ListedSubscriptionRow[],
   now: Date,
 ): AthleteSubscription => {
   const settled = settleSubscription(state, now);

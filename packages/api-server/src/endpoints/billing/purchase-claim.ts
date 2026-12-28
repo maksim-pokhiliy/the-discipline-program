@@ -15,13 +15,7 @@ import { TX_BUDGET_DEFAULT } from "../../db/transaction-config";
 import { type TxClient } from "../../db/tx";
 import { findOrThrow, handlePrismaError } from "../../utils";
 
-import {
-  findAlreadyPaidPlans,
-  isEveryPlanPaid,
-  productForSaleSelect,
-  purchaseKindOf,
-  saleRefusalOf,
-} from "./purchase-rules";
+import { priceForSaleSelect, productForSaleSelect, saleDecisionOf } from "./purchase-rules";
 import { subscriptionStateSelect, toSubscriptionState } from "./subscription-now";
 
 const CLAIM_MS = 30_000;
@@ -58,20 +52,14 @@ export type ClaimOutcome = { alreadyPaid: AlreadyPaidPlan[] } & (
 );
 
 const priceToBuySelect = {
-  id: true,
+  ...priceForSaleSelect,
   productId: true,
-  amountCents: true,
-  currency: true,
-  periodCount: true,
-  periodUnit: true,
-  autoRenew: true,
-  isActive: true,
   product: { select: productForSaleSelect },
 } satisfies Prisma.PriceSelect;
 
 type PriceToBuy = Prisma.PriceGetPayload<{ select: typeof priceToBuySelect }>;
 
-const ownSubscriptionSelect = {
+const buyerSubscriptionSelect = {
   ...subscriptionStateSelect,
   id: true,
   productId: true,
@@ -79,7 +67,7 @@ const ownSubscriptionSelect = {
   product: { select: { title: true, plans: { select: { planId: true } } } },
 } satisfies Prisma.SubscriptionSelect;
 
-type OwnSubscription = Prisma.SubscriptionGetPayload<{ select: typeof ownSubscriptionSelect }>;
+type BuyerSubscription = Prisma.SubscriptionGetPayload<{ select: typeof buyerSubscriptionSelect }>;
 
 type Sale = { terms: PurchaseTerms; alreadyPaid: AlreadyPaidPlan[] };
 
@@ -92,41 +80,34 @@ const lockAthletePurchases = async (
 
 const decideSale = (
   price: PriceToBuy,
-  subscriptions: OwnSubscription[],
+  subscriptions: BuyerSubscription[],
   autoRenew: boolean,
   now: Date,
 ): Sale => {
-  const { product, productId } = price;
+  const { id: priceId, productId, amountCents, currency, periodCount, periodUnit } = price;
   const own = subscriptions.find((subscription) => subscription.productId === productId);
-  const kind = purchaseKindOf(own === undefined ? null : toSubscriptionState(own), now);
+  const ownState = own === undefined ? null : toSubscriptionState(own);
+  const decision = saleDecisionOf({ price, productId, autoRenew, ownState, subscriptions }, now);
 
-  if (kind === null) {
-    throw new AlreadySubscribedError(undefined, { subscriptionId: own?.id });
+  switch (decision.kind) {
+    case "already-subscribed":
+      throw new AlreadySubscribedError(undefined, { subscriptionId: own?.id });
+    case "not-for-sale":
+      throw new NotForSaleError(undefined, { reason: decision.reason });
+    case "already-covered":
+      throw new AlreadyCoveredError(undefined, { coveredBy: decision.coveredBy });
+    case "for-sale": {
+      const { purchaseKind: kind, alreadyPaid } = decision;
+      const terms = { amountCents, currency, periodCount, periodUnit };
+
+      return { terms: { productId, priceId, kind, autoRenew, ...terms }, alreadyPaid };
+    }
   }
-
-  const reason = saleRefusalOf(price, autoRenew);
-
-  if (reason !== null) {
-    throw new NotForSaleError(undefined, { reason });
-  }
-
-  const alreadyPaid = findAlreadyPaidPlans(product.plans, subscriptions, productId, now);
-
-  if (isEveryPlanPaid(product.plans, alreadyPaid)) {
-    throw new AlreadyCoveredError(undefined, { coveredBy: alreadyPaid });
-  }
-
-  const { id: priceId, amountCents, currency, periodCount, periodUnit } = price;
-
-  return {
-    terms: { productId, priceId, kind, autoRenew, amountCents, currency, periodCount, periodUnit },
-    alreadyPaid,
-  };
 };
 
-const readProductsSharingAPlan = async (
+const readProductsInTheWay = async (
   tx: TxClient,
-  { product }: PriceToBuy,
+  { productId: boughtProductId, product }: PriceToBuy,
 ): Promise<string[]> => {
   const bindings = await tx.productPlan.findMany({
     where: { planId: { in: product.plans.map(({ planId }) => planId) } },
@@ -134,7 +115,7 @@ const readProductsSharingAPlan = async (
     select: { productId: true },
   });
 
-  return bindings.map(({ productId }) => productId);
+  return [boughtProductId, ...bindings.map(({ productId }) => productId)];
 };
 
 const readPurchasesInTheWay = async (
@@ -143,7 +124,7 @@ const readPurchasesInTheWay = async (
   price: PriceToBuy,
   now: Date,
 ): Promise<Purchase[]> => {
-  const productId = { in: await readProductsSharingAPlan(tx, price) };
+  const productId = { in: await readProductsInTheWay(tx, price) };
 
   await tx.purchase.updateMany({
     where: {
@@ -222,7 +203,7 @@ const claimInTx = async (
   );
   const subscriptions = await tx.subscription.findMany({
     where: { userId },
-    select: ownSubscriptionSelect,
+    select: buyerSubscriptionSelect,
   });
   const { terms, alreadyPaid } = decideSale(price, subscriptions, autoRenew, decidedAt);
   const inTheWay = await readPurchasesInTheWay(tx, userId, price, decidedAt);

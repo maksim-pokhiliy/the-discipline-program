@@ -63,6 +63,30 @@ export const productForSaleSelect = {
   },
 } satisfies Prisma.ProductSelect;
 
+export const priceForSaleSelect = {
+  id: true,
+  amountCents: true,
+  currency: true,
+  periodCount: true,
+  periodUnit: true,
+  autoRenew: true,
+  isActive: true,
+} satisfies Prisma.PriceSelect;
+
+type SaleRequest = {
+  price: PriceForSale & { product: { plans: ProductPlanToPay[] } };
+  productId: string;
+  autoRenew: boolean;
+  ownState: SubscriptionState | null;
+  subscriptions: CoverCandidate[];
+};
+
+export type SaleDecision =
+  | { kind: "already-subscribed" }
+  | { kind: "not-for-sale"; reason: SaleRefusal }
+  | { kind: "already-covered"; coveredBy: AlreadyPaidPlan[] }
+  | { kind: "for-sale"; purchaseKind: PurchaseKind; alreadyPaid: AlreadyPaidPlan[] };
+
 type BoundPlan = PriceForSale["product"]["plans"][number];
 
 export const purchaseKindOf = (state: SubscriptionState | null, now: Date): PurchaseKind | null => {
@@ -157,3 +181,27 @@ export const isEveryPlanPaid = (
   plans: Pick<ProductPlanToPay, "planId">[],
   alreadyPaid: AlreadyPaidPlan[],
 ): boolean => plans.every(({ planId }) => alreadyPaid.some((paid) => paid.planId === planId));
+
+export const saleDecisionOf = (
+  { price, productId, autoRenew, ownState, subscriptions }: SaleRequest,
+  now: Date,
+): SaleDecision => {
+  const purchaseKind = purchaseKindOf(ownState, now);
+
+  if (purchaseKind === null) {
+    return { kind: "already-subscribed" };
+  }
+
+  const reason = saleRefusalOf(price, autoRenew);
+
+  if (reason !== null) {
+    return { kind: "not-for-sale", reason };
+  }
+
+  const { plans } = price.product;
+  const alreadyPaid = findAlreadyPaidPlans(plans, subscriptions, productId, now);
+
+  return isEveryPlanPaid(plans, alreadyPaid)
+    ? { kind: "already-covered", coveredBy: alreadyPaid }
+    : { kind: "for-sale", purchaseKind, alreadyPaid };
+};

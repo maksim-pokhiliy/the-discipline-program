@@ -105,12 +105,13 @@ const isPastItsLife = ({ expiresAt }: OpenPurchase, now: Date): boolean =>
 const retireInvoice = async (
   payment: PaymentPort,
   purchase: OpenPurchase,
+  wasDeclined: boolean,
   now: () => Date,
 ): Promise<InvoiceFate> => {
   const isRemoved = await removeInvoice(payment, purchase);
   const reading = await readInvoice(payment, purchase);
 
-  if (reading === "DECLINED" && (isRemoved || isPastItsLife(purchase, now()))) {
+  if (reading === "DECLINED" && ((wasDeclined && isRemoved) || isPastItsLife(purchase, now()))) {
     return "DEAD";
   }
 
@@ -128,9 +129,10 @@ export const settleInvoice = async (
   now: () => Date,
 ): Promise<InvoiceFate> => {
   const reading = await readInvoice(payment, purchase);
+  const isDeclined = reading === "DECLINED";
 
-  if (reading === "DECLINED" || (reading === "PAYABLE" && !isSameRequest)) {
-    return retireInvoice(payment, purchase, now);
+  if (isDeclined || (reading === "PAYABLE" && !isSameRequest)) {
+    return retireInvoice(payment, purchase, isDeclined, now);
   }
 
   return reading;
