@@ -1,5 +1,7 @@
 import * as Sentry from "@sentry/nextjs";
 
+import { hasTokenInPath, withoutAddressSecrets } from "./address-secrets";
+
 export type SentryClientInitOptions = {
   dsn: string | undefined;
   environment: string;
@@ -8,6 +10,17 @@ export type SentryClientInitOptions = {
   replaysOnErrorSampleRate: number;
   debug?: boolean;
 };
+
+const createReplayIntegrations = () =>
+  hasTokenInPath(globalThis.location.pathname)
+    ? []
+    : [
+        Sentry.replayIntegration({
+          maskAllText: true,
+          maskAllInputs: true,
+          blockAllMedia: true,
+        }),
+      ];
 
 export const createSentryClientInit = (options: SentryClientInitOptions): (() => void) => {
   return () => {
@@ -21,13 +34,10 @@ export const createSentryClientInit = (options: SentryClientInitOptions): (() =>
       tracesSampleRate: options.tracesSampleRate,
       replaysSessionSampleRate: options.replaysSessionSampleRate,
       replaysOnErrorSampleRate: options.replaysOnErrorSampleRate,
-      integrations: [
-        Sentry.replayIntegration({
-          maskAllText: true,
-          maskAllInputs: true,
-          blockAllMedia: true,
-        }),
-      ],
+      integrations: createReplayIntegrations(),
+      beforeSend: withoutAddressSecrets,
+      beforeSendTransaction: withoutAddressSecrets,
+      beforeSendSpan: withoutAddressSecrets,
       debug: options.debug ?? false,
     });
   };
