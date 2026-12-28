@@ -1,10 +1,11 @@
 import * as Sentry from "@sentry/nextjs";
 
+import { withoutHeaderAttributes, withoutRequestCredentials } from "./request-credentials";
+
 const isProduction = process.env.NODE_ENV === "production";
 
 const MONOBANK_API_PATH = "/api/merchant/";
 const BILLING_WEBHOOK_PATH = "/api/billing/monobank/";
-const REQUEST_HEADER_ATTRIBUTE = "http.request.header.";
 const QUERY_OF_ADDRESS = /\?.*$/;
 const ADDRESS_OUTSIDE_MONOBANK_API = new RegExp(`^(?!.*${MONOBANK_API_PATH})`);
 
@@ -17,18 +18,12 @@ const dropMonobankBreadcrumb = (breadcrumb: Sentry.Breadcrumb): Sentry.Breadcrum
 const isBillingWebhookEvent = ({ request, transaction }: Sentry.Event): boolean =>
   [request?.url, transaction].some((address) => address?.includes(BILLING_WEBHOOK_PATH));
 
-const withoutRequestHeaders = <Value>(attributes: Record<string, Value>): Record<string, Value> =>
-  Object.fromEntries(
-    Object.entries(attributes).filter(([name]) => !name.startsWith(REQUEST_HEADER_ATTRIBUTE)),
-  );
-
 const dropBillingWebhookRequest = <Event extends Sentry.Event>(event: Event): Event => {
   if (!isBillingWebhookEvent(event)) {
     return event;
   }
 
   delete event.request?.data;
-  delete event.request?.cookies;
   delete event.request?.headers;
   delete event.request?.query_string;
 
@@ -39,11 +34,14 @@ const dropBillingWebhookRequest = <Event extends Sentry.Event>(event: Event): Ev
   const trace = event.contexts?.trace;
 
   if (trace?.data !== undefined) {
-    trace.data = withoutRequestHeaders(trace.data);
+    trace.data = withoutHeaderAttributes(trace.data);
   }
 
   return event;
 };
+
+const cleanRequest = <Event extends Sentry.Event>(event: Event): Event =>
+  dropBillingWebhookRequest(withoutRequestCredentials(event));
 
 export const initSentryServer = (): void => {
   const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
@@ -60,7 +58,7 @@ export const initSentryServer = (): void => {
     tracePropagationTargets: [ADDRESS_OUTSIDE_MONOBANK_API],
     ignoreSpans: [MONOBANK_API_PATH],
     beforeBreadcrumb: dropMonobankBreadcrumb,
-    beforeSend: dropBillingWebhookRequest,
-    beforeSendTransaction: dropBillingWebhookRequest,
+    beforeSend: cleanRequest,
+    beforeSendTransaction: cleanRequest,
   });
 };
