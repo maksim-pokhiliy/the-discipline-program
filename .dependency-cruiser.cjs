@@ -170,9 +170,10 @@ module.exports = {
       severity: "error",
       comment:
         "BOUNDED-CONTEXTS.md §9: Billing depends on IAM + LMS (Product→TrainingPlan through ProductPlan) " +
-        "only. Billing must not read marketing content or coach state. The single allowed " +
-        "cross-context write Billing → LMS (the purchase enrolls the buyer, §5 Dependencies, " +
-        "step 1.2) stays inside LMS and needs no Coaching or CMS read.",
+        "only. Billing must not read marketing content or coach state. A paid purchase writes " +
+        "across contexts through functions their owners export (§5 Dependencies): LMS copies " +
+        "the plan and enrolls the buyer, IAM assigns the coach. Neither needs a Coaching or " +
+        "CMS import here.",
       from: { path: "^packages/api-server/src/(endpoints|mappers)/billing/" },
       to: { path: "^packages/api-server/src/(endpoints|mappers)/(cms|coaching)/" },
     },

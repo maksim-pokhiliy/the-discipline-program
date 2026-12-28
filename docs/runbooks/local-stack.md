@@ -210,6 +210,91 @@ server on 4711 needs a public HTTPS address. `cloudflared` (installed 2026-09-25
 invoice's webhook and return addresses from `NEXT_PUBLIC_PLATFORM_URL`, so set it to the tunnel's
 address in `apps/platform/.env.local` and restart the dev server while Monobank has to reach it.
 
+### Checking a payment end to end
+
+The check pays an invoice in Monobank's test mode and follows it to the athlete's program. No money
+moves: test mode takes any card number that passes the Luhn check, with any expiry and CVV.
+
+**Variables**, all in `apps/platform/.env.local`; restart the dev server after a change:
+
+| Variable                   | Value                                                                      |
+| -------------------------- | -------------------------------------------------------------------------- |
+| `MONOBANK_MERCHANT_TOKEN`  | the test-mode token, and only that one                                     |
+| `BILLING_ENCRYPTION_KEY`   | a key of your own: `openssl rand -base64 32`                               |
+| `NEXT_PUBLIC_PLATFORM_URL` | the tunnel's address, `https://mono-dev.thedisciplineprogram.com`, no path |
+
+The merchant token of the business cabinet never goes into this file: with it a local purchase takes
+real money. The test-mode token is a personal bank credential of its owner and stays in his local
+file (D-26). `MONOBANK_API_URL` and `MONOBANK_WEBHOOK_PUBLIC_KEY` stay unset, and `NEXTAUTH_URL` stays
+on localhost.
+
+**Prepare.**
+
+1. `task stack:up`, `task stack:migrate`, the platform dev server, and `task stack:tunnel` in a
+   terminal of its own.
+2. Ask the webhook through the tunnel, without a signature:
+
+   ```bash
+   curl -i -X POST https://mono-dev.thedisciplineprogram.com/api/billing/monobank/webhook
+   ```
+
+   401 is the right answer: the tunnel reaches the server and both variables are read. 503 means that
+   the token or the key is missing, 502 from Cloudflare that no dev server listens on the port.
+
+3. Have a product with an active price in `UAH` (admin, product form) and an `ACTIVE` plan with at
+   least one week (platform, `/coach`). No screen binds a plan to a product yet, so do it in
+   `task stack:psql`; `JOIN` enrolls the buyer into the plan, `COPY` gives him a copy:
+
+   ```sql
+   INSERT INTO app_product_plans (id, "productId", "planId", delivery, "updatedAt")
+   VALUES ('c' || substr(md5(random()::text), 1, 24), '<product id>', '<plan id>', 'JOIN', now());
+   ```
+
+**Pay.** No screen starts a purchase yet either. Sign in as an athlete at `http://localhost:4711` and
+run this in the browser's console, with the id of the price:
+
+```js
+const response = await fetch("/api/platform/athlete/purchases", {
+  method: "POST",
+  headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+  body: JSON.stringify({ priceId: "<price id>", autoRenew: true }),
+});
+await response.json();
+```
+
+Open the `pageUrl` of the answer and pay. Monobank then sends the browser to the tunnel's address,
+where the athlete is not signed in; go on at `http://localhost:4711`.
+
+**What a finished check looks like.** Within seconds of the payment, in `task stack:psql`:
+
+```sql
+SELECT stage, "deliveredAt" FROM app_purchases ORDER BY "createdAt" DESC LIMIT 1;
+SELECT kind, "amountCents", "paidAt", "periodStart", "periodEnd" FROM app_transactions ORDER BY "createdAt" DESC LIMIT 1;
+SELECT status, "autoRenew", "currentPeriodEnd", "cardToken" IS NOT NULL AS "hasCard" FROM app_subscriptions ORDER BY "updatedAt" DESC LIMIT 1;
+SELECT "eventKey", "processedAt", error FROM app_billing_webhook_events ORDER BY "receivedAt" DESC LIMIT 5;
+SELECT count(*) FROM app_billing_webhook_events WHERE payload::text ~ '"cardToken": "[^[]';
+```
+
+- the purchase is `PAID` and has a `deliveredAt`;
+- one transaction, `INITIAL` for the auto-renewing form and `ONE_OFF` for the other, with its period;
+- the subscription is `ACTIVE`; in the auto-renewing form it renews and has a card;
+- every event has a `processedAt` and no `error`, and the last query counts 0: no stored body holds a
+  card token;
+- the plan is in the athlete's timetable at `/athlete`. A copy is a plan of its own, and its first week
+  starts on the Monday of this week.
+
+**When it does not finish.** An event without `processedAt` names its reason in `error`, and a server
+that was down gets no event at all. Monobank repeats a delivery only a few times. Starting any priced
+purchase as the same athlete applies what is paid; for the product he has just paid that start answers
+409 `PAYMENT_PROCESSING` once.
+
+A full refund in Monobank's cabinet, if the test merchant offers one, closes the access and adds a
+`REFUND` transaction. No refund message has been captured yet, so keep the payload of the first one, without
+personal data, and compare it with "Returned money" in `packages/api-server/src/infrastructure/payment/README.md`.
+
+Afterwards set `NEXT_PUBLIC_PLATFORM_URL` back to `http://localhost:4711`: password reset and invite
+links are built from it too.
+
 ## Troubleshooting
 
 - **`docker compose up` fails to bind 5460** — something else owns the port; use `task stack:up TDP_DB_PORT=<port>`.

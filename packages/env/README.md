@@ -31,13 +31,13 @@ src/
   sentry.ts      Sentry DSN + build-time tokens
   mobile-publish.ts  Legacy mobile connector — encryption key + legacy API base URL (admin + platform)
   mobile-shim.ts     Mobile compat shim — JWT secret for the iOS bearer token (platform)
-  monobank.ts    Monobank acquiring — API URL, merchant token, optional pinned webhook key (platform; all optional, read by the first purchase; validated when a billing route first loads, never from next.config.ts)
-  billing.ts     Card-token cipher key (platform; optional today)
+  monobank.ts    Monobank acquiring — API URL, merchant token, optional pinned webhook key (platform; all optional, read by the first priced purchase or webhook; validated when a billing route first loads, never from next.config.ts)
+  billing.ts     Card-token cipher key (platform; optional, a priced purchase and the webhook need it; validated like monobank)
 ```
 
 ## Conventions
 
-- Each app imports the validators it needs from its `instrumentation.ts` and `next.config.ts` so failures surface at boot, not at request time. `monobank` and `billing` are an exception: no `instrumentation.ts` or `next.config.ts` imports them, so they are validated only when the api-server code that reads them (`infrastructure/payment/default-payment.ts`, `endpoints/billing/card-token-cipher.ts`) is first imported. An absent `MONOBANK_MERCHANT_TOKEN` passes validation, and a purchase answers 503 `PAYMENTS_UNAVAILABLE`; a malformed one, or a malformed `MONOBANK_API_URL`, fails the import of every billing route. The token is trimmed and must then be printable ASCII without spaces.
+- Each app imports the validators it needs from its `instrumentation.ts` and `next.config.ts` so failures surface at boot, not at request time. `monobank` and `billing` are an exception: no `instrumentation.ts` or `next.config.ts` imports them, so they are validated only when the api-server code that reads them (`infrastructure/payment/default-payment.ts`, `endpoints/billing/card-token-cipher.ts`) is first imported. An absent `MONOBANK_MERCHANT_TOKEN` or `BILLING_ENCRYPTION_KEY` passes validation: a purchase with a price above 0 and the Monobank webhook answer 503 `PAYMENTS_UNAVAILABLE`, and everything else works, a free product included. A malformed one, or a malformed `MONOBANK_API_URL`, fails the import of every billing route. The token is trimmed and must then be printable ASCII without spaces; the key is the base64 of 32 bytes, 44 characters.
 - `SKIP_ENV_VALIDATION=1` bypasses validation for CI builds and local one-off scripts. Production must boot with full validation.
 - Real keys never live in `.env.example` — placeholders only.
 
