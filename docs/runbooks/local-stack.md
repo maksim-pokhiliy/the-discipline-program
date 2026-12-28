@@ -225,8 +225,8 @@ moves: test mode takes any card number that passes the Luhn check, with any expi
 
 The merchant token of the business cabinet never goes into this file: with it a local purchase takes
 real money. The test-mode token is a personal bank credential of its owner and stays in his local
-file (D-26). `MONOBANK_API_URL` and `MONOBANK_WEBHOOK_PUBLIC_KEY` stay unset, and `NEXTAUTH_URL` stays
-on localhost.
+file (D-26). For this check `MONOBANK_API_URL` and `MONOBANK_WEBHOOK_PUBLIC_KEY` stay unset, and
+`NEXTAUTH_URL` stays on localhost.
 
 **Prepare.**
 
@@ -294,6 +294,125 @@ personal data, and compare it with "Returned money" in `packages/api-server/src/
 
 Afterwards set `NEXT_PUBLIC_PLATFORM_URL` back to `http://localhost:4711`: password reset and invite
 links are built from it too.
+
+## Trying a renewal and a decline by hand (a local Monobank)
+
+Monobank's test mode cannot decline a card. `packages/api-server/src/test/monobank-stub.ts` is a small
+server that stands in for it: it creates and reads invoices, serves a page with "Pay" and "Decline",
+charges a stored card, answers the statement and sends signed messages. Nothing in the product knows of
+it, only `MONOBANK_API_URL` points at it. It listens on `127.0.0.1` alone, refuses `NODE_ENV=production`,
+needs no tunnel and no real token. Its invoices live in its memory: after a restart begin again with a
+new purchase.
+
+**1. Start it** in a terminal of its own (port 4714; another one goes after the file's name):
+
+```bash
+pnpm --filter @repo/api-server exec tsx src/test/monobank-stub.ts
+```
+
+It prints two lines, its address and the address that chooses the next charge.
+
+**2. Variables**, all in `apps/platform/.env.local`. Then start the platform with
+`pnpm --filter platform dev`, or restart it:
+
+| Variable                   | Value                                        |
+| -------------------------- | -------------------------------------------- |
+| `MONOBANK_API_URL`         | `http://127.0.0.1:4714`                      |
+| `MONOBANK_MERCHANT_TOKEN`  | any word, `local`; never a real token        |
+| `BILLING_ENCRYPTION_KEY`   | a key of your own: `openssl rand -base64 32` |
+| `NEXT_PUBLIC_PLATFORM_URL` | `http://localhost:4711`                      |
+| `CRON_SECRET`              | any word, `local-cron-secret` below          |
+
+**3. A product to buy.** `task stack:migrate`, `task stack:demo`, then once in `task stack:psql`. It makes
+a product of 1 UAH for four weeks over the demo plan and prints the id of its price:
+
+```sql
+WITH product AS (
+  INSERT INTO app_products (id, slug, title, description, "updatedAt")
+  VALUES ('c' || substr(md5(random()::text), 1, 24), 'local-renewal', 'Local renewal', 'For the local check', now())
+  RETURNING id
+), price AS (
+  INSERT INTO app_prices (id, "productId", "amountCents", currency)
+  SELECT 'c' || substr(md5(random()::text), 1, 24), id, 100, 'UAH' FROM product
+  RETURNING id
+), plan AS (
+  UPDATE lms_training_plans SET status = 'ACTIVE' WHERE name = 'Shim Stand Demo Plan' RETURNING id
+), binding AS (
+  INSERT INTO app_product_plans (id, "productId", "planId", delivery, "updatedAt")
+  SELECT 'c' || substr(md5(random()::text), 1, 24), product.id, plan.id, 'JOIN', now() FROM product, plan
+)
+SELECT id AS "priceId" FROM price;
+```
+
+**4. Buy it.** Sign in at `http://localhost:4711` as `demo-athlete@thedisciplineprogram.com`, run the
+request of "Pay" above in the browser's console with that price id and `autoRenew: true`, open the
+`pageUrl` of the answer and press "Pay".
+
+**5. Look at the rows** after this and after every later step:
+
+```sql
+SELECT status, "currentPeriodEnd", "graceEndsAt", "nextChargeAt", "endedAt", "cardToken" IS NOT NULL AS "hasCard" FROM app_subscriptions;
+SELECT kind, stage, "failureCode" FROM app_purchases ORDER BY "createdAt";
+```
+
+Now: `ACTIVE` with a card and an end four weeks ahead, one purchase `NEW`, `PAID`.
+
+**6. The two moves** that the next steps repeat. Time passes when the dates of the row go back, all of
+them together:
+
+```sql
+UPDATE app_subscriptions
+SET "currentPeriodStart" = "currentPeriodStart" - gap,
+    "currentPeriodEnd" = "currentPeriodEnd" - gap,
+    "graceEndsAt" = "graceEndsAt" - gap,
+    "nextChargeAt" = "nextChargeAt" - gap
+FROM (SELECT interval '25 hours' AS gap) AS passed
+WHERE provider = 'MONOBANK';
+```
+
+The hourly run is one call; Vercel makes it in production and nobody makes it here:
+
+```bash
+curl -sS -H "Authorization: Bearer local-cron-secret" http://localhost:4711/api/cron/billing
+```
+
+It answers the counts of the run. A 401 means that `CRON_SECRET` differs or is not set.
+
+**7. A decline.** Choose the outcome of the next charge, let `interval '4 weeks 2 hours'` pass, call the
+run:
+
+```bash
+curl -sS -X POST http://127.0.0.1:4714/stub/next-charge -d '{"kind":"DECLINED","failureCode":"59"}'
+```
+
+`charges.declined` is 1. The row is `PAST_DUE`, `graceEndsAt` is 48 hours and `nextChargeAt` 24 hours after
+the call; a purchase `RENEWAL`, `CLOSED`, `59` was added.
+
+**8. The repeat.** Choose the same decline again, let `interval '25 hours'` pass, call the run. One more
+`RENEWAL`, `CLOSED`, `59`; the row is still `PAST_DUE` and its `graceEndsAt` did not move by the call. With
+`{"kind":"PAID"}` in place of the decline the row is `ACTIVE` again, and its end is four weeks after the
+old end, not after the call.
+
+**9. The end**, after a declined repeat. Let `interval '25 hours'` pass again and call the run. `ended` is
+1, no charge is made, the row is `EXPIRED` with `endedAt` equal to its former `graceEndsAt`, and it has no
+card. A further call changes nothing.
+
+**The other outcomes** go to the same address. A choice holds for one charge, and a charge without a
+choice is paid.
+
+| Body                                     | What the local Monobank does                                                          |
+| ---------------------------------------- | ------------------------------------------------------------------------------------- |
+| `{"kind":"PAID"}`                        | takes the money, answers and sends the message                                        |
+| `{"kind":"DECLINED","failureCode":"59"}` | declines with that code, answers and sends the message                                |
+| `{"kind":"CHALLENGE"}`                   | answers `processing` with the address of its page, where the charge can still be paid |
+| `{"kind":"HTTP_STATUS","status":503}`    | answers that status, 400 to 599, and makes no invoice                                 |
+| `{"kind":"NO_ANSWER"}`                   | takes the money and cuts the connection; only the statement and the status tell of it |
+| `{"kind":"PAID_MESSAGE_LOST"}`           | takes the money and answers, and sends no message                                     |
+
+A message that the platform did not take is a warning `monobank_stub.message_refused` or
+`monobank_stub.message_not_delivered` in the terminal of the local Monobank; it is not sent again.
+
+Afterwards stop it and take `MONOBANK_API_URL` out of `apps/platform/.env.local`.
 
 ## Troubleshooting
 
