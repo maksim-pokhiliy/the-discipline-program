@@ -2,10 +2,28 @@ import { AppError, ERROR_CODES, InternalServerError } from "@repo/errors";
 import { logger } from "@repo/shared";
 
 import { defaultMonitoring } from "../../infrastructure/monitoring";
+import { toFailureCode } from "../../infrastructure/payment";
 import { handlePrismaError } from "../../utils";
 
 export const failureCodeOf = (error: unknown): string =>
   error instanceof AppError ? error.code : ERROR_CODES.INTERNAL_SERVER_ERROR;
+
+const ACCESS_REFUSED_STATUSES = [401, 403];
+
+export type BankRejection = { status: number; bankCode: string | null };
+
+export const rejectionOf = (error: unknown): BankRejection | null => {
+  if (!(error instanceof InternalServerError) || typeof error.details?.status !== "number") {
+    return null;
+  }
+
+  const { status, errCode } = error.details;
+
+  return { status, bankCode: toFailureCode(typeof errCode === "string" ? errCode : null) };
+};
+
+export const isAccessRefused = (error: unknown): boolean =>
+  ACCESS_REFUSED_STATUSES.some((status) => rejectionOf(error)?.status === status);
 
 export const toServerError = (error: unknown): unknown =>
   error instanceof AppError && error.statusCode < 500

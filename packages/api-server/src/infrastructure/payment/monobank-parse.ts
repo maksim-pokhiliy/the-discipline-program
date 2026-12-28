@@ -131,8 +131,8 @@ const toReturnedCents = ({
   return Math.min(amount, Math.max(0, missingCents, canceledCents));
 };
 
-const toFailureCode = ({ errCode }: MonobankInvoice): string | null => {
-  if (errCode === undefined) {
+export const toFailureCode = (errCode: string | null | undefined): string | null => {
+  if (errCode === undefined || errCode === null || errCode === "") {
     return null;
   }
 
@@ -150,7 +150,7 @@ const toPurchaseState = (invoice: MonobankInvoice): PurchaseState => ({
   storedCard: invoice.walletData === undefined ? null : toStoredCard(invoice.walletData),
   paidWith: toPaidWith(invoice.paymentInfo),
   returnedCents: toReturnedCents(invoice),
-  failureCode: toFailureCode(invoice),
+  failureCode: toFailureCode(invoice.errCode),
 });
 
 export const readPurchaseState = (text: string): PurchaseState =>

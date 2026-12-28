@@ -30,6 +30,8 @@ export const PAYMENT_LOCK_WAIT_MS = 30_000;
 
 export const INVOICE_VALIDITY_SECONDS = 3_600;
 
+const PAGE_LIFE_MS = INVOICE_VALIDITY_SECONDS * MS_PER_SECOND;
+
 const TERM_FIELDS = [
   "productId",
   "priceId",
@@ -160,11 +162,12 @@ const hasUndeliveredPayment = async (
   return undelivered !== null;
 };
 
-const insertClaim = (
+export const insertClaim = (
   tx: TxClient,
   userId: string,
   terms: PurchaseTerms,
   now: Date,
+  lifeMs: number,
 ): Promise<Purchase> =>
   tx.purchase.create({
     data: {
@@ -172,7 +175,7 @@ const insertClaim = (
       userId,
       stage: "CLAIMED",
       createdAt: now,
-      expiresAt: new Date(now.getTime() + INVOICE_VALIDITY_SECONDS * MS_PER_SECOND),
+      expiresAt: new Date(now.getTime() + lifeMs),
     },
   });
 
@@ -203,7 +206,7 @@ const claimInTx = async (
     return { kind: "open-in-the-way", alreadyPaid, ...splitOpenInTheWay(inTheWay, terms) };
   }
 
-  const purchase = await insertClaim(tx, userId, terms, decidedAt);
+  const purchase = await insertClaim(tx, userId, terms, decidedAt, PAGE_LIFE_MS);
 
   return {
     kind: "claimed",
@@ -231,6 +234,7 @@ export type StageMove =
   | { from: "CLAIMED"; to: { stage: "OPEN"; providerRef: string; pageUrl: string } }
   | { from: "CLAIMED"; to: { stage: "UNCONFIRMED" } }
   | { from: "CLAIMED"; to: { stage: "CLOSED" | "UNCONFIRMED"; failureCode: string } }
+  | { from: "UNCONFIRMED"; to: { stage: "CLOSED"; failureCode: string } }
   | { from: "OPEN"; providerRef: string; to: { stage: "CLOSED" } }
   | { from: "OPEN"; providerRef: string; to: { stage: "UNCONFIRMED"; failureCode: string } };
 

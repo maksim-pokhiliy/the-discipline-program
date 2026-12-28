@@ -15,3 +15,4 @@ export type {
 } from "./port";
 export { getDefaultPayment } from "./default-payment";
 export { createMonobankAdapter } from "./monobank-adapter";
+export { toFailureCode } from "./monobank-parse";

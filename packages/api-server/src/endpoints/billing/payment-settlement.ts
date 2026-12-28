@@ -13,9 +13,15 @@ import { readRefund } from "./payment-refund";
 import { closeOpenPurchase } from "./purchase-claim";
 import { deliverPurchase } from "./purchase-delivery";
 import { isPastItsLife } from "./purchase-invoice";
+import {
+  closeUntakenCharge,
+  isChargeAwaited,
+  leaveMismatchToPerson,
+  settleFailedCharge,
+} from "./renewal-outcome";
 import { finishEventsOfPurchase, readUnfinishedMessages } from "./webhook-ledger";
 
-const NOT_CONFIRMED = "NOT_CONFIRMED";
+export const NOT_CONFIRMED = "NOT_CONFIRMED";
 
 const PROGRESS: Record<PurchaseStatus, number> = {
   AWAITING_PAYMENT: 0,
@@ -59,7 +65,7 @@ export const settlementFailureCodeOf = (error: unknown): string =>
 const readRecord = (purchaseId: string): Promise<Purchase | null> =>
   withMappedErrors(prisma.purchase.findUnique({ where: { id: purchaseId } }), "Purchase");
 
-const findMismatch = (
+export const findMismatch = (
   { id, providerRef, amountCents, currency }: Purchase,
   state: PurchaseState,
 ): InvoiceField | null => {
@@ -78,41 +84,80 @@ const findMismatch = (
   return state.currency === CURRENCY_MAP[currency] ? null : "currency";
 };
 
-const refuseInvoice = (
-  purchaseId: string,
+const isNewMismatch = (purchase: Purchase, field: InvoiceField): Promise<boolean> | boolean =>
+  purchase.kind !== "RENEWAL" ||
+  field === "invoice" ||
+  !isChargeAwaited(purchase.stage) ||
+  leaveMismatchToPerson(purchase);
+
+const refuseInvoice = async (
+  purchase: Purchase,
   providerRef: string,
   field: InvoiceField,
-): SettlementOutcome => {
-  reportBillingProblem(
-    "billing.webhook.mismatch",
-    { purchaseId, providerRef, field },
-    new InternalServerError("An invoice does not match its purchase"),
-  );
+): Promise<SettlementOutcome> => {
+  if (await isNewMismatch(purchase, field)) {
+    reportBillingProblem(
+      "billing.webhook.mismatch",
+      { purchaseId: purchase.id, providerRef, field },
+      new InternalServerError("An invoice does not match its purchase"),
+    );
+  }
 
   return "INVOICE_MISMATCH";
 };
 
-const applyState = async (
+const closeUnpaidCharge = async (
   { now }: Pick<SettlementDeps, "now">,
-  purchase: Purchase,
-  state: PurchaseState,
+  charge: Purchase,
+  { status, failureCode }: PurchaseState,
 ): Promise<SettlementOutcome> => {
-  const { id: purchaseId } = purchase;
-  const { status, providerRef } = state;
-
-  if (status === "EXPIRED" || (status === "FAILED" && isPastItsLife(purchase, now()))) {
-    await closeOpenPurchase(purchaseId, providerRef);
+  if (status === "FAILED") {
+    await settleFailedCharge(charge, failureCode, now);
 
     return "CLOSED";
   }
 
+  if (status === "EXPIRED") {
+    await closeUntakenCharge(charge, status);
+
+    return "CLOSED";
+  }
+
+  return "NOTHING_DUE";
+};
+
+const closeUnpaidPage = async (
+  { now }: Pick<SettlementDeps, "now">,
+  page: Purchase,
+  { status, providerRef }: PurchaseState,
+): Promise<SettlementOutcome> => {
+  if (status === "EXPIRED" || (status === "FAILED" && isPastItsLife(page, now()))) {
+    await closeOpenPurchase(page.id, providerRef);
+
+    return "CLOSED";
+  }
+
+  return "NOTHING_DUE";
+};
+
+const applyState = async (
+  deps: Pick<SettlementDeps, "now">,
+  purchase: Purchase,
+  state: PurchaseState,
+): Promise<SettlementOutcome> => {
+  const { now } = deps;
+  const { id: purchaseId, kind } = purchase;
+  const { status } = state;
+
   if (status !== "SUCCEEDED" && status !== "REFUNDED") {
-    return "NOTHING_DUE";
+    return kind === "RENEWAL"
+      ? closeUnpaidCharge(deps, purchase, state)
+      : closeUnpaidPage(deps, purchase, state);
   }
 
   const { hasPeriod, isNew } = await recordPayment({ purchaseId, state, now: now() });
 
-  if (hasPeriod) {
+  if (hasPeriod && kind !== "RENEWAL") {
     await deliverPurchase(purchaseId, now());
   }
 
@@ -138,7 +183,7 @@ export const applyInvoiceState = async (
 
   return mismatch === null
     ? applyState(deps, purchase, state)
-    : refuseInvoice(purchaseId, state.providerRef, mismatch);
+    : refuseInvoice(purchase, state.providerRef, mismatch);
 };
 
 const isShownBy = (
@@ -191,7 +236,7 @@ export const settleReading = async (
   const mismatch = findMismatch({ ...purchase, providerRef }, state);
 
   if (mismatch !== null) {
-    return refuseInvoice(purchaseId, providerRef, mismatch);
+    return refuseInvoice(purchase, providerRef, mismatch);
   }
 
   if (!isShownBy(state, target)) {
@@ -220,10 +265,20 @@ export const settlePayment = async (
   }
 
   if (purchase.providerRef !== null && purchase.providerRef !== providerRef) {
-    return refuseInvoice(purchaseId, providerRef, "invoice");
+    return refuseInvoice(purchase, providerRef, "invoice");
   }
 
   return settleReading(deps, purchase, target, await readStatus(deps, providerRef));
+};
+
+const isEndedByDecline = (purchase: Purchase, declinedRef: string, now: Date): boolean => {
+  const { kind, stage, providerRef } = purchase;
+
+  if (kind === "RENEWAL") {
+    return isChargeAwaited(stage) && (providerRef === null || providerRef === declinedRef);
+  }
+
+  return stage === "OPEN" && providerRef === declinedRef && isPastItsLife(purchase, now);
 };
 
 export const settleDeclined = async (
@@ -232,12 +287,8 @@ export const settleDeclined = async (
   providerRef: string,
 ): Promise<SettlementOutcome> => {
   const purchase = await readRecord(purchaseId);
-  const isOverWhileOpen =
-    purchase?.stage === "OPEN" &&
-    purchase.providerRef === providerRef &&
-    isPastItsLife(purchase, deps.now());
 
-  return isOverWhileOpen
+  return purchase !== null && isEndedByDecline(purchase, providerRef, deps.now())
     ? settlePayment(deps, { purchaseId, providerRef, toldStatus: null, toldReturnedCents: 0 })
     : "NOTHING_DUE";
 };
