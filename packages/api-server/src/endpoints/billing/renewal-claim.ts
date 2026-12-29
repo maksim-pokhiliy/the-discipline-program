@@ -26,11 +26,16 @@ import {
   readRenewed,
   type RenewedPurchase,
 } from "./renewal-reads";
-import { CLAIMED_CHARGE, isChargeDue, isClosedForGood, isConfirmationOver } from "./renewal-rules";
+import {
+  CHARGE_LIFE_MS,
+  CLAIMED_CHARGE,
+  isChargeDue,
+  isClosedForGood,
+  isConfirmationOver,
+} from "./renewal-rules";
 import { lockSubscription, settleSubscription, toSubscriptionState } from "./subscription-now";
 import { type SubscriptionState } from "./subscription-state-machine.types";
 
-const CHARGE_LIFE_MS = MS_PER_DAY;
 const CHARGE_OF_RUN = { kind: "RENEWAL", autoRenew: true, startedBy: "RUN" } as const;
 
 export const NEXT_CHARGE_MS = MS_PER_DAY;

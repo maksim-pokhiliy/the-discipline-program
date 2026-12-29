@@ -4,7 +4,6 @@ import { prisma } from "../../db/client";
 import { TX_BUDGET_DEFAULT } from "../../db/transaction-config";
 import { type TxClient } from "../../db/tx";
 import { withMappedErrors } from "../../utils";
-import { MS_PER_DAY } from "../../utils/date-helpers";
 
 import { type OwnRetry, type OwnRetryRefusal, readOwnRetry } from "./own-charge-rules";
 import {
@@ -15,9 +14,9 @@ import {
   START_LOCK_WAIT_MS,
 } from "./purchase-claim";
 import { readPurchasesInTheWay } from "./purchase-in-the-way";
+import { CHARGE_LIFE_MS } from "./renewal-rules";
 import { lockSubscription } from "./subscription-now";
 
-const CHARGE_LIFE_MS = MS_PER_DAY;
 const CHARGE_OF_ATHLETE = { kind: "RENEWAL", autoRenew: true, startedBy: "ATHLETE" } as const;
 
 export type OwnChargeClaim =

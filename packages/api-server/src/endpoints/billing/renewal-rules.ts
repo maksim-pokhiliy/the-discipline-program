@@ -13,6 +13,8 @@ import { CHALLENGE } from "./charge-verdict";
 
 const LATE_PAGE_LIFE_MS = 3 * MS_PER_DAY;
 
+export const CHARGE_LIFE_MS = MS_PER_DAY;
+
 export const CLAIMED_CHARGE = {
   kind: "RENEWAL",
   stage: "CLAIMED",
