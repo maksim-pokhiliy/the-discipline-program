@@ -90,6 +90,34 @@ export const oweClosed = async (
   await oweEmail(tx, before, { kind: "CLOSED", graceEndsAt, facts }, now);
 };
 
+export const oweEndsSoon = async (
+  tx: TxClient,
+  subscription: Subscription,
+  now: Date,
+): Promise<void> => {
+  const { id, userId, currentPeriodEnd: periodEnd } = subscription;
+  const facts = {
+    accessEndsAt: periodEnd,
+    canBuyAgain: await canBuyAgain(tx, userId, id, now),
+  };
+
+  await oweEmail(tx, subscription, { kind: "ENDS_SOON", periodEnd, facts }, now);
+};
+
+export const oweProgramClosed = async (
+  tx: TxClient,
+  before: Subscription,
+  after: SubscriptionState,
+  now: Date,
+): Promise<void> => {
+  const { status, currentPeriodEnd: periodEnd, graceEndsAt } = after;
+  const isInGrace = status === SubscriptionStatus.PAST_DUE;
+  const accessEndsAt = isInGrace ? (graceEndsAt ?? periodEnd) : periodEnd;
+  const facts = { accessEndsAt, isInGrace, isAccessOver: accessEndsAt <= now };
+
+  await oweEmail(tx, before, { kind: "PROGRAM_CLOSED", periodEnd, facts }, now);
+};
+
 export const oweCanceled = async (
   tx: TxClient,
   before: Subscription,

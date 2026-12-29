@@ -82,7 +82,7 @@ const programGivenBy = ({ delivery, plan }: RenewedProduct["plans"][number]): Gi
 
 export const readRenewed = async (
   client: Pick<TxClient, "subscription">,
-  { id, userId }: Subscription,
+  { id, userId }: Pick<Subscription, "id" | "userId">,
 ): Promise<RenewedSubscription> => {
   const { user, product } = await findOrThrow(
     client.subscription.findUnique({

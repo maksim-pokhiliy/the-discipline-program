@@ -1,6 +1,7 @@
 import { type Prisma, type Purchase, type Subscription } from "@prisma/client";
 
 import { InternalServerError } from "@repo/errors";
+import { logger } from "@repo/shared";
 
 import { prisma } from "../../db/client";
 import { TX_BUDGET_DEFAULT } from "../../db/transaction-config";
@@ -10,6 +11,7 @@ import { MS_PER_DAY } from "../../utils/date-helpers";
 
 import { reportBillingProblem } from "./billing-report";
 import { moveEnrollmentsToLaterCover } from "./enrollment-cover";
+import { oweProgramClosed } from "./owed-email-events";
 import {
   type ClaimedPurchase,
   insertClaim,
@@ -26,6 +28,7 @@ import {
 } from "./renewal-reads";
 import { CLAIMED_CHARGE, isChargeDue, isClosedForGood, isConfirmationOver } from "./renewal-rules";
 import { lockSubscription, settleSubscription, toSubscriptionState } from "./subscription-now";
+import { type SubscriptionState } from "./subscription-state-machine.types";
 
 const CHARGE_LIFE_MS = MS_PER_DAY;
 const CHARGE_OF_RUN = { kind: "RENEWAL", autoRenew: true, startedBy: "RUN" } as const;
@@ -72,14 +75,33 @@ export const putOff = async (
   return count === 1;
 };
 
-const stopRenewal = async (tx: TxClient, subscription: Subscription, now: Date): Promise<void> => {
-  const stopped = { ...toSubscriptionState(subscription), autoRenew: false };
+const stopRenewal = async (
+  tx: TxClient,
+  subscription: Subscription,
+  now: Date,
+): Promise<SubscriptionState> => {
+  const stopped = settleSubscription(
+    { ...toSubscriptionState(subscription), autoRenew: false },
+    now,
+  );
 
   await tx.subscription.update({
     where: { id: subscription.id },
-    data: { ...settleSubscription(stopped, now), cardToken: null, nextChargeAt: null },
+    data: { ...stopped, cardToken: null, nextChargeAt: null },
   });
   await moveEnrollmentsToLaterCover(tx, subscription, now);
+
+  return stopped;
+};
+
+export const stopClosedProgram = async (
+  tx: TxClient,
+  subscription: Subscription,
+  now: Date,
+): Promise<void> => {
+  const stopped = await stopRenewal(tx, subscription, now);
+
+  await oweProgramClosed(tx, subscription, stopped, now);
 };
 
 const yieldTo = async (
@@ -177,7 +199,7 @@ const claimInTx = async (
   }
 
   if (isClosedForGood(product, programs)) {
-    await stopRenewal(tx, subscription, now);
+    await stopClosedProgram(tx, subscription, now);
 
     return notCharged("CLOSED_FOR_GOOD");
   }
@@ -196,9 +218,13 @@ export const claimRenewal = async (input: ClaimInput): Promise<RenewalClaim> => 
     "Renewal",
   );
 
-  if (hold !== null) {
-    const { userId, productId } = input;
+  const { userId, productId } = input;
 
+  if (claim.kind === "not-charged" && claim.reason === "CLOSED_FOR_GOOD") {
+    logger.info("billing.renewal.program_closed", { userId, productId });
+  }
+
+  if (hold !== null) {
     reportBillingProblem(
       "billing.renewal.held",
       { ...hold, userId, productId },
