@@ -5,7 +5,7 @@ import { findOrThrow } from "../../utils";
 
 import { type GivenProgram } from "./renewal-rules";
 
-type SoldTerms = Pick<
+export type SoldTerms = Pick<
   Purchase,
   "priceId" | "amountCents" | "currency" | "periodCount" | "periodUnit"
 >;
@@ -81,11 +81,11 @@ const programGivenBy = ({ delivery, plan }: RenewedProduct["plans"][number]): Gi
 };
 
 export const readRenewed = async (
-  tx: TxClient,
+  client: Pick<TxClient, "subscription">,
   { id, userId }: Subscription,
 ): Promise<RenewedSubscription> => {
   const { user, product } = await findOrThrow(
-    tx.subscription.findUnique({
+    client.subscription.findUnique({
       where: { id },
       select: {
         user: { select: { deletedAt: true } },
@@ -121,10 +121,10 @@ export const findDoubtfulCharge = (
   });
 
 export const findSoldTerms = (
-  tx: TxClient,
+  client: Pick<TxClient, "purchase">,
   { userId, productId }: Subscription,
 ): Promise<SoldTerms | null> =>
-  tx.purchase.findFirst({
+  client.purchase.findFirst({
     where: { userId, productId, stage: "PAID", autoRenew: true },
     orderBy: NEWEST_FIRST,
     select: {

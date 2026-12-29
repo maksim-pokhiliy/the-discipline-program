@@ -19,6 +19,7 @@ import { prisma } from "../../db/client";
 import type { CreatePurchaseResult, PaymentPort } from "../../infrastructure/payment";
 import { withMappedErrors } from "../../utils";
 
+import { readGraceTerms } from "./grace-terms";
 import { type SettlementDeps } from "./payment-settlement";
 import {
   type ClaimedPurchase,
@@ -136,6 +137,20 @@ const readPrice = (priceId: string): Promise<Pick<Price, "amountCents" | "produc
     "Price",
   );
 
+const isGranted = async (
+  userId: string,
+  price: Pick<Price, "amountCents" | "productId">,
+  now: Date,
+): Promise<boolean> => {
+  const { productId } = price;
+
+  return (
+    isFreePrice(price) &&
+    (await withMappedErrors(readGraceTerms(prisma, { userId, productId }, now), "Subscription")) ===
+      null
+  );
+};
+
 const startPricedPurchase = async (
   deps: SettlementDeps,
   userId: string,
@@ -175,7 +190,7 @@ export const createBillingPurchaseApi = ({
   start: async (userId, request) => {
     const price = await readPrice(request.priceId);
 
-    if (price !== null && isFreePrice(price)) {
+    if (price !== null && (await isGranted(userId, price, now()))) {
       return grantFreeProduct(userId, request, now());
     }
 

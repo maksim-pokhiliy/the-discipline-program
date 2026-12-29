@@ -28,6 +28,12 @@ export type GivenProgram = {
   enrollment: Pick<PlanEnrollment, "status" | "deletedAt"> | null;
 };
 
+export const isInGrace = (
+  { provider, status, graceEndsAt }: Pick<ChargeableRow, "provider" | "status" | "graceEndsAt">,
+  now: Date,
+): boolean =>
+  provider === "MONOBANK" && status === "PAST_DUE" && graceEndsAt !== null && now < graceEndsAt;
+
 export const isChargeDue = (
   { provider, status, autoRenew, currentPeriodEnd, graceEndsAt, nextChargeAt }: ChargeableRow,
   now: Date,
