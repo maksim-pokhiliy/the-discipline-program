@@ -16,7 +16,7 @@ import {
 } from "../../test/grace-fixtures";
 import { cleanupRaw } from "../../test/helpers";
 import { CARD_TOKEN, createInvoicedPurchase } from "../../test/payment-fixtures";
-import { MS_PER_DAY, MS_PER_HOUR, PURCHASE_NOW } from "../../test/purchase-stand";
+import { MS_PER_DAY, MS_PER_HOUR, MS_PER_MINUTE, PURCHASE_NOW } from "../../test/purchase-stand";
 import { after, createRenewalRecord, type Subscriber } from "../../test/renewal-fixtures";
 import { readSubscription } from "../../test/storefront-fixtures";
 
@@ -135,6 +135,42 @@ describe("canRetryCharge in the grace", () => {
 
     expect([before, await isOffered(subscriber)]).toEqual([true, false]);
   });
+});
+
+describe("a page past its hour that nobody has closed yet", () => {
+  it.each([
+    {
+      declined: 0,
+      before: { canRetryCharge: true, retriesLeft: 5 },
+      atTheEnd: { canRetryCharge: true, retriesLeft: 4 },
+    },
+    {
+      declined: 4,
+      before: { canRetryCharge: true, retriesLeft: 1 },
+      atTheEnd: { canRetryCharge: false, retriesLeft: 0 },
+    },
+  ])(
+    "counts as a declined attempt from its stored end and not before, beside $declined others",
+    async ({ declined, before, atTheEnd }) => {
+      const subscriber = await createInGrace(ids);
+      const { clock } = subscriber.stand;
+      const endsAt = after(PURCHASE_NOW, MS_PER_MINUTE);
+
+      await addDeclinedAttempts(subscriber, declined);
+      await openConfirmation(subscriber, endsAt);
+
+      clock.set(after(endsAt, -1));
+
+      const offerBefore = await offerOf(subscriber);
+
+      clock.set(endsAt);
+
+      expect({ before: offerBefore, atTheEnd: await offerOf(subscriber) }).toEqual({
+        before,
+        atTheEnd,
+      });
+    },
+  );
 });
 
 describe("a retry outside the grace", () => {

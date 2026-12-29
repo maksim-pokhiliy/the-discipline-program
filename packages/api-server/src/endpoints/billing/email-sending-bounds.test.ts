@@ -1,12 +1,19 @@
 import { type BillingEmailKind, type Prisma } from "@prisma/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { EmailDelivery } from "../../infrastructure/email/email-delivery";
 import { cleanupBillingFixtures, createBillingFixtureIds } from "../../test/billing-helpers";
 import { type BillingObservers, observeBilling, textOf } from "../../test/billing-observers";
 import { errorEventsOf } from "../../test/billing-run-fixtures";
 import { createClock } from "../../test/concurrency";
-import { createFakeEmail } from "../../test/fake-email";
-import { createOwedEmail, keysSentBy, readEmail, sendList } from "../../test/owed-email-fixtures";
+import { createFakeEmail, failedWith } from "../../test/fake-email";
+import {
+  createOwedEmail,
+  keysSentBy,
+  type OwedEmail,
+  readEmail,
+  sendList,
+} from "../../test/owed-email-fixtures";
 import { MS_PER_DAY, MS_PER_HOUR, PURCHASE_NOW } from "../../test/purchase-stand";
 import { after } from "../../test/renewal-fixtures";
 
@@ -64,6 +71,64 @@ describe("an email that was tried without an end", () => {
 
     expect(keysSentBy(mail)).toEqual([owed.email.eventKey]);
     expect(await readEmail(owed)).toMatchObject({ outcome: "SENT" });
+  });
+});
+
+const REFUSED = failedWith(422, "validation_error");
+const SILENT = failedWith(null, "timeout");
+
+const createTried = async (replies: EmailDelivery[]) => {
+  const owed = await createOwedEmail(ids, "ACTIVE");
+  const mail = createFakeEmail();
+  const clock = createClock(PURCHASE_NOW);
+
+  const answerInNextRun = async (reply: EmailDelivery): Promise<void> => {
+    mail.answerNext(reply);
+    await sendList(mail, clock);
+    clock.advance(MS_PER_HOUR);
+  };
+
+  for (const reply of replies) {
+    await answerInNextRun(reply);
+  }
+
+  return { owed, mail, answerInNextRun };
+};
+
+const expectStillOwed = async (owed: OwedEmail, attempts: number): Promise<void> => {
+  expect(await readEmail(owed)).toMatchObject({ attempts, outcome: null, settledAt: null });
+  expect(errorEventsOf(observers)).toEqual([]);
+};
+
+describe("an email that is refused after other answers", () => {
+  it.each<[string, EmailDelivery[]]>([
+    ["two attempts without an answer", [SILENT, SILENT]],
+    ["a refusal and an attempt without an answer", [REFUSED, SILENT]],
+  ])("is given up at the third attempt with one error: %s", async (_name, earlier) => {
+    const { owed, mail, answerInNextRun } = await createTried(earlier);
+
+    await expectStillOwed(owed, 2);
+    await answerInNextRun(REFUSED);
+
+    expect(await readEmail(owed)).toMatchObject({
+      attempts: 3,
+      outcome: "GIVEN_UP",
+      failureCode: "HTTP_422:validation_error",
+    });
+
+    await answerInNextRun(REFUSED);
+    expect(mail.sent).toHaveLength(3);
+    expectGivenUpOnce(owed.email.id);
+  });
+
+  it("is still owed after three attempts without an answer, and given up by a refusal then", async () => {
+    const { owed, answerInNextRun } = await createTried([SILENT, SILENT, SILENT]);
+
+    await expectStillOwed(owed, 3);
+    await answerInNextRun(REFUSED);
+
+    expect(await readEmail(owed)).toMatchObject({ attempts: 4, outcome: "GIVEN_UP" });
+    expectGivenUpOnce(owed.email.id);
   });
 });
 

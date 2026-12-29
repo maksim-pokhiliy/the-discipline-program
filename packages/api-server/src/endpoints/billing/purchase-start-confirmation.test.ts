@@ -14,6 +14,7 @@ import {
 } from "../../test/billing-run-fixtures";
 import { outcomeOf } from "../../test/concurrency";
 import { failInvoice, type LedgerInvoice, payInvoice } from "../../test/fake-payment";
+import { cleanupRaw } from "../../test/helpers";
 import {
   createConfirmationPage,
   createInGrace,
@@ -27,6 +28,7 @@ import {
   withoutUpdatedAt,
 } from "../../test/own-charge-fixtures";
 import { MS_PER_HOUR, MS_PER_MINUTE, type PurchaseStand } from "../../test/purchase-stand";
+import { settleByMessage } from "../../test/settlement-doors";
 import {
   createPlanOnSale,
   createProductOnSale,
@@ -207,6 +209,36 @@ describe("a start of a new card over a confirmation page that was paid", () => {
       expect(countCharges(stand)).toBe(0);
     },
   );
+});
+
+describe("a start of a new card after a closed confirmation page that was paid late", () => {
+  it("applies the payment once, whose message was lost, and opens no page", async () => {
+    const { stand, page, asked } = await createWaitingPage(
+      async ({ onSale }) => onSale,
+      -10 * MS_PER_MINUTE,
+    );
+
+    await cleanupRaw.purchase.update({
+      where: { id: page.purchase.id },
+      data: { stage: "CLOSED", failureCode: "CHALLENGE" },
+    });
+    payInvoice(page.invoice, stand.clock.now());
+
+    expect(await start(stand, asked)).toMatchObject(PROCESSING_409);
+    expect(stand.payment.countCalls("createPurchase")).toBe(0);
+    expect(await readPurchase(page.purchase.id)).toMatchObject({ stage: "PAID" });
+
+    await settleByMessage(stand, page);
+
+    expect((await listRenewalPayments(stand)).map(periodOf)).toEqual([
+      { periodStart: GRACE_OPENED_AT, periodEnd: PAID_ONWARDS_TO },
+    ]);
+    expect(await readRow(stand)).toMatchObject({
+      status: "ACTIVE",
+      currentPeriodEnd: PAID_ONWARDS_TO,
+    });
+    expect(countCharges(stand)).toBe(0);
+  });
 });
 
 describe("a start of a new card that cannot learn how the page stands", () => {

@@ -28,7 +28,9 @@ afterEach(async () => {
   await cleanupBillingFixtures(ids);
 });
 
-const createPaidPage = async (overrides: Parameters<typeof createInvoicedPurchase>[1] = {}) => {
+type PurchaseOverrides = NonNullable<Parameters<typeof createInvoicedPurchase>[1]>;
+
+const createPaidPage = async (overrides: PurchaseOverrides = {}) => {
   const stand = await createPurchaseStand(ids);
   const paid = await createInvoicedPurchase(stand, overrides);
 
@@ -86,6 +88,52 @@ describe("a payment that gives no day", () => {
       inFull: await learnOfRefund(),
       inPart: await learnOfRefund(RETURNED_IN_PART),
     }).toEqual({ inFull: [], inPart: ["ACTIVE"] });
+  });
+});
+
+const createPaidRenewal = async (overrides: PurchaseOverrides = {}) => {
+  const stand = await createPurchaseStand(ids);
+
+  await createRenewingSubscription(stand);
+
+  const paid = await createInvoicedRenewal(stand, { purchase: { startedBy: "RUN", ...overrides } });
+
+  payInvoice(paid.invoice, stand.clock.now());
+
+  return { stand, paid };
+};
+
+const learnOfRenewedDayAfter = async (ms: number) => {
+  const { stand, paid } = await createPaidRenewal({ periodCount: 1, periodUnit: "DAY" });
+
+  stand.clock.advance(ms);
+  await settleByMessage(stand, paid);
+
+  return kindsOf(stand);
+};
+
+const learnOfReturnedRenewal = async (returnedCents?: number) => {
+  const { stand, paid } = await createPaidRenewal();
+
+  refundInvoice(paid.invoice, stand.clock.now(), returnedCents);
+  await settleByMessage(stand, paid);
+
+  return kindsOf(stand);
+};
+
+describe("a renewal that gives no day", () => {
+  it("is told of only while its period runs", async () => {
+    expect({
+      over: await learnOfRenewedDayAfter(MS_PER_DAY),
+      running: await learnOfRenewedDayAfter(MS_PER_DAY - 1),
+    }).toEqual({ over: [], running: ["RENEWED"] });
+  });
+
+  it("is not told of when it is first seen refunded in full, and is when in part", async () => {
+    expect({
+      inFull: await learnOfReturnedRenewal(),
+      inPart: await learnOfReturnedRenewal(RETURNED_IN_PART),
+    }).toEqual({ inFull: [], inPart: ["RENEWED"] });
   });
 });
 

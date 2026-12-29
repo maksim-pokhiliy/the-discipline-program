@@ -125,6 +125,29 @@ describe("a sender that fails after an answer", () => {
   });
 });
 
+describe("an email whose facts cannot be read after an answer", () => {
+  it("stays owed without an error, and a later run gives it up with one", async () => {
+    const broken = await createOwedEmail(ids, "ACTIVE", { facts: { amountCents: "a lot" } });
+    const mail = createFakeEmail();
+    const clock = createClock(PURCHASE_NOW);
+
+    await expect(sendSoon(mail, clock)).resolves.toBeUndefined();
+    expect(mail.sent).toEqual([]);
+    expect(await readEmail(broken)).toMatchObject({ outcome: null, settledAt: null });
+    expectNoError();
+
+    clock.advance(MS_PER_HOUR);
+    await sendList(mail, clock);
+    clock.advance(MS_PER_HOUR);
+    await sendList(mail, clock);
+
+    expect(mail.sent).toEqual([]);
+    expect(await readEmail(broken)).toMatchObject({ outcome: "GIVEN_UP" });
+    expect(errorEventsOf(observers)).toEqual(["billing.email.given_up"]);
+    expect(observers.reports).toHaveLength(1);
+  });
+});
+
 describe("a database that fails after an answer", () => {
   it("rejects nothing and reports nothing", async () => {
     const owed = await createOwedEmail(ids, "ACTIVE");
