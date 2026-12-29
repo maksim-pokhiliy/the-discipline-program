@@ -85,7 +85,7 @@ All optional, platform only. A purchase with a price above 0, a retry of the sto
 - `BILLING_ENCRYPTION_KEY` is the card-token cipher key, base64 of 32 random bytes (D-20): `openssl rand -base64 32`. A malformed one fails the import of every billing route. It is never the value of `MOBILE_PUBLISH_ENCRYPTION_KEY`, each environment has its own, and it stays the same for the life of its database: a card stored under another key does not decrypt.
 - `CRON_SECRET` lets Vercel call the hourly run ("The hourly run" below). Without it every call answers 401: nobody is charged and no subscription is ended. The admin project has a `CRON_SECRET` of its own for the retention sweep; use another value here. On the platform it opens `/api/cron/billing` and nothing else.
 
-- `RESEND_API_KEY`, `EMAIL_FROM` and the optional `EMAIL_REPLY_TO` send the billing emails as well as the others. Without them, or with a malformed one, no money is affected: the emails stay owed, and the run says `billing.email.not_configured` once an hour. `RESEND_BASE_URL` is for a local mailbox and stays unset in deployments.
+- `RESEND_API_KEY`, `EMAIL_FROM` and the optional `EMAIL_REPLY_TO` send the billing emails as well as the others. Without them, or with a malformed one, no money is affected: each email stays owed until its `lapsesAt` and is not sent after it, and the run says `billing.email.not_configured` once an hour while one is owed. `RESEND_BASE_URL` is for a local mailbox and stays unset in deployments.
 
 `NEXT_PUBLIC_PLATFORM_URL` must be the platform's own host, reached without a redirect: every invoice carries the webhook address built from it, and every billing email the link to the profile.
 
@@ -122,7 +122,7 @@ A retry works through the same earlier purchases and pages as a start and then m
 
 The start, the cancel, the retry and the webhook send owed emails after their answer, within the same function: no new one begins after 30 s, and one takes at most 10 s. An email that is cut off stays owed, and the run sends it.
 
-Once 100 s have passed, the run starts no question, and once 150 s have passed, no charge or check. The longest one is a charge of a row without a card: it reads the invoice of the purchase that may hold the card and settles that purchase, its delivery included, and only then charges and settles the charge. Its limits add up to more than the 150 s that are left, so a run could be cut off at 300 s when Monobank and the database both answer at the last moment. That loses nothing: a charge is recorded before its call, and the next run goes on from there. The emails come last: they take at most 60 s, and none begins once 270 s have passed.
+Once 100 s have passed, the run starts no question, and once 150 s have passed, no charge or check. The longest one is a charge of a row without a card that meets a confirmation page past its hour. It ends the page (up to 85 s: removal, status, one transaction), reads the invoice of the purchase that may hold the card and settles that purchase, its delivery included (up to 145 s), and only then charges and settles the charge (up to 85 s). With its own transactions between them that is more than the 150 s that are left, and more than `maxDuration` as a whole, so a run could be cut off at 300 s when Monobank and the database both answer at the last moment. That loses nothing: a charge is recorded before its call, and the next run goes on from there. The emails come last: they take at most 60 s, and none begins once 270 s have passed.
 
 ### Build-time variables
 
