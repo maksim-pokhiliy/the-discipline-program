@@ -95,7 +95,28 @@ describe("the key of an email", () => {
   });
 });
 
+const KEY_REFUSED = "API key is invalid";
+
 const FAILURES: [name: string, answer: Reply, status: number | null, code: string][] = [
+  ["a malformed key", refusal(400, "validation_error", KEY_REFUSED), 400, "invalid_api_key"],
+  [
+    "a 400 of the same name with other words",
+    refusal(400, "validation_error", "The `to` field is invalid"),
+    400,
+    "validation_error",
+  ],
+  [
+    "a 400 of another name with the words of a malformed key",
+    refusal(400, "invalid_idempotency_key", KEY_REFUSED),
+    400,
+    "invalid_idempotency_key",
+  ],
+  [
+    "a 401 with the words of a malformed key",
+    refusal(401, "validation_error", KEY_REFUSED),
+    401,
+    "validation_error",
+  ],
   ["a refused email", refusal(422, "validation_error", "bad"), 422, "validation_error"],
   [
     "another email under the same key",
@@ -146,6 +167,15 @@ describe("the message of an email that did not go out", () => {
 
     expect(failure).toBeInstanceOf(Error);
     expect(failure).toMatchObject({ message: "Resend send failed: The address is invalid" });
+  });
+
+  it("is the one the present callers log for a malformed key", async () => {
+    reply = refusal(400, "validation_error", KEY_REFUSED);
+
+    const failure = await failureOf(send());
+
+    expect(failure).toBeInstanceOf(Error);
+    expect(failure).toMatchObject({ message: "Resend send failed: API key is invalid" });
   });
 
   it("is the one the present callers log for silence", async () => {

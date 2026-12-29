@@ -103,6 +103,7 @@ describe("the counts of a list of emails", () => {
 describe("a list of emails that ends early", () => {
   it.each<[string, EmailDelivery]>([
     ["a missing configuration", NOT_CONFIGURED],
+    ["a 400 for the key", failedWith(400, "invalid_api_key")],
     ["a 401", failedWith(401, "missing_api_key")],
     ["a 403", failedWith(403, "validation_error")],
     ["a 429", failedWith(429, "rate_limit_exceeded")],

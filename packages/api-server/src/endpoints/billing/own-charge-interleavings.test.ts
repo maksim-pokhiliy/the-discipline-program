@@ -1,3 +1,4 @@
+import { type Purchase } from "@prisma/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cleanupBillingFixtures, createBillingFixtureIds } from "../../test/billing-helpers";
@@ -129,6 +130,13 @@ describe("a cancel beside an own attempt", () => {
   });
 });
 
+const endOfCharge = ({ stage, failureCode, pageUrl, expiresAt }: Purchase) => ({
+  stage,
+  failureCode,
+  pageUrl,
+  expiresAt,
+});
+
 describe("a message about an own attempt", () => {
   it("is applied once when it comes before the reply, and again after it", async () => {
     const { stand } = await createInGrace(ids);
@@ -161,6 +169,35 @@ describe("a message about an own attempt", () => {
     expect(await listRenewals(stand)).toMatchObject([
       { stage: "CLOSED", failureCode: DECLINED_BY_BANK },
     ]);
+    expect(await readRow(stand)).toMatchObject({
+      status: "PAST_DUE",
+      graceEndsAt: GRACE_ENDS_AT,
+      nextChargeAt: REPEAT_AT,
+    });
+  });
+
+  it("closes it for good when it tells of the decline before a reply that wants a confirmation", async () => {
+    const { stand } = await createInGrace(ids);
+    const { payment, clock } = stand;
+    const closed: Purchase[] = [];
+
+    payment.hooks.onCharge = async (invoice) => {
+      failInvoice(invoice, clock.now(), DECLINED_BY_BANK);
+      await stand.webhook.receive(payment.tell(invoice));
+      closed.push(...(await listRenewals(stand)));
+      invoice.status = "PROCESSING";
+      payment.hooks.beforeFetch = async (asked) =>
+        failInvoice(asked, clock.now(), DECLINED_BY_BANK);
+
+      return { challengeUrl: invoice.pageUrl };
+    };
+
+    expect(await retry(stand)).toEqual({ outcome: "DECLINED" });
+    expect(closed).toMatchObject([
+      { stage: "CLOSED", failureCode: DECLINED_BY_BANK, pageUrl: null },
+    ]);
+    expect((await listRenewals(stand)).map(endOfCharge)).toEqual(closed.map(endOfCharge));
+    expect(countCharges(stand)).toBe(1);
     expect(await readRow(stand)).toMatchObject({
       status: "PAST_DUE",
       graceEndsAt: GRACE_ENDS_AT,

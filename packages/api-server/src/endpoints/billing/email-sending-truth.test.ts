@@ -15,6 +15,7 @@ import {
   PERIOD_ENDS_AT,
   readEmail,
   sendList,
+  SOON_ENDS_AT,
 } from "../../test/owed-email-fixtures";
 import { MS_PER_DAY, MS_PER_HOUR, PURCHASE_NOW } from "../../test/purchase-stand";
 import { after } from "../../test/renewal-fixtures";
@@ -64,6 +65,7 @@ const REFUNDED: Change = {
 const NEXT_GRACE: Change = { graceEndsAt: after(GRACE_ENDS_AT, MS_PER_DAY) };
 
 const ONE_OFF = { nextChargeAt: null };
+const STAYS_CANCELED = { nextChargeAt: null, isCanceled: true };
 
 type NoLongerTrue = [kind: BillingEmailKind, event: string, change: Change, facts?: object];
 
@@ -73,6 +75,8 @@ const NO_LONGER_TRUE: NoLongerTrue[] = [
   ["ACTIVE", "a full refund", REFUNDED, ONE_OFF],
   ["RENEWED", "a cancel", CANCELED],
   ["RENEWED", "a full refund", REFUNDED, ONE_OFF],
+  ["ACTIVE", "a renewing purchase that followed a one-off one", PAID_LATER, ONE_OFF],
+  ["RENEWED", "a renewing purchase on a cancelled row", PAID_LATER, STAYS_CANCELED],
   ["CHARGE_FAILED", "a payment", PAID],
   ["CHARGE_FAILED", "a cancel", CANCELED],
   ["CHARGE_FAILED", "a notice of a closed program", NOTICED],
@@ -146,6 +150,51 @@ type StillTrue = [
   row: Parameters<typeof createOwedEmail>[2] & object,
 ];
 
+const ENDS_TOLD: StillTrue[] = [
+  [
+    "CANCELED",
+    "a cancel before the end",
+    { row: { currentPeriodEnd: SOON_ENDS_AT }, facts: { accessEndsAt: SOON_ENDS_AT } },
+  ],
+  ["PROGRAM_CLOSED", "a program closed before the end", {}],
+  [
+    "PROGRAM_CLOSED",
+    "a program closed in the grace",
+    {
+      row: { status: "PAST_DUE", currentPeriodEnd: HOUR_AGO, graceEndsAt: SOON_ENDS_AT },
+      facts: { accessEndsAt: SOON_ENDS_AT, isInGrace: true },
+    },
+  ],
+];
+
+describe("an email that tells an end of the access still to come", () => {
+  it.each(ENDS_TOLD)(
+    "lapses unsent and without an error once that end is over: %s, %s",
+    async (kind, _name, options) => {
+      const owed = await createOwedEmail(ids, kind, options);
+      const mail = createFakeEmail();
+      const clock = createClock(after(SOON_ENDS_AT, 1));
+
+      await sendList(mail, clock);
+
+      expect(await readEmail(owed)).toMatchObject({ outcome: "LAPSED", settledAt: clock.now() });
+      expect(mail.sent).toEqual([]);
+      expect(errorEventsOf(observers)).toEqual([]);
+      expect(observers.reports).toEqual([]);
+    },
+  );
+
+  it.each(ENDS_TOLD)("goes out just before that end: %s, %s", async (kind, _name, options) => {
+    const owed = await createOwedEmail(ids, kind, options);
+    const mail = createFakeEmail();
+
+    await sendList(mail, createClock(after(SOON_ENDS_AT, -1)));
+
+    expect(keysSentBy(mail)).toEqual([owed.email.eventKey]);
+    expect(await readEmail(owed)).toMatchObject({ outcome: "SENT" });
+  });
+});
+
 const STILL_TRUE: StillTrue[] = [
   [
     "ACTIVE",
@@ -157,7 +206,15 @@ const STILL_TRUE: StillTrue[] = [
     "a payment on a cancelled row",
     {
       row: { status: "CANCELED", canceledAt: HOUR_AGO, cardToken: null },
-      facts: { nextChargeAt: null, isCanceled: true },
+      facts: STAYS_CANCELED,
+    },
+  ],
+  [
+    "ACTIVE",
+    "a one-off payment whose access lasts longer by now",
+    {
+      row: { autoRenew: false, cardToken: null, currentPeriodEnd: LATER },
+      facts: ONE_OFF,
     },
   ],
   ["ACTIVE", "an access that lasts longer by now", { row: { currentPeriodEnd: LATER } }],
@@ -167,6 +224,14 @@ const STILL_TRUE: StillTrue[] = [
     {
       row: { currentPeriodEnd: HOUR_AGO },
       facts: { accessEndsAt: PURCHASE_NOW, isAccessOver: true },
+    },
+  ],
+  [
+    "CANCELED",
+    "a cancel in the grace that is told an hour later",
+    {
+      row: { currentPeriodEnd: after(HOUR_AGO, -MS_PER_HOUR) },
+      facts: { accessEndsAt: HOUR_AGO, isAccessOver: true },
     },
   ],
   [

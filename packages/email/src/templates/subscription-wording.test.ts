@@ -167,10 +167,7 @@ const CLOSING_VARIANTS: Variant[] = [
     "closed, cannot be bought again",
     () => closedWording({ productTitle, canBuyAgain: false }),
     "Your access is closed: Strength Block",
-    [
-      "We did not receive the payment for Strength Block, so your access is closed.",
-      "It is not on sale now.",
-    ],
+    ["We did not receive the payment for Strength Block, so your access is closed."],
   ],
   [
     "canceled, before the end",

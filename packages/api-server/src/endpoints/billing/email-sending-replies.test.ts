@@ -72,6 +72,11 @@ describe("a reply after which the list goes on", () => {
       },
     ],
     ["a 400", failedWith(400, "invalid_idempotency_key"), { outcome: null, settledAt: null }],
+    [
+      "a 400 that is not about the key",
+      failedWith(400, "validation_error"),
+      { outcome: null, settledAt: null },
+    ],
     ["a 404", failedWith(404, "not_found"), { outcome: null, settledAt: null }],
     ["a 422", REFUSED, { outcome: null, settledAt: null }],
     ["a 500", failedWith(500, "internal_server_error"), { outcome: null, settledAt: null }],
@@ -108,6 +113,7 @@ describe("a reply after which the list goes on", () => {
 describe("a reply that ends the list", () => {
   it.each<[string, EmailDelivery, string]>([
     ["not configured", NOT_CONFIGURED, "billing.email.not_configured"],
+    ["a 400 for the key", failedWith(400, "invalid_api_key"), "billing.email.sender_refused"],
     ["a 401", failedWith(401, "missing_api_key"), "billing.email.sender_refused"],
     ["a 403", failedWith(403, "validation_error"), "billing.email.sender_refused"],
     ["a 429", failedWith(429, "rate_limit_exceeded"), "billing.email.sender_refused"],

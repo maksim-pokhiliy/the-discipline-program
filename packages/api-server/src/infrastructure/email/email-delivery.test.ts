@@ -120,6 +120,13 @@ const refused = (
 ];
 
 const FAILURES: [name: string, reply: ResendReply, status: number | null, code: string][] = [
+  [
+    "400 for a malformed key",
+    refusalOf(400, "validation_error", "API key is invalid"),
+    400,
+    "invalid_api_key",
+  ],
+  refused(400, "validation_error"),
   refused(400, "invalid_idempotency_key"),
   refused(401, "missing_api_key"),
   refused(403, "validation_error"),

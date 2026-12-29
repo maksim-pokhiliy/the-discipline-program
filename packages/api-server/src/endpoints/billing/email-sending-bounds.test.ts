@@ -121,6 +121,20 @@ describe("an email that is refused after other answers", () => {
     expectGivenUpOnce(owed.email.id);
   });
 
+  it("is given up at the third attempt by a 400 that is not about the key", async () => {
+    const { owed, answerInNextRun } = await createTried([SILENT, SILENT]);
+
+    await expectStillOwed(owed, 2);
+    await answerInNextRun(failedWith(400, "validation_error"));
+
+    expect(await readEmail(owed)).toMatchObject({
+      attempts: 3,
+      outcome: "GIVEN_UP",
+      failureCode: "HTTP_400:validation_error",
+    });
+    expectGivenUpOnce(owed.email.id);
+  });
+
   it("is still owed after three attempts without an answer, and given up by a refusal then", async () => {
     const { owed, answerInNextRun } = await createTried([SILENT, SILENT, SILENT]);
 
