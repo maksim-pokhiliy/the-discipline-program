@@ -1,0 +1,109 @@
+import { type Purchase, type Subscription } from "@prisma/client";
+
+import { SubscriptionStatus } from "@repo/contracts/billing/subscription";
+
+import { type TxClient } from "../../db/tx";
+import { CURRENCY_MAP } from "../../mappers/common";
+
+import { oweEmail } from "./owed-email";
+import { countDeclinedAttempts, MAX_OWN_ATTEMPTS } from "./own-charge-rules";
+import { canBuyAgain } from "./own-subscriptions";
+import { canceledAccessEnd } from "./subscription-state-machine";
+import { type SubscriptionState } from "./subscription-state-machine.types";
+
+type AppliedPurchase = Pick<Purchase, "id" | "kind" | "amountCents" | "currency">;
+
+export const owePaid = (
+  tx: TxClient,
+  paid: Subscription,
+  { id: purchaseId, kind, amountCents, currency }: AppliedPurchase,
+  now: Date,
+): Promise<void> => {
+  const { status, autoRenew, currentPeriodEnd: accessEndsAt } = paid;
+
+  return oweEmail(
+    tx,
+    paid,
+    {
+      kind: kind === "RENEWAL" ? "RENEWED" : "ACTIVE",
+      purchaseId,
+      facts: {
+        amountCents,
+        currency: CURRENCY_MAP[currency],
+        accessEndsAt,
+        nextChargeAt: status === "ACTIVE" && autoRenew ? accessEndsAt : null,
+        isCanceled: status === "CANCELED",
+      },
+    },
+    now,
+  );
+};
+
+export const oweChargeFailed = async (
+  tx: TxClient,
+  opened: Subscription,
+  now: Date,
+): Promise<void> => {
+  const { graceEndsAt, nextChargeAt: repeatAt, cardToken } = opened;
+
+  if (graceEndsAt === null || repeatAt === null) {
+    return;
+  }
+
+  const facts = { graceEndsAt, repeatAt, hasCard: cardToken !== null };
+
+  await oweEmail(tx, opened, { kind: "CHARGE_FAILED", graceEndsAt, facts }, now);
+};
+
+export const oweLastDay = async (
+  tx: TxClient,
+  subscription: Subscription,
+  now: Date,
+): Promise<void> => {
+  const { status, autoRenew, graceEndsAt, cardToken } = subscription;
+
+  if (status !== "PAST_DUE" || !autoRenew || graceEndsAt === null || now >= graceEndsAt) {
+    return;
+  }
+
+  const hasRetryLeft = (await countDeclinedAttempts(tx, subscription)) < MAX_OWN_ATTEMPTS;
+  const facts = { graceEndsAt, hasCard: cardToken !== null, hasRetryLeft };
+
+  await oweEmail(tx, subscription, { kind: "LAST_DAY", graceEndsAt, facts }, now);
+};
+
+export const oweClosed = async (
+  tx: TxClient,
+  before: Subscription,
+  after: Pick<SubscriptionState, "status">,
+  now: Date,
+): Promise<void> => {
+  const { id, userId, status, autoRenew, graceEndsAt, canceledAt } = before;
+  const isGraceOver = status === "PAST_DUE" && after.status === SubscriptionStatus.EXPIRED;
+
+  if (!isGraceOver || !autoRenew || canceledAt !== null || graceEndsAt === null) {
+    return;
+  }
+
+  const facts = { graceEndsAt, canBuyAgain: await canBuyAgain(tx, userId, id, now) };
+
+  await oweEmail(tx, before, { kind: "CLOSED", graceEndsAt, facts }, now);
+};
+
+export const oweCanceled = async (
+  tx: TxClient,
+  before: Subscription,
+  after: SubscriptionState,
+  now: Date,
+): Promise<void> => {
+  const wasRunning = before.status === "ACTIVE" || before.status === "PAST_DUE";
+
+  if (!wasRunning || after.status !== SubscriptionStatus.CANCELED) {
+    return;
+  }
+
+  const accessEndsAt = canceledAccessEnd(after);
+  const facts = { accessEndsAt, isAccessOver: accessEndsAt <= now };
+
+  await oweEmail(tx, before, { kind: "CANCELED", periodEnd: after.currentPeriodEnd, facts }, now);
+};

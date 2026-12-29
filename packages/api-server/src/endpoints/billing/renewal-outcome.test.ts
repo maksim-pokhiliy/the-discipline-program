@@ -20,12 +20,9 @@ import { settleByMessage, settleByRead } from "../../test/settlement-doors";
 import { readPurchase } from "../../test/storefront-fixtures";
 
 import { isAccessRefused, rejectionOf } from "./billing-report";
-import {
-  chargeEndOf,
-  closeUnfoundCharge,
-  declineWithoutCard,
-  noteRefusedCharge,
-} from "./renewal-outcome";
+import { chargeEndOf } from "./charge-verdict";
+import { declineWithoutCard } from "./renewal-decline";
+import { closeUnfoundCharge, noteRefusedCharge } from "./renewal-outcome";
 
 const INSUFFICIENT_FUNDS = "59";
 

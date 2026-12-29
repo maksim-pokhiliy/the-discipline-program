@@ -29,6 +29,7 @@ import { hasClaimedCharge } from "./subscription-end";
 import { lockSubscription, settleSubscription, toSubscriptionState } from "./subscription-now";
 
 const CHARGE_LIFE_MS = MS_PER_DAY;
+const CHARGE_OF_RUN = { kind: "RENEWAL", autoRenew: true, startedBy: "RUN" } as const;
 
 export const NEXT_CHARGE_MS = MS_PER_DAY;
 export const SOON_MS = 30 * 60_000;
@@ -112,7 +113,7 @@ const claimCharge = async (
     return { claim: { kind: "card-missing", lastPurchase }, hold: null };
   }
 
-  const terms = { ...sold, productId, kind: "RENEWAL", autoRenew: true } as const;
+  const terms = { ...sold, ...CHARGE_OF_RUN, productId };
   const purchase = await insertClaim(tx, userId, terms, now, CHARGE_LIFE_MS);
 
   await putOff(tx, { id: subscriptionId }, now, NEXT_CHARGE_MS);

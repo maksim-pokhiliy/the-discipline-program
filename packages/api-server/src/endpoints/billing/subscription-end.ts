@@ -9,6 +9,7 @@ import { withMappedErrors } from "../../utils";
 
 import { reportBillingProblem } from "./billing-report";
 import { moveEnrollmentsToLaterCover } from "./enrollment-cover";
+import { oweClosed } from "./owed-email-events";
 import { lockAthletePurchases, START_LOCK_WAIT_MS } from "./purchase-claim";
 import { lockSubscription, settleSubscription, toSubscriptionState } from "./subscription-now";
 
@@ -71,6 +72,7 @@ const endInTx = async (tx: TxClient, due: DueSubscription, now: Date): Promise<b
     where: { id: subscription.id },
     data: { ...ended, cardToken: null, nextChargeAt: null },
   });
+  await oweClosed(tx, subscription, ended, now);
 
   return true;
 };

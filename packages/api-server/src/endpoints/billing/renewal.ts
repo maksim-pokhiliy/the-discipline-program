@@ -12,6 +12,7 @@ import {
   reportBillingProblem,
 } from "./billing-report";
 import { decryptCardToken } from "./card-token-cipher";
+import { type ChargeEnd, chargeEndOf } from "./charge-verdict";
 import { readStatus, type SettlementDeps, settleReading } from "./payment-settlement";
 import { type ClaimedPurchase } from "./purchase-claim";
 import { toChargeInput } from "./purchase-invoice";
@@ -23,15 +24,9 @@ import {
   putOff,
   type RenewalClaim,
 } from "./renewal-claim";
+import { declineChallengedCharge, declineWithoutCard } from "./renewal-decline";
 import { holdInvoice } from "./renewal-invoice";
-import {
-  type ChargeEnd,
-  chargeEndOf,
-  closeUntakenCharge,
-  declineChallengedCharge,
-  declineWithoutCard,
-  noteRefusedCharge,
-} from "./renewal-outcome";
+import { closeUntakenCharge, noteRefusedCharge } from "./renewal-outcome";
 import { chargeDueWhere } from "./renewal-rules";
 
 export type RenewalOutcome =

@@ -165,7 +165,7 @@ const hasUndeliveredPayment = async (
 export const insertClaim = (
   tx: TxClient,
   userId: string,
-  terms: PurchaseTerms,
+  terms: PurchaseTerms & Partial<Pick<Purchase, "startedBy">>,
   now: Date,
   lifeMs: number,
 ): Promise<Purchase> =>
