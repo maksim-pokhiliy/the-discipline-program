@@ -1,6 +1,6 @@
-# Proposal for 3.1: raising a price for present subscribers, and SB-164
+# Design for 3.1: raising a price for present subscribers, and SB-164
 
-> **Status: PROPOSED on 2026-12-29 (claude). The owner has not confirmed it yet.** Nothing here is a ratified decision. Ask him before a spec is written from it; what he confirms goes to `decisions.md` as a new D-number and amends D-29.6. Step 1.3a (PR #521) does not change.
+> **Status: RATIFIED by the owner on 2026-12-29 as D-30**, which amends D-29.6. The smaller details below (nothing selected in advance, no exceptions for single athletes, the wording of texts) are the planner's and may change in the spec. Step 1.3a (PR #521) does not change. No code is written yet.
 
 ## What the owner said
 
@@ -11,7 +11,7 @@
 - Step 1.3a stays as it is for now.
 - SB-164 goes together with this item.
 
-Everything below is the planner's proposal.
+The planner proposed the mechanism below the same day, and he accepted it: «подходит».
 
 ## How it works today
 
@@ -51,7 +51,7 @@ Left for the spec: a second raise while the first is still announced, a change o
 
 **Today.** A renewal that finds an open payment page of the same product or of one that shares a program waits 30 minutes and is tried again by a later run (`claimInTx` in `renewal-claim.ts`). The subscription stays `ACTIVE`, access stays open, and a page lives for one hour. Opening a new page every hour puts the charge off for ever.
 
-**Proposed rule.**
+**The rule.**
 
 - The renewal waits only for a page opened before the period ended, so for one hour of page life at most.
 - After the period has ended and until the charge was attempted, no new page of a product that shares a program is opened. The athlete reads "We are renewing your subscription, try again later".

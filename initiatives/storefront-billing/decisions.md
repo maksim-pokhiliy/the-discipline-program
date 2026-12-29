@@ -293,7 +293,21 @@ cross-initiative architecture calls go to `docs/adr/` (ADR-0044 is this initiati
   3. A product taken off sale (`isActive: false`) goes on renewing. Only new purchases stop.
   4. A program that is closed for good is not charged for. There is no field for it, and none is added: a product is closed when it is deleted, when it has no program left, or when a program that the subscriber gets from it is deleted or archived. For a personal program that is his own copy, not the template. The access stays to the end of the paid period and then ends without a grace.
   5. A product of several programs, one of them closed: nobody is charged the full price for less. The renewal stops until the coach takes the closed program out of the product, which is his way to say that the rest is still sold at this price.
-  6. A raised price reaches new buyers only. Moving the present subscribers is an act of the coach, announced by email at least 30 days ahead with a way to cancel: step 3.1 (SB-160).
+  6. (Amended by D-30.) A raised price reaches new buyers only. Moving the present subscribers is an act of the coach, announced by email at least 30 days ahead with a way to cancel: step 3.1 (SB-160).
   7. An athlete whom the coach removed from the program is not charged again, as if the program were closed for him; a pause by the coach does not stop the charges. If our run stands still for more than 48 hours, the days that passed are free and the new period starts at the payment. (Added at the plan gate the same day by the planner; told to him, open to his change.)
 - **Rationale.** Money is never taken for something that is no longer given, nor more than the buyer agreed to; both come back as chargebacks. The rule reads states the coach already sets.
 - **Links.** D-3, D-11, D-25, D-26, D-28; deferred SB-16, SB-113, SB-160.
+
+### D-30 — A raised price: the coach chooses on save, and present subscribers move with a notice
+
+- **Status:** RATIFIED (owner 2026-12-29: «на 1 и 2 - принимаю, включаем и подходит», where 2 is this scheme). It amends D-29.6. Design: `design-3.1-price-raise.md`.
+- **Fork.** (a) A raise reaches new buyers only, for ever. (b) It reaches everybody at once. (c) A checkbox beside the price field. (d) A question at the moment a changed price is saved.
+- **Decision.** (d).
+  1. When the product has renewing subscribers, saving a raised price shows how many it touches and asks: new buyers only, or everybody. The coach decides. Present subscribers can also be moved later.
+  2. Present subscribers who are moved get an email at least 30 days ahead, with a way to cancel. Silence is consent. The new price applies from the first charge on or after the date.
+  3. A lowered price reaches everybody from the next charge.
+  4. An athlete who pays with a new card in the grace days pays his own terms, not the price on sale, until his move date (1.3b).
+  5. A renewal waits for an open payment page for one hour at most. After the period ended, no new page of a product that shares a program is opened until the charge was attempted (SB-164).
+  6. The offer text, which promises that the price of an active renewal does not change, is corrected before the first sale, and a lawyer should see the wording.
+- **Rationale.** (a) harms the business, in the owner's words. (b) takes more money from a card than its holder agreed to. (c) is easy to miss, and the choice changes real charges.
+- **Links.** D-3, D-26, D-29; deferred SB-16, SB-160, SB-164, SB-169, SB-170.
