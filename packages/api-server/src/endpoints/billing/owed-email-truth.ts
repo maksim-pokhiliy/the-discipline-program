@@ -17,7 +17,7 @@ export const claimedEmailInclude = {
 
 export type ClaimedEmail = Prisma.BillingEmailGetPayload<{ include: typeof claimedEmailInclude }>;
 
-export type EmailVerdict =
+type EmailVerdict =
   | { kind: "SEND"; content: OwedContent }
   | { kind: "LAPSED" }
   | { kind: "GIVEN_UP"; failureCode: string };
