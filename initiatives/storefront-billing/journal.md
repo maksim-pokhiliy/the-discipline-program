@@ -1167,3 +1167,8 @@ The owner asked for the next step in the same session, on top of #512, with the 
 - SB-142, SB-145, SB-151, SB-152 and SB-153 are done with it. SB-26 and SB-113 keep the parts of their later steps.
 - One checklist item was unclear to him: it named shell functions and not where to type them. A hand check says the place of every action.
 - 1.3b goes on in another Claude account. What was only in the working files of this one is now in `step-1.3b-brief.md` and `step-1.3a-hand-check.md`.
+
+## 2026-12-29 — the contour of P1.3b, and the step starts (claude)
+
+- Begun in the new account from the repository alone. The board, the code and the hand-over file agree. The index of `decisions.md` missed D-29 and D-30 and has them now.
+- Six questions, answered the same day (D-31, `step-1.3b-gate.md`). Three of them the brief did not have: the reminder in the grace that D-11 promised and the plan dropped, the closed program that the run sees only when the period is already over, and the new card that the sale rules refuse for a product off sale while the old card goes on being charged.

@@ -38,6 +38,9 @@ cross-initiative architecture calls go to `docs/adr/` (ADR-0044 is this initiati
 | D-26 | One subscription per program; a payment while it lives; the test token stays local              | RATIFIED |
 | D-27 | A purchase that overlaps a paid subscription is sold when it adds a program                     | RATIFIED |
 | D-28 | Whoever paid gets the period; a full refund takes it back; a repeat brings the copy back        | RATIFIED |
+| D-29 | Renewals: one automatic repeat, the price of the sale, a program closed for good                | RATIFIED |
+| D-30 | A raised price: the coach chooses on save, present subscribers move with a notice               | RATIFIED |
+| D-31 | The athlete's own repeat, the emails around a charge, the notice of a closed program            | RATIFIED |
 
 ---
 
@@ -311,3 +314,16 @@ cross-initiative architecture calls go to `docs/adr/` (ADR-0044 is this initiati
   6. The offer text, which promises that the price of an active renewal does not change, is corrected before the first sale, and a lawyer should see the wording.
 - **Rationale.** (a) harms the business, in the owner's words. (b) takes more money from a card than its holder agreed to. (c) is easy to miss, and the choice changes real charges.
 - **Links.** D-3, D-26, D-29; deferred SB-16, SB-160, SB-164, SB-169, SB-170.
+
+### D-31 — The athlete's own repeat, the emails around a charge, and the notice of a closed program
+
+- **Status:** RATIFIED (owner 2026-12-29, contour of 1.3b: «да» to 1, 3 and 4, «да, берём 5» to 2, «ок» to 5 and 6; `step-1.3b-gate.md`). It amends D-29.4 in its point 5.
+- **Decision.**
+  1. The athlete's own repeat comes on top of the automatic one of D-29.1. It moves neither the automatic repeat nor the end of the grace. Once he has paid, no automatic repeat follows.
+  2. His repeats are limited: the next one only after the last one has an answer, and at most five in a grace; then a new card is the way.
+  3. The grace has two emails: at the decline, and after the automatic repeat was declined, with the hour the access closes. His own declined repeat brings none, because he sees the answer.
+  4. Every successful renewal brings an email with the amount and the date of the next charge.
+  5. A program that is closed for good (D-29.4 and 5) is noticed three days before the period ends. The email goes out and auto-renewal goes off in the same moment. A program that comes back before that is not noticed by anybody; one that comes back later is bought again.
+  6. In the grace a new card is accepted for a product that is off sale too, on the subscriber's own terms (D-30.4), unless the program is closed for good.
+- **Rationale.** The period is 28 days, so the date of the charge moves and an unannounced debit is easy to dispute. Card schemes charge a merchant for repeating a declined card too often. The renewal of a product off sale goes on with the old card, and a new card in the same days should not end it.
+- **Links.** D-11, D-26, D-29, D-30; deferred SB-165, SB-166, SB-167, SB-169.
