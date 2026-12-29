@@ -116,7 +116,7 @@ The limits of a purchase start add up to more than 300 s. It first works at most
 
 A start that is cut off loses no payment. What it recorded stays, a transaction that was open rolls back, and the next start or a webhook goes on from there. Cut off while it opens an invoice, it leaves a purchase that blocks the next start for 30 s; the page of that invoice was never shown to anyone.
 
-The run starts no question later than 100 s after it began, and no charge or check later than 150 s. The limits of the longest one, a charge of a row without a card, add up to about 180 s, so a run could be cut off at 300 s when Monobank and the database both answer at the last moment. That loses nothing: every step is recorded before the call, and the next run goes on from there.
+Once 100 s have passed, the run starts no question, and once 150 s have passed, no charge or check. The longest one is a charge of a row without a card: it reads the invoice of the purchase that may hold the card and settles that purchase, its delivery included, and only then charges and settles the charge. Its limits add up to more than the 150 s that are left, so a run could be cut off at 300 s when Monobank and the database both answer at the last moment. That loses nothing: a charge is recorded before its call, and the next run goes on from there.
 
 ### Build-time variables
 
