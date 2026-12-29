@@ -22,7 +22,7 @@ import { openConfirmation } from "./confirmation-page";
 import { claimOwnCharge, type OwnChargeClaim } from "./own-charge-claim";
 import { type SettlementDeps } from "./payment-settlement";
 import { toOpenPurchase } from "./purchase-in-the-way";
-import { settleConfirmations, settlePages } from "./purchase-page-settlement";
+import { settlePurchasesInTheWay } from "./purchase-page-settlement";
 import { recoverUnappliedPurchases } from "./purchase-recovery";
 import { type FaultCode } from "./renewal-outcome";
 
@@ -109,15 +109,9 @@ const settleInTheWay = async (
   { confirmations, open }: Extract<OwnChargeClaim, { kind: "in-the-way" }>,
 ): Promise<void> => {
   try {
-    await settleConfirmations(deps, confirmations);
-
     const different = open.map(toOpenPurchase);
-    const { problems } = await settlePages(deps, { same: null, different });
-    const [firstProblem] = problems;
 
-    if (firstProblem !== undefined) {
-      throw firstProblem.error;
-    }
+    await settlePurchasesInTheWay(deps, { confirmations, same: null, different });
   } catch (error) {
     throw isAccessRefused(error) ? new PaymentsUnavailableError() : error;
   }

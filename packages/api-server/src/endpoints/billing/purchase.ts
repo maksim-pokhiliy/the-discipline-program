@@ -30,7 +30,7 @@ import {
 import { grantFreeProduct } from "./purchase-free";
 import { readOpenPurchasesInTheWay } from "./purchase-in-the-way";
 import { createInvoice, removeInvoice } from "./purchase-invoice";
-import { settleConfirmations, settlePages } from "./purchase-page-settlement";
+import { settlePages, settlePurchasesInTheWay } from "./purchase-page-settlement";
 import { recoverUnappliedPurchases } from "./purchase-recovery";
 import { isFreePrice } from "./purchase-rules";
 
@@ -164,14 +164,7 @@ const startPricedPurchase = async (
       return openPage(deps.payment, claim.purchase, claim.alreadyPaid);
     }
 
-    await settleConfirmations(deps, claim.confirmations);
-
-    const { isSamePayable, problems } = await settlePages(deps, claim);
-    const [firstProblem] = problems;
-
-    if (firstProblem !== undefined) {
-      throw firstProblem.error;
-    }
+    const { isSamePayable } = await settlePurchasesInTheWay(deps, claim);
 
     if (claim.same !== null && isSamePayable) {
       const { pageUrl, expiresAt } = claim.same;

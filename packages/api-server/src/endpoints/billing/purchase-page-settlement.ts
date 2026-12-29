@@ -110,10 +110,7 @@ export const settlePages = async (
   return { isSamePayable, problems };
 };
 
-export const settleConfirmations = async (
-  deps: SettlementDeps,
-  pages: Purchase[],
-): Promise<void> => {
+const settleConfirmations = async (deps: SettlementDeps, pages: Purchase[]): Promise<void> => {
   for (const page of pages) {
     const end = await endConfirmation(deps, page);
 
@@ -127,4 +124,20 @@ export const settleConfirmations = async (
       throw new PaymentProcessingError();
     }
   }
+};
+
+export const settlePurchasesInTheWay = async (
+  deps: SettlementDeps,
+  { confirmations, ...pages }: PagesInTheWay & { confirmations: Purchase[] },
+): Promise<{ isSamePayable: boolean }> => {
+  await settleConfirmations(deps, confirmations);
+
+  const { isSamePayable, problems } = await settlePages(deps, pages);
+  const [firstProblem] = problems;
+
+  if (firstProblem !== undefined) {
+    throw firstProblem.error;
+  }
+
+  return { isSamePayable };
 };
