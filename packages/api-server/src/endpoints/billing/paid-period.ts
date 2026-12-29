@@ -47,7 +47,7 @@ export const isEndingLater = (state: SubscriptionState, other: SubscriptionState
   return otherEnd !== null && (end === null || end > otherEnd);
 };
 
-const firstDeclineOf = ({
+export const firstDeclineOf = ({
   status,
   graceEndsAt,
   canceledAt,

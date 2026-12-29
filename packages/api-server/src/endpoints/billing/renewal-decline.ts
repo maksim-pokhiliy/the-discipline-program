@@ -8,6 +8,7 @@ import { MS_PER_DAY } from "../../utils/date-helpers";
 import { CHALLENGE } from "./charge-verdict";
 import { moveEnrollmentsToLaterCover } from "./enrollment-cover";
 import { oweChargeFailed, oweLastDay } from "./owed-email-events";
+import { firstDeclineOf } from "./paid-period";
 import { putOff } from "./renewal-claim";
 import { type ChargeRecord, moveCharge, writeUnderLock } from "./renewal-move";
 import { isChargeDue } from "./renewal-rules";
@@ -48,6 +49,15 @@ const openGrace = async (
   return true;
 };
 
+const isChargeOfGrace = (
+  subscription: Subscription,
+  { createdAt }: Pick<Purchase, "createdAt">,
+): boolean => {
+  const graceStart = firstDeclineOf(toSubscriptionState(subscription));
+
+  return graceStart !== null && createdAt >= graceStart;
+};
+
 export const declineCharge = async (
   { id: purchaseId, userId, productId }: ChargeRecord,
   failureCode: string,
@@ -63,7 +73,7 @@ export const declineCharge = async (
     if (isPeriodStillOwed && charge.startedBy !== "ATHLETE") {
       const isGraceOpened = await openGrace(tx, subscription, declinedAt);
 
-      if (!isGraceOpened) {
+      if (!isGraceOpened && isChargeOfGrace(subscription, charge)) {
         await oweLastDay(tx, subscription, declinedAt);
       }
     }
