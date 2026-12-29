@@ -6,21 +6,15 @@ import { CURRENCY_CODES } from "../infrastructure/payment/__fixtures__/monobank-
 import type { CreatePurchaseInput, PurchaseState } from "../infrastructure/payment/port";
 
 import { toWireBody } from "./fake-payment-wire";
+import { htmlReply, jsonReply, type StubReply, type StubRequest } from "./local-ports";
 
 const MS_PER_SECOND = 1_000;
-const OK = 200;
 const SEE_OTHER = 303;
 const ERROR_STATUS_FLOOR = 400;
 const ERROR_STATUS_CEILING = 599;
 const ERROR_CODE = "STUB";
-const HTML = "text/html; charset=utf-8";
-const JSON_TYPE = "application/json";
 const LISTED_STATUSES = new Set(["PROCESSING", "HELD", "SUCCEEDED", "FAILED"]);
 const PAYABLE_STATUSES = new Set(["AWAITING_PAYMENT", "PROCESSING"]);
-
-export type StubRequest = { method: string; url: URL; body: string };
-
-export type StubReply = { status: number; headers: Record<string, string>; body: string };
 
 const nextChargeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("PAID") }),
@@ -61,6 +55,11 @@ const paymentRequestSchema = z.object({
   saveCardData: z.object({ walletId: z.string().min(1) }).optional(),
 });
 
+const chargeInitiationSchema = z.discriminatedUnion("initiationKind", [
+  z.object({ initiationKind: z.literal("client"), redirectUrl: z.string().url() }),
+  z.object({ initiationKind: z.literal("merchant"), redirectUrl: z.undefined() }),
+]);
+
 const removeRequestSchema = z.object({ invoiceId: z.string() });
 
 const pageOutcomeSchema = z.enum(["paid", "declined"]);
@@ -70,12 +69,6 @@ export type PageOutcome = z.infer<typeof pageOutcomeSchema>;
 const periodSchema = z.object({
   from: z.coerce.number().int(),
   to: z.coerce.number().int().optional(),
-});
-
-export const jsonReply = (value: unknown, status = OK): StubReply => ({
-  status,
-  headers: { "content-type": JSON_TYPE },
-  body: JSON.stringify(value),
 });
 
 export const refusal = (status: number, errText: string): StubReply =>
@@ -90,8 +83,8 @@ export const redirectReply = (location: string): StubReply => ({
 export const readNextCharge = (body: string): NextCharge =>
   nextChargeSchema.parse(JSON.parse(body));
 
-export const readPaymentInput = (body: string): CreatePurchaseInput => {
-  const request = paymentRequestSchema.parse(JSON.parse(body));
+const toPaymentInput = (body: unknown): CreatePurchaseInput => {
+  const request = paymentRequestSchema.parse(body);
   const { reference, destination, basketOrder } = request.merchantPaymInfo;
 
   return {
@@ -104,6 +97,17 @@ export const readPaymentInput = (body: string): CreatePurchaseInput => {
     webhookUrl: request.webHookUrl,
     storeCard: request.saveCardData ?? null,
   };
+};
+
+export const readInvoiceInput = (body: string): CreatePurchaseInput =>
+  toPaymentInput(JSON.parse(body));
+
+export const readChargeInput = (body: string): CreatePurchaseInput => {
+  const request: unknown = JSON.parse(body);
+
+  chargeInitiationSchema.parse(request);
+
+  return toPaymentInput(request);
 };
 
 export const readRemovedInvoiceId = (body: string): string =>
@@ -140,14 +144,12 @@ export const pageReply = (state: PurchaseState, pageUrl: string): StubReply => {
     ? [buttonOf(pageUrl, "paid", "Pay"), buttonOf(pageUrl, "declined", "Decline")]
     : [];
 
-  return {
-    status: OK,
-    headers: { "content-type": HTML },
-    body: [
+  return htmlReply(
+    [
       "<!doctype html><title>Local Monobank</title><h1>Local Monobank</h1>",
       `<p>Invoice ${state.providerRef}: ${state.status}</p>`,
       `<p>${state.amountCents / 100} ${state.currency}</p>`,
       ...buttons,
     ].join("\n"),
-  };
+  );
 };
