@@ -87,7 +87,7 @@ For each `ProductPlan` of the product:
 
 ## 7. Cron (platform app, `CRON_SECRET` pattern from admin retention)
 
-Daily: expire `PAST_DUE` past grace → `EXPIRED` + email · expire one-off / MANUAL past `currentPeriodEnd` · send one-off reminders (T-3 days) · reconcile: for every `ACTIVE` provider subscription, confirm with mono (`invoice/status` / `subscription/status`) and repair a missed webhook · (MIT path) issue due renewals. Every action idempotent; every skip logged with a reason.
+Hourly (D-29; built in 1.3a except the emails and the reminders): expire `PAST_DUE` past grace → `EXPIRED` + email · expire one-off / MANUAL past `currentPeriodEnd` · send one-off reminders (T-3 days) · reconcile: for every `ACTIVE` provider subscription, confirm with mono (`invoice/status` / `subscription/status`) and repair a missed webhook · (MIT path) issue due renewals. Every action idempotent; every skip logged with a reason.
 
 ## 8. Surfaces (what each role sees)
 
