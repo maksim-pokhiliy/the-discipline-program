@@ -150,7 +150,7 @@ export const closedWording = ({
   subject: `Your access is closed: ${productTitle}`,
   paragraphs: [
     `We did not receive the payment for ${productTitle}, so your access is closed.`,
-    canBuyAgain ? "To come back, open your profile and buy it again." : "It is not on sale now.",
+    ...(canBuyAgain ? ["To come back, open your profile and buy it again."] : []),
   ],
 });
 
