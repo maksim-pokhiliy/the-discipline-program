@@ -104,6 +104,7 @@ const expectedSyntheticState = (overrides: Partial<PurchaseState> = {}): Purchas
   storedCard: null,
   paidWith: null,
   returnedCents: null,
+  failureCode: null,
   ...overrides,
 });
 
@@ -135,6 +136,7 @@ describe("createMonobankAdapter parsing", () => {
         storedCard: null,
         paidWith: null,
         returnedCents: null,
+        failureCode: null,
       });
     });
 
@@ -152,6 +154,7 @@ describe("createMonobankAdapter parsing", () => {
         storedCard: null,
         paidWith: null,
         returnedCents: null,
+        failureCode: null,
       });
     });
 
@@ -169,6 +172,7 @@ describe("createMonobankAdapter parsing", () => {
         storedCard: null,
         paidWith: { maskedPan: "42424242******42", paymentSystem: "visa" },
         returnedCents: 0,
+        failureCode: null,
       });
     });
   });

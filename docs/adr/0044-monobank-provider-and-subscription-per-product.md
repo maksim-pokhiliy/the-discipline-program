@@ -31,6 +31,8 @@ _Amended 2026-09-28._ W0 ships in two halves, because production has to receive 
 
 _Amended 2026-10-08._ The contract half landed as `20261008120000_storefront_billing_w0_contract`. Besides the drop it adds the CHECK on the price amount (the contract's bounds, 0 to 99 999 999 cents) and switches the user foreign keys of `Subscription` and `Transaction` to `RESTRICT`, so a hard delete of a user can never erase the money ledger; the admin user delete is a soft delete and never meets them.
 
+_Amended 2026-12-28._ The daily cron of "Consequences" is an hourly one (step 1.3a, D-29 point 1): `GET /api/cron/billing` of the platform app charges the periods that ended, repeats a declined charge once within the 48 hours of grace, writes the ends and asks Monobank about whatever stands unfinished.
+
 ## Consequences
 
 - **Positive:** the provider that can actually pay a Ukrainian FOP, at 1.3% instead of 15%; Denys's 4-week periods and per-product pricing map 1:1 onto the model and onto the provider; one gate in `authz/` serves the web and the unchanged App-Store app; the seam keeps an Apple IAP adapter (or any second acquirer) a bolt-on with no schema change; the fiscal switch costs nothing later.

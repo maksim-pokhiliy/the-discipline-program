@@ -10,6 +10,7 @@ export const MONOBANK_PATH = {
   invoiceRemove: "/api/merchant/invoice/remove",
   walletPayment: "/api/merchant/wallet/payment",
   walletCard: "/api/merchant/wallet/card",
+  statement: "/api/merchant/statement",
   publicKey: "/api/merchant/pubkey",
 } as const;
 
@@ -25,6 +26,8 @@ export const CCY_BY_CURRENCY: Record<Currency, number> = {
   [Currency.USD]: 840,
   [Currency.EUR]: 978,
 };
+
+const UNIX_SECONDS = /^\d+$/;
 
 const CURRENCY_BY_CCY = new Map(
   Object.values(Currency).map((currency): [number, Currency] => [
@@ -130,10 +133,15 @@ export const invoiceSchema = z.object({
   createdDate: monobankDateSchema,
   modifiedDate: monobankDateSchema,
   reference: optionalReplyText,
+  errCode: z.unknown(),
   walletData: z.preprocess(absentWhenEmpty, walletDataSchema.optional()),
   paymentInfo: z.preprocess(absentWhenEmpty, paymentInfoSchema.optional()),
   finalAmount: z.number().int().nonnegative().optional().catch(undefined),
   cancelList: cancelListSchema.optional().catch(undefined),
+});
+
+export const statementSchema = z.object({
+  list: z.array(z.object({ invoiceId: z.string().min(1), reference: optionalReplyText })),
 });
 
 const basketItemSchema = z
@@ -188,6 +196,12 @@ export const walletPaymentRequestSchema = z
 export type WalletPaymentRequest = z.infer<typeof walletPaymentRequestSchema>;
 
 export const invoiceStatusQuerySchema = z.object({ invoiceId: z.string().min(1) }).strict();
+
+const unixSecondsSchema = z.string().regex(UNIX_SECONDS);
+
+export const statementQuerySchema = z
+  .object({ from: unixSecondsSchema, to: unixSecondsSchema })
+  .strict();
 
 export const invoiceRemoveRequestSchema = z.object({ invoiceId: z.string().min(1) }).strict();
 

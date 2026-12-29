@@ -1,37 +1,22 @@
 import { type Purchase } from "@prisma/client";
 
-import { InternalServerError } from "@repo/errors";
-
 import { prisma } from "../../db/client";
 import { withMappedErrors } from "../../utils";
 
 import { reportBillingProblem } from "./billing-report";
-import {
-  isOutage,
-  readStatus,
-  type SettlementDeps,
-  type SettlementOutcome,
-  type SettlementTarget,
-  settleReading,
-  type StatusReading,
-} from "./payment-settlement";
-import { findPaymentOf } from "./purchase-claim";
-import { deliverPurchase } from "./purchase-delivery";
+import { readStatus, type SettlementDeps } from "./payment-settlement";
 import { readProductsInTheWay } from "./purchase-in-the-way";
+import {
+  askMonobank,
+  deliverPaid,
+  findWork,
+  settleAnswer,
+  type Work,
+  type WorkResult,
+} from "./purchase-work";
 import { readUnfinishedMessages, type UnfinishedMessage } from "./webhook-ledger";
 
 const MAX_PURCHASES = 5;
-
-type Work = { purchase: Purchase; told: UnfinishedMessage | undefined } & (
-  | { kind: "deliver" }
-  | { kind: "settle"; target: SettlementTarget }
-);
-
-type FailedRead = "FAILED" | "REJECTED" | "OUTAGE";
-
-type ReadAttempt = { kind: "READ"; reading: StatusReading } | { kind: FailedRead };
-
-type WorkOutcome = SettlementOutcome | FailedRead;
 
 const readUnappliedPurchases = async (
   userId: string,
@@ -54,57 +39,6 @@ const readUnappliedPurchases = async (
     }),
     "Purchase",
   );
-};
-
-const tellsOfRefund = ({ toldStatus, toldReturnedCents }: UnfinishedMessage): boolean =>
-  toldStatus === "REFUNDED" || toldReturnedCents > 0;
-
-const findToldMessage = (
-  { id, providerRef }: Purchase,
-  unfinished: UnfinishedMessage[],
-): UnfinishedMessage | undefined => {
-  const told = unfinished
-    .filter(
-      (invoice) =>
-        invoice.purchaseId === id && (providerRef === null || invoice.providerRef === providerRef),
-    )
-    .sort((one, other) => other.toldReturnedCents - one.toldReturnedCents);
-
-  return told.find(({ toldStatus }) => toldStatus === "REFUNDED") ?? told[0];
-};
-
-const findWork = async (
-  purchase: Purchase,
-  unfinished: UnfinishedMessage[],
-): Promise<Work | null> => {
-  const { id: purchaseId, stage, deliveredAt } = purchase;
-  const told = findToldMessage(purchase, unfinished);
-  const isUndelivered = stage === "PAID" && deliveredAt === null;
-  const isRefundTold = told !== undefined && tellsOfRefund(told);
-
-  const isDeliverable =
-    isUndelivered &&
-    !isRefundTold &&
-    (await withMappedErrors(findPaymentOf(prisma, purchase), "Payment")) !== null;
-
-  if (isDeliverable) {
-    return { kind: "deliver", purchase, told };
-  }
-
-  const providerRef = purchase.providerRef ?? told?.providerRef;
-
-  if (providerRef === undefined) {
-    return null;
-  }
-
-  const target: SettlementTarget = {
-    purchaseId,
-    providerRef,
-    toldStatus: told?.toldStatus ?? null,
-    toldReturnedCents: told?.toldReturnedCents ?? 0,
-  };
-
-  return { kind: "settle", purchase, told, target };
 };
 
 const urgencyOf = ({ purchase, told }: Work, askedProductId: string): number => {
@@ -138,57 +72,36 @@ const planWork = async (
   ].slice(0, MAX_PURCHASES);
 };
 
-const failedReadOf = (error: unknown): FailedRead => {
-  if (isOutage(error)) {
-    return "OUTAGE";
+const doWork = async (deps: SettlementDeps, work: Work): Promise<WorkResult> => {
+  if (work.kind === "deliver") {
+    return deliverPaid(deps, work.purchase);
   }
 
-  return error instanceof InternalServerError ? "REJECTED" : "FAILED";
+  const read = await askMonobank(() => readStatus(deps, work.target.providerRef));
+
+  return read.kind === "ANSWERED" ? settleAnswer(deps, work, read.answer) : read;
 };
 
-const reportFailure = (purchaseId: string, error: unknown): void =>
-  reportBillingProblem("billing.recovery.failed", { purchaseId }, error);
+const doReportedWork = async (deps: SettlementDeps, work: Work): Promise<WorkResult> => {
+  const result = await doWork(deps, work);
 
-const tryReadStatus = async (
-  deps: SettlementDeps,
-  { purchaseId, providerRef }: SettlementTarget,
-): Promise<ReadAttempt> => {
-  try {
-    return { kind: "READ", reading: await readStatus(deps, providerRef) };
-  } catch (error) {
-    reportFailure(purchaseId, error);
+  if (result.kind !== "SETTLED") {
+    const { id: purchaseId } = work.purchase;
 
-    return { kind: failedReadOf(error) };
+    reportBillingProblem("billing.recovery.failed", { purchaseId }, result.error);
   }
+
+  return result;
 };
 
-const doWork = async (deps: SettlementDeps, work: Work): Promise<WorkOutcome> => {
-  const { purchase } = work;
-
-  try {
-    if (work.kind === "deliver") {
-      await deliverPurchase(purchase.id, deps.now());
-
-      return "NOTHING_DUE";
-    }
-
-    const attempt = await tryReadStatus(deps, work.target);
-
-    return attempt.kind === "READ"
-      ? await settleReading(deps, purchase, work.target, attempt.reading)
-      : attempt.kind;
-  } catch (error) {
-    reportFailure(purchase.id, error);
-
-    return "FAILED";
-  }
-};
-
-const leavesPaymentUnsettled = ({ purchase, told }: Work, outcome: WorkOutcome): boolean =>
-  (outcome === "FAILED" || outcome === "OUTAGE") &&
+const leavesPaymentUnsettled = ({ purchase, told }: Work, { kind }: WorkResult): boolean =>
+  (kind === "FAILED" || kind === "UNREADABLE" || kind === "OUTAGE") &&
   purchase.stage !== "PAID" &&
   told?.toldStatus === "SUCCEEDED" &&
   told.toldReturnedCents < purchase.amountCents;
+
+const isJustApplied = (result: WorkResult): boolean =>
+  result.kind === "SETTLED" && result.outcome === "APPLIED";
 
 export const recoverUnappliedPurchases = async (
   deps: SettlementDeps,
@@ -200,13 +113,13 @@ export const recoverUnappliedPurchases = async (
   let isAskedPaymentProcessing = false;
 
   for (const work of await planWork(purchases, unfinished, askedProductId)) {
-    const outcome = await doWork(deps, work);
+    const result = await doReportedWork(deps, work);
 
     if (work.purchase.productId === askedProductId) {
-      isAskedPaymentProcessing ||= outcome === "APPLIED" || leavesPaymentUnsettled(work, outcome);
+      isAskedPaymentProcessing ||= isJustApplied(result) || leavesPaymentUnsettled(work, result);
     }
 
-    if (outcome === "OUTAGE") {
+    if (result.kind === "OUTAGE") {
       break;
     }
   }

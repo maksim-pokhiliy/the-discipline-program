@@ -1,4 +1,4 @@
-import { UnauthorizedError } from "@repo/errors";
+import { ConflictError, UnauthorizedError } from "@repo/errors";
 import { logger } from "@repo/shared";
 
 import type { PaymentPort, PurchaseState, SignedWebhook } from "../../infrastructure/payment";
@@ -12,6 +12,7 @@ import {
   settlePayment,
 } from "./payment-settlement";
 import { closeOpenPurchase } from "./purchase-claim";
+import { holdInvoice } from "./renewal-invoice";
 import {
   failWebhookEvent,
   finishWebhookEvent,
@@ -30,8 +31,38 @@ export type BillingWebhookApi = {
 
 type MessageError = Parameters<typeof finishWebhookEvent>[2];
 
+const isGenuine = async (payment: PaymentPort, webhook: SignedWebhook): Promise<boolean> => {
+  try {
+    return await payment.verifyWebhook(webhook);
+  } catch (error) {
+    throw toServerError(error);
+  }
+};
+
 const messageErrorOf = (outcome: SettlementOutcome): MessageError =>
   outcome === "UNKNOWN_PURCHASE" || outcome === "INVOICE_MISMATCH" ? outcome : null;
+
+const isInvoiceHeldElsewhere = (error: unknown): boolean =>
+  error instanceof ConflictError && error.details?.field === "providerRef";
+
+const holdToldInvoice = async (
+  { id: eventId, purchaseId, isRenewal }: RecordedWebhookEvent,
+  { providerRef }: PurchaseState,
+): Promise<void> => {
+  if (purchaseId === null || !isRenewal) {
+    return;
+  }
+
+  try {
+    await holdInvoice(purchaseId, providerRef);
+  } catch (error) {
+    if (!isInvoiceHeldElsewhere(error)) {
+      throw error;
+    }
+
+    logger.warn("billing.webhook.invoice_held_elsewhere", { eventId, purchaseId, providerRef });
+  }
+};
 
 const settleMessage = async (
   deps: SettlementDeps,
@@ -106,7 +137,7 @@ export const createBillingWebhookApi = ({
     const receivedAt = now();
     const payment = getPayment();
 
-    if (!(await payment.verifyWebhook(webhook))) {
+    if (!(await isGenuine(payment, webhook))) {
       throw new UnauthorizedError("The signature of the message is not valid");
     }
 
@@ -119,6 +150,8 @@ export const createBillingWebhookApi = ({
     }
 
     try {
+      await holdToldInvoice(event, state);
+
       const error = await workMessage({ payment, now }, event, state);
 
       await finishWebhookEvent(event.id, now(), error);

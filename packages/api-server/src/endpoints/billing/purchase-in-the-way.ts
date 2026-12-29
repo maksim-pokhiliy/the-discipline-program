@@ -55,6 +55,7 @@ export const readPurchasesInTheWay = async (
       userId,
       productId,
       stage: "CLAIMED",
+      kind: { not: "RENEWAL" },
       createdAt: { lte: new Date(now.getTime() - CLAIM_MS) },
     },
     data: { stage: "UNCONFIRMED" },

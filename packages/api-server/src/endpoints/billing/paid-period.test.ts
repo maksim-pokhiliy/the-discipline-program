@@ -110,7 +110,7 @@ const RENEWAL_ROWS: Row[] = [
     periodFrom(LONG_AFTER, { autoRenew: false }),
   ],
   ["one that renews itself", RENEWING, PERIOD_END, periodFrom(PERIOD_END, {})],
-  ["one that renews itself, long past its end", RENEWING, LONG_AFTER, periodFrom(PERIOD_END, {})],
+  ["one that renews itself, long past its end", RENEWING, LONG_AFTER, periodFrom(LONG_AFTER, {})],
   ["one in its grace", PAST_DUE, IN_GRACE, periodFrom(PERIOD_END, {})],
   ["one whose grace has passed", PAST_DUE, LONG_AFTER, periodFrom(LONG_AFTER, {})],
   [

@@ -1,26 +1,14 @@
-import {
-  type ProductPlan,
-  type Purchase,
-  type Subscription,
-  type Transaction,
-} from "@prisma/client";
+import { type Purchase, type Subscription, type Transaction } from "@prisma/client";
 
 import { InternalServerError } from "@repo/errors";
 
 import { type TxClient } from "../../db/tx";
 import type { PurchaseState } from "../../infrastructure/payment";
 import { findOrThrow } from "../../utils";
-import { linkEnrollment } from "../lms/plan-enrollment";
 
-import { isEndingLater } from "./paid-period";
+import { moveEnrollmentsToLaterCover } from "./enrollment-cover";
 import { findPaymentOf } from "./purchase-claim";
-import {
-  isSubscriptionOpen,
-  lockSubscription,
-  settleSubscription,
-  subscriptionStateSelect,
-  toSubscriptionState,
-} from "./subscription-now";
+import { lockSubscription, settleSubscription, toSubscriptionState } from "./subscription-now";
 import { applySubscriptionEvent } from "./subscription-state-machine";
 import { type PaidPeriod } from "./subscription-state-machine.types";
 
@@ -151,60 +139,6 @@ const moveLaterPayments = async (
       where: { id },
       data: { periodStart: toEarlier(periodStart), periodEnd: toEarlier(periodEnd) },
     });
-  }
-};
-
-type BoundPlan = Pick<ProductPlan, "planId" | "delivery">;
-
-const hasPlan = (plans: BoundPlan[], { planId, delivery }: BoundPlan): boolean =>
-  plans.some((plan) => plan.planId === planId && plan.delivery === delivery);
-
-const readCovers = (tx: TxClient, userId: string) =>
-  tx.subscription.findMany({
-    where: { userId },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: {
-      ...subscriptionStateSelect,
-      id: true,
-      product: { select: { plans: { select: { planId: true, delivery: true } } } },
-    },
-  });
-
-type Cover = Awaited<ReturnType<typeof readCovers>>[number];
-
-const moveEnrollmentsToLaterCover = async (
-  tx: TxClient,
-  { id: subscriptionId, userId }: Subscription,
-  now: Date,
-): Promise<void> => {
-  const enrollments = await tx.planEnrollment.findMany({
-    where: { athleteId: userId, subscriptionId, deletedAt: null },
-    select: { id: true, planId: true, copiedFromPlanId: true },
-  });
-  const subscriptions = await readCovers(tx, userId);
-  const refunded = subscriptions.find(({ id }) => id === subscriptionId);
-  const open = subscriptions.filter((subscription) => isSubscriptionOpen(subscription, now));
-
-  if (refunded === undefined) {
-    return;
-  }
-
-  for (const { id, planId, copiedFromPlanId } of enrollments) {
-    const bound: BoundPlan =
-      copiedFromPlanId === null
-        ? { planId, delivery: "JOIN" }
-        : { planId: copiedFromPlanId, delivery: "COPY" };
-    const latest: Cover = open
-      .filter(({ product }) => hasPlan(product.plans, bound))
-      .reduce(
-        (best, cover) =>
-          isEndingLater(toSubscriptionState(cover), toSubscriptionState(best)) ? cover : best,
-        refunded,
-      );
-
-    if (latest !== refunded) {
-      await linkEnrollment(tx, id, latest.id);
-    }
   }
 };
 

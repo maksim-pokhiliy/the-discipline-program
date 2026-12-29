@@ -48,6 +48,7 @@ const purchaseToDeliverSelect = {
   userId: true,
   productId: true,
   providerRef: true,
+  kind: true,
   autoRenew: true,
   deliveredAt: true,
   user: { select: { id: true, name: true, deletedAt: true } },

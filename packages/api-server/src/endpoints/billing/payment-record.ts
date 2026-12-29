@@ -1,4 +1,4 @@
-import { type Prisma, type Purchase, type Subscription } from "@prisma/client";
+import { type Purchase } from "@prisma/client";
 
 import { SubscriptionStatus } from "@repo/contracts/billing/subscription";
 import { periodSchema } from "@repo/contracts/common";
@@ -12,9 +12,10 @@ import type { PurchaseState } from "../../infrastructure/payment";
 import { findOrThrow } from "../../utils";
 
 import { reportBillingProblem, throwServerError } from "./billing-report";
-import { encryptCardToken } from "./card-token-cipher";
-import { type AppliedPayment, applyPayment } from "./paid-period";
+import { moveEnrollmentsToRenewed } from "./enrollment-cover";
+import { type AppliedPayment, applyPayment, type Payment } from "./paid-period";
 import { findDueRefund, readRefund, recordRefund, type RefundReading } from "./payment-refund";
+import { fillMissingCard, isBuyerDeleted, paidTermsOf } from "./payment-terms";
 import {
   findPaymentOf,
   lockAthletePurchases,
@@ -22,7 +23,6 @@ import {
   paymentKindOf,
 } from "./purchase-claim";
 import { lockSubscription, toSubscriptionState } from "./subscription-now";
-import { type SubscriptionState } from "./subscription-state-machine.types";
 import { readToldPaymentInstant } from "./webhook-ledger";
 
 export type RecordPaymentInput = {
@@ -45,6 +45,7 @@ type BoughtPeriod = { subscriptionId: string; isCardMissing: boolean } & Pick<
 type FirstSight = { hasPeriod: boolean; isCardMissing: boolean; isPeriodOver: boolean };
 
 type RecordedPayment = PaymentRecordOutcome & {
+  isRenewal: boolean;
   isCardMissing: boolean;
   isPeriodOver: boolean;
   refund: RefundReading["kind"];
@@ -62,35 +63,16 @@ const paymentInstantOf = async (
   return new Date(Math.min(now.getTime(), ...instants.map((date) => date.getTime())));
 };
 
-const encryptStoredCard = ({ storedCard }: PurchaseState, { userId, autoRenew }: Purchase) =>
-  autoRenew && storedCard?.status === "STORED"
-    ? encryptCardToken(storedCard.cardToken, userId)
-    : null;
+const toPayment = (
+  { kind, autoRenew, periodCount, periodUnit }: Purchase,
+  paidAt: Date,
+): Payment => {
+  const bought = { paidAt, period: periodSchema.parse({ periodCount, periodUnit }) };
 
-const paidTermsOf = (
-  purchase: Purchase,
-  before: Subscription | null,
-  next: SubscriptionState,
-  storedCardToken: string | null,
-): Pick<Prisma.SubscriptionUncheckedCreateInput, "provider" | "priceId" | "cardToken"> => {
-  const isRenewing = before !== null && before.status === "ACTIVE" && before.autoRenew;
-
-  if (isRenewing && !purchase.autoRenew && before.provider === "MONOBANK") {
-    return { provider: before.provider, priceId: before.priceId, cardToken: before.cardToken };
-  }
-
-  const keptCardToken = isRenewing ? before.cardToken : null;
-  const isCanceled = next.status === SubscriptionStatus.CANCELED;
-
-  return {
-    provider: "MONOBANK",
-    priceId: purchase.priceId,
-    cardToken: isCanceled ? null : (storedCardToken ?? keptCardToken),
-  };
+  return kind === "RENEWAL"
+    ? { kind: "renewal", ...bought }
+    : { kind: "purchase", autoRenew, ...bought };
 };
-
-const isBuyerDeleted = async (tx: TxClient, id: string): Promise<boolean> =>
-  (await tx.user.findUnique({ where: { id }, select: { id: true } })) === null;
 
 const buyPeriod = async (
   tx: TxClient,
@@ -98,19 +80,13 @@ const buyPeriod = async (
   state: PurchaseState,
   paidAt: Date,
 ): Promise<BoughtPeriod> => {
-  const { userId, productId, autoRenew, periodCount, periodUnit } = purchase;
+  const { userId, productId, autoRenew } = purchase;
   const before = await lockSubscription(tx, userId, productId);
   const { next, periodStart, periodEnd } = applyPayment(
     before === null ? null : toSubscriptionState(before),
-    {
-      kind: "purchase",
-      paidAt,
-      period: periodSchema.parse({ periodCount, periodUnit }),
-      autoRenew,
-    },
+    toPayment(purchase, paidAt),
   );
-  const terms = paidTermsOf(purchase, before, next, encryptStoredCard(state, purchase));
-  const paid = { ...next, ...terms };
+  const paid = { ...next, ...paidTermsOf(purchase, state, before, next), nextChargeAt: null };
   const row = (await isBuyerDeleted(tx, userId))
     ? { ...paid, autoRenew: false, cardToken: null }
     : paid;
@@ -135,10 +111,14 @@ const recordFirstSight = async (
 ): Promise<FirstSight> => {
   const { state, now } = input;
   const { providerRef } = state;
-  const { id, userId, amountCents, currency } = purchase;
+  const { id, userId, kind, amountCents, currency } = purchase;
   const paidAt = await paymentInstantOf(tx, input);
   const isReturned = readRefund(state).kind === "FULL";
   const bought = isReturned ? null : await buyPeriod(tx, purchase, state, paidAt);
+
+  if (bought !== null && kind === "RENEWAL") {
+    await moveEnrollmentsToRenewed(tx, bought.subscriptionId, now);
+  }
 
   await tx.transaction.create({
     data: {
@@ -160,7 +140,8 @@ const recordFirstSight = async (
     where: { id },
     data: {
       providerRef,
-      ...(isReturned ? { stage: "CLOSED", deliveredAt: now } : { stage: "PAID" }),
+      stage: isReturned ? "CLOSED" : "PAID",
+      ...(isReturned || kind === "RENEWAL" ? { deliveredAt: now } : {}),
     },
   });
 
@@ -169,39 +150,6 @@ const recordFirstSight = async (
     isCardMissing: bought?.isCardMissing ?? false,
     isPeriodOver: bought !== null && bought.periodEnd <= now,
   };
-};
-
-const fillMissingCard = async (
-  tx: TxClient,
-  purchase: Purchase,
-  state: PurchaseState,
-): Promise<void> => {
-  const cardToken = encryptStoredCard(state, purchase);
-
-  if (cardToken === null || readRefund(state).kind === "FULL") {
-    return;
-  }
-
-  const { userId, productId } = purchase;
-
-  if (await isBuyerDeleted(tx, userId)) {
-    return;
-  }
-
-  const latestPayment = await tx.transaction.findFirst({
-    where: { subscription: { userId, productId }, kind: { not: "REFUND" } },
-    orderBy: [{ paidAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
-    select: { providerTxId: true },
-  });
-
-  if (latestPayment?.providerTxId !== state.providerRef) {
-    return;
-  }
-
-  await tx.subscription.updateMany({
-    where: { userId, productId, status: "ACTIVE", autoRenew: true, cardToken: null },
-    data: { cardToken },
-  });
 };
 
 const recordInTx = async (tx: TxClient, input: RecordPaymentInput): Promise<RecordedPayment> => {
@@ -240,6 +188,7 @@ const recordInTx = async (tx: TxClient, input: RecordPaymentInput): Promise<Reco
     ...written,
     hasPeriod: written.hasPeriod && readRefund(state).kind !== "FULL",
     isNew,
+    isRenewal: purchase.kind === "RENEWAL",
     productId,
     refund: refund?.kind ?? "NONE",
   };
@@ -247,10 +196,13 @@ const recordInTx = async (tx: TxClient, input: RecordPaymentInput): Promise<Reco
 
 const logRecorded = (
   purchaseId: string,
-  { isNew, hasPeriod, isCardMissing, isPeriodOver, productId, refund }: RecordedPayment,
+  { isNew, isRenewal, hasPeriod, isCardMissing, isPeriodOver, productId, refund }: RecordedPayment,
 ): void => {
   if (isNew && hasPeriod) {
-    logger.info("billing.payment.applied", { purchaseId, productId });
+    logger.info(isRenewal ? "billing.renewal.paid" : "billing.payment.applied", {
+      purchaseId,
+      productId,
+    });
   }
 
   if (isPeriodOver) {

@@ -1,7 +1,7 @@
 # Vercel config duplication
 
 `apps/admin/vercel.json`, `apps/marketing/vercel.json` and `apps/platform/vercel.json` share one
-block and diverge in exactly two documented places.
+block and diverge in exactly two keys, `crons` and `redirects`.
 
 **Shared, and identical byte for byte in all three:** the five security headers
 (`Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy`, `X-XSS-Protection`,
@@ -10,11 +10,12 @@ block and diverge in exactly two documented places.
 
 **Per-app, and deliberately not shared:**
 
-| App       | Extra key   | What it is                                                           |
-| --------- | ----------- | -------------------------------------------------------------------- |
-| admin     | `crons`     | the nightly retention sweep, `/api/cron/retention` at `0 3 * * *`    |
-| platform  | `redirects` | the apex rule: everything except `/api/v1` goes to `www` (see below) |
-| marketing | --          | the shared block only                                                |
+| App       | Extra key   | What it is                                                                                      |
+| --------- | ----------- | ----------------------------------------------------------------------------------------------- |
+| admin     | `crons`     | the nightly retention sweep, `/api/cron/retention` at `0 3 * * *`                               |
+| platform  | `crons`     | the hourly billing run, `/api/cron/billing` at `0 * * * *` (`docs/DEPLOY.md`, "The hourly run") |
+| platform  | `redirects` | the apex rule: everything except `/api/v1` goes to `www` (see below)                            |
+| marketing | --          | the shared block only                                                                           |
 
 ## Why three copies, not one shared file?
 
@@ -49,8 +50,8 @@ All three diffs should output nothing. The recipe assumes `jq`; without it,
 node -e 'const s=p=>{const c=require(`./apps/${p}/vercel.json`);delete c.crons;delete c.redirects;return JSON.stringify(c)};const a=s("admin"),m=s("marketing"),p=s("platform");console.log(a===m&&m===p?"in sync":"DRIFTED")'
 ```
 
-A plain `diff` of two whole files is **not** the check any more: admin carries `crons` and platform
-carries `redirects`, so a whole-file diff is expected to be non-empty and tells you nothing.
+A plain `diff` of two whole files is **not** the check any more: admin and platform carry `crons` of
+their own and platform carries `redirects`, so a whole-file diff is expected to be non-empty and tells you nothing.
 
 `apps/platform/src/__tests__/vercel-config.test.ts` asserts the same invariant in CI, and asserts
 more than the recipe does: it reads all three files, compares the shared block after removing the
