@@ -29,3 +29,25 @@ Ratified: one branch, 15 tasks, one additive migration (an enum value and three 
 Ruled by the planner: the statement's "no" counts after 24 hours (SB-163); no limit in time on the access while the run stands still (SB-161); `DELETE wallet/card` is not called (SB-38 stays open); a shared bearer check in `packages/api-routes` (SB-162); one expected date of a 1.1a test follows R7.
 
 The stages are run by the planner: an executor agent cannot start agents of its own in this environment.
+
+## Built and reviewed, 2026-12-29
+
+- **What stands.** PR #521, branch `claude/billing-renewals`, verified at `6f50033c`. The contract and the spec tests came before the code, and no code agent touched them.
+- **The first review** found no double charge in ordinary runs, but one record that Monobank always answered with an error stopped the charges of everybody. It also found invoice ids that a message told and we threw away, and a cancel after the grace that was lost.
+- **The second review**, by agents that had not seen the first, found nothing critical or high. Its worst case: a message more than a day late told of a charge that was already given up, and a second charge followed. Closed, except where the second charge was already made.
+- **The planner's own check at `6f50033c`:** 5,248 api-server tests and 3,762 in the other projects, types, lint, boundaries, format, the platform build, the migration on a filled database, and over HTTP against the local Monobank: buy, renew, decline, repeat, end of the grace, an archived program, a charge without an answer.
+- **Left over:** SB-160 to SB-168. The email side and the athlete's own repeat are 1.3b.
+
+## The handoff, 2026-12-29
+
+First with the local Monobank, then in Monobank's test mode through the tunnel.
+
+- [ ] A renewal starts where the old period ended, and a second run charges nothing
+- [ ] A decline keeps the program open for 48 hours; a paid repeat makes the subscription active again
+- [ ] Two declines close the program at the end of the grace
+- [ ] An archived program is not charged
+- [ ] A charge that was taken without an answer is found, and nothing is charged twice
+- [ ] Test mode: a real charge of the stored card
+- [ ] Test mode: a refund told while the tunnel was down is found by the run
+
+**Waits for his word:** the merge of #521, which applies the migration to production; points 4 to 7 of D-29. **For the release:** `CRON_SECRET` on the platform project before the deployment, then the log of the first hourly call; no rollback of the code after the first attempt to charge (`docs/DEPLOY.md`).

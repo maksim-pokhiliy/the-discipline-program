@@ -1153,3 +1153,10 @@ The owner asked for the next step in the same session, on top of #512, with the 
 - Split in two: the money first, then the emails and the athlete's own repeat. His answers are in `step-1.3-gate.md`.
 - He asked what happens when a coach raises a price or closes a program for good. Neither had a rule. D-29 gives both from the states that exist (deleted, archived, unbound), without a new field; the move of present subscribers to a new price is SB-160 for 3.1.
 - Terms of a renewal come from the purchase and not from the price row, because the admin still edits that row in place (SB-16).
+
+## 2026-12-29 — 1.3a: built, reviewed twice, handed over (claude)
+
+- PR #521. Spec first: the contract, then the tests by three authors who saw no code, then the code by five implementers.
+- 63 rulings, 25 of them after the two reviews. Review one: 46 candidates and 9 breakages, no refuters because every act-on finding came with a reproduction. Review two: 50 candidates, 18 reported, 4 breakages, 100 mutants of which 31 survived; the ones that change behaviour have tests now.
+- The largest lesson: a list that stops at the first outage lets one bad record stop everybody. Old records are now asked last and stop nothing.
+- Kept out on purpose: SB-164 to SB-168.
