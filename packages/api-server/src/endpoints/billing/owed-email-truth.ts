@@ -3,7 +3,7 @@ import { type BillingEmail, type Prisma } from "@prisma/client";
 import { SubscriptionStatus } from "@repo/contracts/billing/subscription";
 
 import { eventKeyOf } from "./owed-email";
-import { type OwedContent, readOwedContent } from "./owed-email-facts";
+import { type CanceledFacts, type OwedContent, readOwedContent } from "./owed-email-facts";
 import { before } from "./reconciliation-lists";
 import { settleSubscription, toSubscriptionState } from "./subscription-now";
 
@@ -22,6 +22,9 @@ type EmailVerdict =
   | { kind: "LAPSED" }
   | { kind: "GIVEN_UP"; failureCode: string };
 
+const isEndStillAsTold = ({ accessEndsAt, isAccessOver }: CanceledFacts, now: Date): boolean =>
+  isAccessOver || accessEndsAt > now;
+
 const isStillTrue = (
   { kind, facts }: OwedContent,
   { eventKey, subscription }: ClaimedEmail,
@@ -29,14 +32,12 @@ const isStillTrue = (
 ): boolean => {
   const state = settleSubscription(toSubscriptionState(subscription), now);
   const { status, autoRenew, currentPeriodEnd: periodEnd, graceEndsAt, canceledAt } = state;
+  const isRenewing = autoRenew && canceledAt === null;
 
   switch (kind) {
     case "ACTIVE":
     case "RENEWED":
-      return (
-        periodEnd >= facts.accessEndsAt &&
-        (facts.nextChargeAt === null || (autoRenew && canceledAt === null))
-      );
+      return periodEnd >= facts.accessEndsAt && isRenewing === (facts.nextChargeAt !== null);
     case "CHARGE_FAILED":
     case "LAST_DAY":
       return (
@@ -47,7 +48,11 @@ const isStillTrue = (
     case "CLOSED":
       return status === SubscriptionStatus.EXPIRED;
     case "CANCELED":
-      return canceledAt !== null && eventKey === eventKeyOf(subscription.id, { kind, periodEnd });
+      return (
+        canceledAt !== null &&
+        isEndStillAsTold(facts, now) &&
+        eventKey === eventKeyOf(subscription.id, { kind, periodEnd })
+      );
     case "ENDS_SOON":
       return (
         status === SubscriptionStatus.ACTIVE &&
@@ -55,7 +60,11 @@ const isStillTrue = (
         eventKey === eventKeyOf(subscription.id, { kind, periodEnd })
       );
     case "PROGRAM_CLOSED":
-      return !autoRenew && eventKey === eventKeyOf(subscription.id, { kind, periodEnd });
+      return (
+        !autoRenew &&
+        isEndStillAsTold(facts, now) &&
+        eventKey === eventKeyOf(subscription.id, { kind, periodEnd })
+      );
   }
 };
 
