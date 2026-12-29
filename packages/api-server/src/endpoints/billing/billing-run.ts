@@ -8,6 +8,7 @@ import type { PaymentPort } from "../../infrastructure/payment";
 import { withMappedErrors } from "../../utils";
 
 import { failureCodeOf, reportBillingProblem } from "./billing-report";
+import { type RenewalObstacle } from "./charge-call";
 import { type SendBillingEmail } from "./email-sender-lazy";
 import { type SettlementDeps } from "./payment-settlement";
 import {
@@ -17,12 +18,7 @@ import {
   type RunBudget,
   type RunStop,
 } from "./reconciliation";
-import {
-  attemptRenewal,
-  type RenewalAttempt,
-  type RenewalObstacle,
-  type RenewalOutcome,
-} from "./renewal";
+import { attemptRenewal, type RenewalAttempt, type RenewalOutcome } from "./renewal";
 import { putOff, SOON_MS } from "./renewal-claim";
 import { chargeDueWhere } from "./renewal-rules";
 import { endDueSubscriptions, stopDeletedAthletes } from "./subscription-end";

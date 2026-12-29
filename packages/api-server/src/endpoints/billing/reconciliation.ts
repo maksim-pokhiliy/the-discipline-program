@@ -7,6 +7,7 @@ import { MS_PER_DAY } from "../../utils/date-helpers";
 
 import { failureCodeOf, reportBillingProblem } from "./billing-report";
 import { findChargeInStatement } from "./charge-question";
+import { endConfirmation } from "./confirmation-page";
 import { readStatus, type SettlementDeps } from "./payment-settlement";
 import { movePurchase } from "./purchase-claim";
 import {
@@ -31,6 +32,7 @@ import {
 } from "./reconciliation-lists";
 import { holdInvoice } from "./renewal-invoice";
 import { closeUnfoundCharge, isChargeAwaited, leaveChargeToPerson } from "./renewal-outcome";
+import { isConfirmationOver } from "./renewal-rules";
 import {
   finishEventsOfPurchase,
   finishUnknownEvents,
@@ -97,7 +99,17 @@ const settleByStatement = async (
   return work?.kind === "settle" ? settleByStatus(deps, work) : NOTHING_DUE;
 };
 
+const askAboutPageOver = async (deps: SettlementDeps, page: Purchase): Promise<Answer> => {
+  const end = await endConfirmation(deps, page);
+
+  return "error" in end ? end : NOTHING_DUE;
+};
+
 const askAbout = async (deps: SettlementDeps, record: Purchase): Promise<Answer> => {
+  if (isConfirmationOver(record, deps.now())) {
+    return askAboutPageOver(deps, record);
+  }
+
   const unfinished = await readUnfinishedMessages(record.userId);
   const work = await findWork(record, unfinished);
 

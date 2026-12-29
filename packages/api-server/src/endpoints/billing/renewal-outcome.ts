@@ -7,7 +7,7 @@ import { type TxClient } from "../../db/tx";
 import { withMappedErrors } from "../../utils";
 
 import { type BankRejection, reportBillingProblem } from "./billing-report";
-import { chargeVerdictOf, NO_CODE } from "./charge-verdict";
+import { CHALLENGE, CHALLENGE_OVER, chargeVerdictOf, NO_CODE } from "./charge-verdict";
 import { putOff, SOON_MS } from "./renewal-claim";
 import { declineCharge } from "./renewal-decline";
 import { NO_ANSWER, NOT_FOUND } from "./renewal-invoice";
@@ -23,13 +23,13 @@ export const isChargeAwaited = (stage: PurchaseStage): boolean =>
 const closeNotByCard = async (
   { id: purchaseId, userId }: ChargeRecord,
   failureCode: string,
-  writeRow?: (tx: TxClient) => Promise<unknown>,
+  writeRowOfRun?: (tx: TxClient) => Promise<unknown>,
 ): Promise<boolean> => {
   const isMoved = await writeUnderLock(userId, async (tx) => {
     const charge = await moveCharge(tx, purchaseId, { stage: "CLOSED", failureCode });
 
-    if (charge !== null) {
-      await writeRow?.(tx);
+    if (charge !== null && charge.startedBy !== "ATHLETE") {
+      await writeRowOfRun?.(tx);
     }
 
     return charge !== null;
@@ -74,6 +74,16 @@ export const settleFailedCharge = (
   failureCode === null || chargeVerdictOf(failureCode) === "DECLINED"
     ? declineCharge(charge, failureCode ?? NO_CODE, now)
     : closeNotByCard(charge, failureCode);
+
+export const closeLatePage = async ({ id }: Pick<ChargeRecord, "id">): Promise<void> => {
+  await withMappedErrors(
+    prisma.purchase.updateMany({
+      where: { id, stage: "CLOSED", failureCode: CHALLENGE },
+      data: { failureCode: CHALLENGE_OVER },
+    }),
+    "Purchase",
+  );
+};
 
 const giveUpOnAnswer = async (
   { id: purchaseId, userId, providerRef }: AskedCharge,

@@ -1,6 +1,9 @@
+import { type Purchase } from "@prisma/client";
+
 import { BadGatewayError, PaymentProcessingError } from "@repo/errors";
 
 import { reportBillingProblem } from "./billing-report";
+import { endConfirmation } from "./confirmation-page";
 import { applyInvoiceState, isOutage, type SettlementDeps } from "./payment-settlement";
 import { closeOpenPurchase } from "./purchase-claim";
 import { type OpenPurchase } from "./purchase-in-the-way";
@@ -105,4 +108,23 @@ export const settlePages = async (
   }
 
   return { isSamePayable, problems };
+};
+
+export const settleConfirmations = async (
+  deps: SettlementDeps,
+  pages: Purchase[],
+): Promise<void> => {
+  for (const page of pages) {
+    const end = await endConfirmation(deps, page);
+
+    if ("error" in end) {
+      reportBillingProblem("billing.recovery.failed", { purchaseId: page.id }, end.error);
+
+      throw end.error;
+    }
+
+    if (end.kind !== "OVER") {
+      throw new PaymentProcessingError();
+    }
+  }
 };

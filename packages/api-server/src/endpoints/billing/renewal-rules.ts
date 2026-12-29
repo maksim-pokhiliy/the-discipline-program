@@ -2,9 +2,21 @@ import {
   type PlanEnrollment,
   type Prisma,
   type Product,
+  type Purchase,
   type Subscription,
   type TrainingPlan,
 } from "@prisma/client";
+
+import { MS_PER_DAY } from "../../utils/date-helpers";
+
+import { CHALLENGE } from "./charge-verdict";
+
+const LATE_PAGE_LIFE_MS = 3 * MS_PER_DAY;
+
+export const CLAIMED_CHARGE = {
+  kind: "RENEWAL",
+  stage: "CLAIMED",
+} satisfies Prisma.PurchaseWhereInput;
 
 type ChargeableRow = Pick<
   Subscription,
@@ -47,6 +59,25 @@ export const chargeDueWhere = (now: Date): Prisma.SubscriptionWhereInput => ({
     },
     { OR: [{ nextChargeAt: null }, { nextChargeAt: { lte: now } }] },
   ],
+});
+
+export const holdingChargeWhere = (now: Date): Prisma.PurchaseWhereInput => ({
+  ...CLAIMED_CHARGE,
+  NOT: { pageUrl: { not: null }, expiresAt: { lte: now } },
+});
+
+export const isConfirmationOver = (
+  { kind, stage, pageUrl, expiresAt }: Pick<Purchase, "kind" | "stage" | "pageUrl" | "expiresAt">,
+  now: Date,
+): boolean => kind === "RENEWAL" && stage === "CLAIMED" && pageUrl !== null && expiresAt <= now;
+
+export const latePageWhere = (now: Date): Prisma.PurchaseWhereInput => ({
+  kind: "RENEWAL",
+  stage: "CLOSED",
+  failureCode: CHALLENGE,
+  providerRef: { not: null },
+  deliveredAt: null,
+  createdAt: { gt: new Date(now.getTime() - LATE_PAGE_LIFE_MS) },
 });
 
 const isGone = ({ plan, enrollment }: GivenProgram): boolean =>

@@ -1,4 +1,4 @@
-import { type Prisma, type Subscription } from "@prisma/client";
+import { type Prisma, type Purchase, type Subscription } from "@prisma/client";
 
 import { InternalServerError } from "@repo/errors";
 
@@ -24,8 +24,7 @@ import {
   readRenewed,
   type RenewedPurchase,
 } from "./renewal-reads";
-import { isChargeDue, isClosedForGood } from "./renewal-rules";
-import { hasClaimedCharge } from "./subscription-end";
+import { CLAIMED_CHARGE, isChargeDue, isClosedForGood, isConfirmationOver } from "./renewal-rules";
 import { lockSubscription, settleSubscription, toSubscriptionState } from "./subscription-now";
 
 const CHARGE_LIFE_MS = MS_PER_DAY;
@@ -39,6 +38,7 @@ export type NotCharged = "NOT_DUE" | "CLOSED_FOR_GOOD" | "ATHLETE_DELETED" | "IN
 export type RenewalClaim =
   | { kind: "claimed"; purchase: ClaimedPurchase; encryptedCard: string }
   | { kind: "card-missing"; lastPurchase: RenewedPurchase | null }
+  | { kind: "page-over"; page: Purchase }
   | { kind: "not-charged"; reason: NotCharged };
 
 type ClaimInput = { userId: string; productId: string; now: Date };
@@ -80,6 +80,27 @@ const stopRenewal = async (tx: TxClient, subscription: Subscription, now: Date):
     data: { ...settleSubscription(stopped, now), cardToken: null, nextChargeAt: null },
   });
   await moveEnrollmentsToLaterCover(tx, subscription, now);
+};
+
+const yieldTo = async (
+  tx: TxClient,
+  { id }: Subscription,
+  inTheWay: Purchase[],
+  now: Date,
+): Promise<ClaimResult | null> => {
+  const holding = inTheWay.filter((purchase) => !isConfirmationOver(purchase, now));
+
+  if (holding.length > 0) {
+    if (holding.some(({ startedBy }) => startedBy !== "ATHLETE")) {
+      await putOff(tx, { id }, now, SOON_MS);
+    }
+
+    return notCharged("IN_THE_WAY");
+  }
+
+  const [page] = inTheWay;
+
+  return page === undefined ? null : { claim: { kind: "page-over", page }, hold: null };
 };
 
 const claimCharge = async (
@@ -140,10 +161,11 @@ const claimInTx = async (
     return notCharged("NOT_DUE");
   }
 
-  if (await hasClaimedCharge(tx, subscription)) {
-    await putOff(tx, { id: subscription.id }, now, SOON_MS);
+  const claimed = await tx.purchase.findMany({ where: { ...CLAIMED_CHARGE, userId, productId } });
+  const behindCharge = await yieldTo(tx, subscription, claimed, now);
 
-    return notCharged("IN_THE_WAY");
+  if (behindCharge !== null) {
+    return behindCharge;
   }
 
   const { isAthleteDeleted, product, plans, programs } = await readRenewed(tx, subscription);
@@ -162,13 +184,10 @@ const claimInTx = async (
 
   const inTheWay = await readPurchasesInTheWay(tx, userId, productId, plans, now);
 
-  if (inTheWay.length > 0) {
-    await putOff(tx, { id: subscription.id }, now, SOON_MS);
-
-    return notCharged("IN_THE_WAY");
-  }
-
-  return claimCharge(tx, subscription, product.title, now);
+  return (
+    (await yieldTo(tx, subscription, inTheWay, now)) ??
+    claimCharge(tx, subscription, product.title, now)
+  );
 };
 
 export const claimRenewal = async (input: ClaimInput): Promise<RenewalClaim> => {

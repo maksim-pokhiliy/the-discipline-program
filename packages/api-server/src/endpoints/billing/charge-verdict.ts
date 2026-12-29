@@ -9,8 +9,13 @@ const BUYER_CODES = [1014, 8001, 8002];
 
 export const NO_CODE = "NO_CODE";
 export const CHALLENGE = "CHALLENGE";
+export const CHALLENGE_OVER = "CHALLENGE_OVER";
 
-const DECLINED_WITHOUT_A_BANK_CODE: ReadonlySet<string> = new Set([NO_CODE, CHALLENGE]);
+const DECLINED_WITHOUT_A_BANK_CODE: ReadonlySet<string> = new Set([
+  NO_CODE,
+  CHALLENGE,
+  CHALLENGE_OVER,
+]);
 
 const DECLINE_CODES: ReadonlySet<string> = new Set([...ISSUER_CODES, ...BUYER_CODES].map(String));
 

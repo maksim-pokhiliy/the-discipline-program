@@ -6,6 +6,7 @@ import { MS_PER_DAY } from "../../utils/date-helpers";
 
 import { EXPIRY_MARGIN_MS } from "./purchase-invoice";
 import { MISMATCH } from "./purchase-mismatch";
+import { CLAIMED_CHARGE, latePageWhere } from "./renewal-rules";
 
 const CHARGE_ASKED_AFTER_MS = 5 * 60_000;
 const ASKED_AGAIN_AFTER_MS = 23 * 60 * 60_000;
@@ -34,11 +35,8 @@ const unsettledWhere = (now: Date): Prisma.PurchaseWhereInput => ({
     { stage: "PAID", deliveredAt: null },
     { webhookEvents: { some: { processedAt: null } } },
     { stage: "OPEN", expiresAt: { lte: before(now, EXPIRY_MARGIN_MS) } },
-    {
-      stage: "CLAIMED",
-      kind: "RENEWAL",
-      createdAt: { lte: before(now, CHARGE_ASKED_AFTER_MS) },
-    },
+    { ...CLAIMED_CHARGE, createdAt: { lte: before(now, CHARGE_ASKED_AFTER_MS) } },
+    latePageWhere(now),
     {
       stage: "UNCONFIRMED",
       createdAt: { gt: before(now, DOUBT_LIFE_MS) },
@@ -67,7 +65,7 @@ export const questionsWhere = (now: Date): Prisma.PurchaseWhereInput => ({
     {
       OR: [
         { createdAt: { gt: before(now, MS_PER_DAY) } },
-        { stage: "CLAIMED", kind: "RENEWAL" },
+        CLAIMED_CHARGE,
         { stage: "OPEN" },
         notAskedLately(now),
       ],

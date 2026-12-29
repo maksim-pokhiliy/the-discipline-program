@@ -48,9 +48,15 @@ type PurchaseTerms = Pick<Purchase, (typeof TERM_FIELDS)[number]>;
 export type ClaimedPurchase = Pick<Purchase, "id" | "userId" | "expiresAt"> &
   PurchaseTerms & { productTitle: string };
 
+type PagesInTheWay = {
+  confirmations: Purchase[];
+  same: OpenPurchase | null;
+  different: OpenPurchase[];
+};
+
 export type ClaimOutcome = { alreadyPaid: AlreadyPaidPlan[] } & (
   | { kind: "claimed"; purchase: ClaimedPurchase }
-  | { kind: "open-in-the-way"; same: OpenPurchase | null; different: OpenPurchase[] }
+  | ({ kind: "open-in-the-way" } & PagesInTheWay)
 );
 
 const priceToBuySelect = {
@@ -125,27 +131,26 @@ export const decideSale = (
   }
 };
 
-const splitOpenInTheWay = (
-  inTheWay: Purchase[],
-  terms: PurchaseTerms,
-): { same: OpenPurchase | null; different: OpenPurchase[] } => {
-  const claimed = inTheWay.filter(({ stage }) => stage === "CLAIMED");
+const splitInTheWay = (inTheWay: Purchase[], terms: PurchaseTerms): PagesInTheWay => {
+  const charges = inTheWay.filter(({ kind, stage }) => stage === "CLAIMED" && kind === "RENEWAL");
+  const open = inTheWay.filter(({ stage }) => stage === "OPEN");
 
-  if (claimed.some(({ kind }) => kind === "RENEWAL")) {
+  if (charges.some(({ pageUrl }) => pageUrl === null)) {
     throw new PaymentProcessingError();
   }
 
-  if (claimed.length > 0) {
+  if (charges.length + open.length < inTheWay.length) {
     throw new PurchaseInProgressError();
   }
 
-  const same = inTheWay.find((purchase) =>
+  const same = open.find((purchase) =>
     TERM_FIELDS.every((field) => purchase[field] === terms[field]),
   );
 
   return {
+    confirmations: charges,
     same: same === undefined ? null : toOpenPurchase(same),
-    different: inTheWay.filter((purchase) => purchase !== same).map(toOpenPurchase),
+    different: open.filter((purchase) => purchase !== same).map(toOpenPurchase),
   };
 };
 
@@ -203,7 +208,7 @@ const claimInTx = async (
   const inTheWay = await readPurchasesInTheWay(tx, userId, productId, product.plans, decidedAt);
 
   if (inTheWay.length > 0) {
-    return { kind: "open-in-the-way", alreadyPaid, ...splitOpenInTheWay(inTheWay, terms) };
+    return { kind: "open-in-the-way", alreadyPaid, ...splitInTheWay(inTheWay, terms) };
   }
 
   const purchase = await insertClaim(tx, userId, terms, decidedAt, PAGE_LIFE_MS);
