@@ -1,6 +1,7 @@
 import { type ProductPlan, type Subscription } from "@prisma/client";
 
 import { type TxClient } from "../../db/tx";
+import { findOrThrow } from "../../utils";
 import { findPersonalCopy, linkEnrollment } from "../lms/plan-enrollment";
 
 import { isEndingLater } from "./paid-period";
@@ -66,9 +67,17 @@ export const moveEnrollmentsToLaterCover = async (
 
 export const moveEnrollmentsToRenewed = async (
   tx: TxClient,
-  { id: subscriptionId, userId, productId }: Pick<Subscription, "id" | "userId" | "productId">,
+  subscriptionId: string,
   now: Date,
 ): Promise<void> => {
+  const { userId, productId, ...row } = await findOrThrow(
+    tx.subscription.findUnique({
+      where: { id: subscriptionId },
+      select: { ...subscriptionStateSelect, userId: true, productId: true },
+    }),
+    "Subscription",
+  );
+  const renewed = toSubscriptionState(row);
   const plans = await tx.productPlan.findMany({
     where: { productId },
     select: { planId: true, delivery: true },
@@ -92,7 +101,11 @@ export const moveEnrollmentsToRenewed = async (
       }));
     const linked = enrollment?.subscription ?? null;
 
-    if (enrollment !== null && linked !== null && !isSubscriptionOpen(linked, now)) {
+    const isOutlasted =
+      linked !== null &&
+      (!isSubscriptionOpen(linked, now) || isEndingLater(renewed, toSubscriptionState(linked)));
+
+    if (enrollment !== null && isOutlasted) {
       await linkEnrollment(tx, enrollment.id, subscriptionId);
     }
   }

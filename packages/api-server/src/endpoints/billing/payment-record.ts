@@ -111,13 +111,13 @@ const recordFirstSight = async (
 ): Promise<FirstSight> => {
   const { state, now } = input;
   const { providerRef } = state;
-  const { id, userId, productId, kind, amountCents, currency } = purchase;
+  const { id, userId, kind, amountCents, currency } = purchase;
   const paidAt = await paymentInstantOf(tx, input);
   const isReturned = readRefund(state).kind === "FULL";
   const bought = isReturned ? null : await buyPeriod(tx, purchase, state, paidAt);
 
   if (bought !== null && kind === "RENEWAL") {
-    await moveEnrollmentsToRenewed(tx, { id: bought.subscriptionId, userId, productId }, now);
+    await moveEnrollmentsToRenewed(tx, bought.subscriptionId, now);
   }
 
   await tx.transaction.create({

@@ -22,17 +22,15 @@ import {
   type NotCharged,
   putOff,
   type RenewalClaim,
-  SOON_MS,
 } from "./renewal-claim";
+import { holdInvoice } from "./renewal-invoice";
 import {
   type ChargeEnd,
   chargeEndOf,
   closeUntakenCharge,
   declineChallengedCharge,
   declineWithoutCard,
-  holdInvoice,
   noteRefusedCharge,
-  type UntakenCode,
 } from "./renewal-outcome";
 import { chargeDueWhere } from "./renewal-rules";
 
@@ -95,26 +93,8 @@ const obstacleOf = (unanswered: Unanswered | null): "OUTAGE" | "REFUSED" | null 
 const isInvalidRequest = (error: unknown): boolean =>
   error instanceof InternalServerError && error.details?.issues !== undefined;
 
-const closeRefusedAccess = async (
-  { now }: SettlementDeps,
-  purchase: ClaimedPurchase,
-  code: UntakenCode,
-): Promise<void> => {
-  if (await closeUntakenCharge(purchase, code)) {
-    const { userId, productId } = purchase;
-    const closedAt = now();
-
-    await putOff(
-      prisma,
-      { userId, productId, status: "PAST_DUE", autoRenew: true, graceEndsAt: { gt: closedAt } },
-      closedAt,
-      SOON_MS,
-    );
-  }
-};
-
 const settleFailedCall = async (
-  deps: SettlementDeps,
+  { now }: SettlementDeps,
   purchase: ClaimedPurchase,
   error: unknown,
 ): Promise<RenewalObstacle> => {
@@ -122,7 +102,7 @@ const settleFailedCall = async (
   const accessCode = rejection === null ? undefined : CODE_OF_ACCESS_REFUSAL.get(rejection.status);
 
   if (accessCode !== undefined) {
-    await closeRefusedAccess(deps, purchase, accessCode);
+    await closeUntakenCharge(purchase, accessCode, now);
 
     return "REFUSED";
   }
@@ -134,7 +114,7 @@ const settleFailedCall = async (
   }
 
   if (isInvalidRequest(error)) {
-    await closeUntakenCharge(purchase, "REQUEST_INVALID");
+    await closeUntakenCharge(purchase, "REQUEST_INVALID", now);
 
     return "REJECTED";
   }
@@ -186,7 +166,7 @@ const callAndSettle = async (
   const cardToken = decryptCard(claim);
 
   if (cardToken === null) {
-    await closeUntakenCharge(purchase, "CARD_UNREADABLE");
+    await closeUntakenCharge(purchase, "CARD_UNREADABLE", deps.now);
 
     return "REJECTED";
   }

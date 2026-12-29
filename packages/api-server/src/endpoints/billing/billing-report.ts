@@ -31,10 +31,18 @@ export const isAccessRefused = (error: unknown): boolean => {
   return rejection !== null && CODE_OF_ACCESS_REFUSAL.has(rejection.status);
 };
 
+const FIELDS_OF_THE_BANK = ["errText", "errCode"];
+
+const withoutBankWords = (error: unknown): unknown =>
+  error instanceof AppError &&
+  FIELDS_OF_THE_BANK.some((field) => error.details?.[field] !== undefined)
+    ? new AppError(error.message, { code: error.code, statusCode: error.statusCode })
+    : error;
+
 export const toServerError = (error: unknown): unknown =>
   error instanceof AppError && error.statusCode < 500
     ? new InternalServerError("A billing write was refused", { code: error.code })
-    : error;
+    : withoutBankWords(error);
 
 export const throwServerError = (error: unknown, entity: string): never => {
   try {
@@ -53,7 +61,9 @@ export const reportBillingProblem = (
 
   logger.error(event, { ...ids, code });
   defaultMonitoring.captureException(
-    error instanceof AppError ? error : new InternalServerError("A billing task failed"),
+    error instanceof AppError
+      ? withoutBankWords(error)
+      : new InternalServerError("A billing task failed"),
     { level: "error", tags: { area: "billing", event }, extra: { ...ids, code } },
   );
 };

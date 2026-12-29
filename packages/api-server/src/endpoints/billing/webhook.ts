@@ -12,7 +12,7 @@ import {
   settlePayment,
 } from "./payment-settlement";
 import { closeOpenPurchase } from "./purchase-claim";
-import { holdInvoice } from "./renewal-outcome";
+import { holdInvoice } from "./renewal-invoice";
 import {
   failWebhookEvent,
   finishWebhookEvent,
@@ -30,6 +30,14 @@ export type BillingWebhookApi = {
 };
 
 type MessageError = Parameters<typeof finishWebhookEvent>[2];
+
+const isGenuine = async (payment: PaymentPort, webhook: SignedWebhook): Promise<boolean> => {
+  try {
+    return await payment.verifyWebhook(webhook);
+  } catch (error) {
+    throw toServerError(error);
+  }
+};
 
 const messageErrorOf = (outcome: SettlementOutcome): MessageError =>
   outcome === "UNKNOWN_PURCHASE" || outcome === "INVOICE_MISMATCH" ? outcome : null;
@@ -129,7 +137,7 @@ export const createBillingWebhookApi = ({
     const receivedAt = now();
     const payment = getPayment();
 
-    if (!(await payment.verifyWebhook(webhook))) {
+    if (!(await isGenuine(payment, webhook))) {
       throw new UnauthorizedError("The signature of the message is not valid");
     }
 

@@ -13,7 +13,7 @@ import { closeOpenPurchase } from "./purchase-claim";
 import { deliverPurchase } from "./purchase-delivery";
 import { isPastItsLife } from "./purchase-invoice";
 import { findMismatch, refuseInvoice } from "./purchase-mismatch";
-import { closeUntakenCharge, isChargeAwaited, settleFailedCharge } from "./renewal-outcome";
+import { closeExpiredCharge, isChargeAwaited, settleFailedCharge } from "./renewal-outcome";
 import { finishEventsOfPurchase, readUnfinishedMessages } from "./webhook-ledger";
 
 export const NOT_CONFIRMED = "NOT_CONFIRMED";
@@ -71,7 +71,7 @@ const closeUnpaidCharge = async (
   }
 
   if (status === "EXPIRED") {
-    await closeUntakenCharge(charge, status);
+    await closeExpiredCharge(charge);
 
     return "CLOSED";
   }

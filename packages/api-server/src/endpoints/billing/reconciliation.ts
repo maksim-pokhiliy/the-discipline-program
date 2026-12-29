@@ -29,12 +29,8 @@ import {
   takeRecord,
   type WaitingRecord,
 } from "./reconciliation-lists";
-import {
-  closeUnfoundCharge,
-  holdInvoice,
-  isChargeAwaited,
-  leaveChargeToPerson,
-} from "./renewal-outcome";
+import { holdInvoice } from "./renewal-invoice";
+import { closeUnfoundCharge, isChargeAwaited, leaveChargeToPerson } from "./renewal-outcome";
 import {
   finishEventsOfPurchase,
   finishUnknownEvents,

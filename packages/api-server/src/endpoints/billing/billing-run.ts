@@ -22,14 +22,14 @@ import {
   type RenewalObstacle,
   type RenewalOutcome,
 } from "./renewal";
+import { putOff, SOON_MS } from "./renewal-claim";
 import { chargeDueWhere } from "./renewal-rules";
 import { endDueSubscriptions, stopDeletedAthletes } from "./subscription-end";
 
 const RUN_MS = 150_000;
-const LAST_QUESTION_MS = 100_000;
+const QUESTIONS_MS = 100_000;
 const MAX_CHARGES = 100;
 const MAX_REFUSALS = 5;
-const RETRY_AFTER_MS = 30 * 60_000;
 
 type ChargeCount = "paid" | "declined" | "notTaken" | "unanswered" | "notCharged";
 
@@ -93,10 +93,7 @@ const readSubscriptionsToCharge = (now: Date): Promise<SubscriptionToCharge[]> =
 
 const putBack = async ({ id, nextChargeAt }: SubscriptionToCharge, now: Date): Promise<void> => {
   try {
-    await prisma.subscription.updateMany({
-      where: { id, nextChargeAt },
-      data: { nextChargeAt: new Date(now.getTime() + RETRY_AFTER_MS) },
-    });
+    await putOff(prisma, { id, nextChargeAt }, now, SOON_MS);
   } catch (error) {
     logger.warn("billing.renewal.not_put_back", { subscriptionId: id, code: failureCodeOf(error) });
   }
@@ -215,7 +212,7 @@ const reportStops = (lists: ListResult[]): void => {
 const workWithProvider = async (deps: SettlementDeps, startedAt: Date): Promise<ProviderWork> => {
   const budget = { deadline: new Date(startedAt.getTime() + RUN_MS) };
   const questions = await askOpenQuestions(deps, {
-    deadline: new Date(startedAt.getTime() + LAST_QUESTION_MS + 1),
+    deadline: new Date(startedAt.getTime() + QUESTIONS_MS),
   });
   const charges = isStoppedByMonobank(questions)
     ? { ...NOTHING_CHARGED, stoppedBy: questions.stoppedBy }

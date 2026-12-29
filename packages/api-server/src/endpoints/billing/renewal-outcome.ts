@@ -13,6 +13,8 @@ import { type BankRejection, reportBillingProblem, throwServerError } from "./bi
 import { chargeVerdictOf } from "./charge-verdict";
 import { moveEnrollmentsToLaterCover } from "./enrollment-cover";
 import { lockAthletePurchases, movePurchaseIn, PAYMENT_LOCK_WAIT_MS } from "./purchase-claim";
+import { putOff, SOON_MS } from "./renewal-claim";
+import { NO_ANSWER, NOT_FOUND } from "./renewal-invoice";
 import { isChargeDue } from "./renewal-rules";
 import { lockSubscription, toSubscriptionState } from "./subscription-now";
 import { applySubscriptionEvent } from "./subscription-state-machine";
@@ -21,8 +23,6 @@ const REPEAT_AFTER_MS = MS_PER_DAY;
 
 const NO_CODE = "NO_CODE";
 const CARD_MISSING = "CARD_MISSING";
-const NOT_FOUND = "NOT_FOUND";
-const NO_ANSWER = "NO_ANSWER";
 const CHALLENGE = "CHALLENGE";
 
 const DECLINED_WITHOUT_A_BANK_CODE: ReadonlySet<string> = new Set([NO_CODE, CHALLENGE]);
@@ -41,12 +41,7 @@ type ChargeMove = {
 
 type MovedCharge = { createdAt: Date; wasTold: boolean };
 
-export type UntakenCode =
-  | "HTTP_401"
-  | "HTTP_403"
-  | "CARD_UNREADABLE"
-  | "REQUEST_INVALID"
-  | "EXPIRED";
+export type FaultCode = "HTTP_401" | "HTTP_403" | "CARD_UNREADABLE" | "REQUEST_INVALID";
 
 export type ChargeEnd = "PAID" | "DECLINED" | "NOT_TAKEN" | "UNANSWERED";
 
@@ -180,9 +175,7 @@ export const declineWithoutCard = async (
     const { id, status } = subscription;
 
     if (status === "PAST_DUE") {
-      const nextChargeAt = new Date(declinedAt.getTime() + REPEAT_AFTER_MS);
-
-      await tx.subscription.update({ where: { id }, data: { nextChargeAt } });
+      await putOff(tx, { id }, declinedAt, REPEAT_AFTER_MS);
 
       return id;
     }
@@ -204,11 +197,17 @@ export const declineWithoutCard = async (
 const closeNotByCard = async (
   { id: purchaseId, userId }: ChargeRecord,
   failureCode: string,
+  writeRow?: (tx: TxClient) => Promise<unknown>,
 ): Promise<boolean> => {
-  const isMoved = await writeUnderLock(
-    userId,
-    async (tx) => (await moveCharge(tx, purchaseId, { stage: "CLOSED", failureCode })) !== null,
-  );
+  const isMoved = await writeUnderLock(userId, async (tx) => {
+    const charge = await moveCharge(tx, purchaseId, { stage: "CLOSED", failureCode });
+
+    if (charge !== null) {
+      await writeRow?.(tx);
+    }
+
+    return charge !== null;
+  });
 
   if (isMoved) {
     reportBillingProblem(
@@ -221,8 +220,25 @@ const closeNotByCard = async (
   return isMoved;
 };
 
-export const closeUntakenCharge = (charge: ChargeRecord, code: UntakenCode): Promise<boolean> =>
-  closeNotByCard(charge, code);
+export const closeExpiredCharge = (charge: ChargeRecord): Promise<boolean> =>
+  closeNotByCard(charge, "EXPIRED");
+
+export const closeUntakenCharge = (
+  charge: ChargeRecord,
+  code: FaultCode,
+  now: () => Date,
+): Promise<boolean> =>
+  closeNotByCard(charge, code, (tx) => {
+    const { userId, productId } = charge;
+    const closedAt = now();
+
+    return putOff(
+      tx,
+      { userId, productId, status: "PAST_DUE", autoRenew: true, graceEndsAt: { gt: closedAt } },
+      closedAt,
+      SOON_MS,
+    );
+  });
 
 export const settleFailedCharge = (
   charge: ChargeRecord,
@@ -280,11 +296,4 @@ export const noteRefusedCharge = async (
   }
 
   return count === 1;
-};
-
-export const holdInvoice = async (id: string, providerRef: string): Promise<void> => {
-  await withMappedErrors(
-    prisma.purchase.updateMany({ where: { id, providerRef: null }, data: { providerRef } }),
-    "Purchase",
-  );
 };

@@ -131,9 +131,29 @@ const cancelState = (state: SubscriptionState, now: Date): SubscriptionState => 
 };
 
 const isRenewingPaymentComing = async (userId: string, productId: string): Promise<boolean> => {
+  const lastPaid = await withMappedErrors(
+    prisma.purchase.findFirst({
+      where: { userId, productId, kind: "RENEWAL", stage: "PAID" },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true },
+    }),
+    "Purchase",
+  );
+  const mayBePaidLate = {
+    kind: "RENEWAL",
+    stage: "CLOSED",
+    providerRef: { not: null },
+    deliveredAt: null,
+    ...(lastPaid === null ? {} : { createdAt: { gt: lastPaid.createdAt } }),
+  } satisfies Prisma.PurchaseWhereInput;
   const coming = await withMappedErrors(
     prisma.purchase.findFirst({
-      where: { userId, productId, autoRenew: true, stage: { in: STAGES_THAT_MAY_BE_PAID } },
+      where: {
+        userId,
+        productId,
+        autoRenew: true,
+        OR: [{ stage: { in: STAGES_THAT_MAY_BE_PAID } }, mayBePaidLate],
+      },
       select: { id: true },
     }),
     "Purchase",
@@ -197,6 +217,17 @@ const cancelAndMoveEnrollments = (write: CancelWrite, now: Date): Promise<boolea
     return isWritten;
   }, TX_BUDGET_DEFAULT);
 
+const isStillAsRead = async ({ userId, id, read }: CancelWrite): Promise<boolean> =>
+  (await prisma.subscription.count({ where: { id, userId, ...read } })) === 1;
+
+const writeCancel = (write: CancelWrite, isShared: boolean, now: Date): Promise<boolean> => {
+  if (isSameCancel(write.read, write.next)) {
+    return isStillAsRead(write);
+  }
+
+  return isShared ? cancelAndMoveEnrollments(write, now) : updateCanceled(prisma, write);
+};
+
 const cancelSubscription = async (
   userId: string,
   subscriptionId: string,
@@ -214,13 +245,7 @@ const cancelSubscription = async (
     const next = await stateAfterCancel(userId, subscription, state, now);
     const write = { userId, id: subscriptionId, read: state, next };
 
-    if (isSameCancel(state, next)) {
-      return answerFor(subscription, next, ownSubscriptions, now);
-    }
-
-    const writing = isPlanShared(subscription, ownSubscriptions)
-      ? cancelAndMoveEnrollments(write, now)
-      : updateCanceled(prisma, write);
+    const writing = writeCancel(write, isPlanShared(subscription, ownSubscriptions), now);
 
     if (await withMappedErrors(writing, "Subscription")) {
       return answerFor(subscription, next, ownSubscriptions, now);
