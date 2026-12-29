@@ -4,6 +4,9 @@ import { getDefaultPayment, type PaymentPort } from "../../infrastructure/paymen
 
 import { createBillingRunApi } from "./billing-run";
 import { requireCardTokenKey } from "./card-token-cipher";
+import { sendBillingEmail } from "./email-sender-lazy";
+import { createBillingEmailApi } from "./email-sending";
+import { createBillingRetryApi } from "./own-charge";
 import { createBillingPurchaseApi } from "./purchase";
 import { createBillingSubscriptionApi } from "./subscription";
 import { createBillingWebhookApi } from "./webhook";
@@ -16,10 +19,14 @@ const getPayment = (): PaymentPort => {
   return getDefaultPayment();
 };
 
-export const billingRunApi = createBillingRunApi({ getPayment });
+export const billingRunApi = createBillingRunApi({ getPayment, sendEmail: sendBillingEmail });
 
 export const billingPurchaseApi = createBillingPurchaseApi({ getPayment });
 
 export const billingSubscriptionApi = createBillingSubscriptionApi();
+
+export const billingRetryApi = createBillingRetryApi({ getPayment });
+
+export const billingEmailApi = createBillingEmailApi({ sendEmail: sendBillingEmail });
 
 export const billingWebhookApi = createBillingWebhookApi({ getPayment });

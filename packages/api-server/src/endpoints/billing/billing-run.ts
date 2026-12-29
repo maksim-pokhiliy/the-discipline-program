@@ -8,6 +8,7 @@ import type { PaymentPort } from "../../infrastructure/payment";
 import { withMappedErrors } from "../../utils";
 
 import { failureCodeOf, reportBillingProblem } from "./billing-report";
+import { type SendBillingEmail } from "./email-sender-lazy";
 import { type SettlementDeps } from "./payment-settlement";
 import {
   askOpenQuestions,
@@ -42,10 +43,14 @@ export type BillingRunReport = {
   questions: ListResult;
   charges: ChargeList;
   refundChecks: ListResult;
+  notices: number;
+  reminders: number;
+  emails: ListResult;
 };
 
 export type BillingRunDeps = {
   getPayment: () => PaymentPort;
+  sendEmail: SendBillingEmail;
   now?: (() => Date) | undefined;
 };
 
@@ -237,7 +242,15 @@ const runBilling = async (
     payment === null
       ? await skipProvider(now())
       : await workWithProvider({ payment, now }, startedAt);
-  const report = { isPaymentsAvailable: payment !== null, stopped, ended, ...work };
+  const report = {
+    isPaymentsAvailable: payment !== null,
+    stopped,
+    ended,
+    ...work,
+    notices: 0,
+    reminders: 0,
+    emails: NOTHING_DONE,
+  };
 
   logger.info("billing.run.completed", report);
 
