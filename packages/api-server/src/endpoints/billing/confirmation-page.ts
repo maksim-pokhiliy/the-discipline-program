@@ -3,6 +3,9 @@ import { type Purchase } from "@prisma/client";
 import { InternalServerError } from "@repo/errors";
 import { logger } from "@repo/shared";
 
+import { prisma } from "../../db/client";
+import { withMappedErrors } from "../../utils";
+
 import { isWaitingForAthlete, readEnd } from "./charge-call";
 import { type ChargeEnd, chargeVerdictOf } from "./charge-verdict";
 import { readStatus, type SettlementDeps, type StatusReading } from "./payment-settlement";
@@ -12,9 +15,29 @@ import { declineChallengedCharge } from "./renewal-decline";
 import { isConfirmationOver } from "./renewal-rules";
 import { readUnfinishedMessages } from "./webhook-ledger";
 
+const CONFIRMATION_MS = 60 * 60_000;
+
 type PageEnd = "PAID" | "OVER" | "WAITING";
 
 export type ConfirmationEnd = { kind: PageEnd } | Extract<WorkResult, { error: unknown }>;
+
+export const openConfirmation = async (
+  { id: purchaseId }: Pick<Purchase, "id">,
+  pageUrl: string,
+  now: Date,
+): Promise<void> => {
+  const { count } = await withMappedErrors(
+    prisma.purchase.updateMany({
+      where: { id: purchaseId, stage: "CLAIMED" },
+      data: { pageUrl, expiresAt: new Date(now.getTime() + CONFIRMATION_MS) },
+    }),
+    "Purchase",
+  );
+
+  if (count === 1) {
+    logger.info("billing.renewal.confirmation_opened", { purchaseId });
+  }
+};
 
 const PAGE_END_OF: Record<ChargeEnd, PageEnd> = {
   PAID: "PAID",

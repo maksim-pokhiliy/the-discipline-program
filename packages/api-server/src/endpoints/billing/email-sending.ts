@@ -11,7 +11,6 @@ import {
   subscriptionNoticeEmail,
   type SubscriptionWording,
 } from "@repo/email";
-import { baseEnv } from "@repo/env/base";
 import { BadGatewayError, InternalServerError } from "@repo/errors";
 import { logger } from "@repo/shared";
 
@@ -31,9 +30,9 @@ import {
   warnNotSent,
 } from "./owed-email-records";
 import { type ClaimedEmail, judgeEmail } from "./owed-email-truth";
+import { athleteProfileUrl } from "./purchase-invoice";
 import { type ListResult, type RunBudget } from "./reconciliation";
 
-const PROFILE_PATH = "/athlete/profile";
 const MAX_TRIES_OF_REFUSED = 3;
 const MAX_SILENCES = 3;
 const SOON_LIMIT = 10;
@@ -132,7 +131,7 @@ const send = async (
   const to = { email: subscription.user.email };
   const email = await renderEmail(subscriptionNoticeEmail, {
     ...wordingOf(content),
-    profileUrl: `${baseEnv.NEXT_PUBLIC_PLATFORM_URL}${PROFILE_PATH}`,
+    profileUrl: athleteProfileUrl(),
   });
 
   try {

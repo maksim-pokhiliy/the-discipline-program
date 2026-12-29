@@ -22,7 +22,7 @@ export const INVOICE_VALIDITY_SECONDS = 3_600;
 
 const PAGE_LIFE_MS = INVOICE_VALIDITY_SECONDS * MS_PER_SECOND;
 
-export type ClaimedPurchase = Pick<Purchase, "id" | "userId" | "expiresAt"> &
+export type ClaimedPurchase = Pick<Purchase, "id" | "userId" | "expiresAt" | "startedBy"> &
   PurchaseTerms & { productTitle: string };
 
 type PagesInTheWay = {
@@ -45,24 +45,33 @@ export const lockAthletePurchases = async (
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`billing-purchase:${userId}`}))`;
 };
 
-const splitInTheWay = (inTheWay: Purchase[], terms: PurchaseTerms): PagesInTheWay => {
-  const charges = inTheWay.filter(({ kind, stage }) => stage === "CLAIMED" && kind === "RENEWAL");
+export const sortInTheWay = (
+  inTheWay: Purchase[],
+): { confirmations: Purchase[]; open: Purchase[] } => {
+  const confirmations = inTheWay.filter(
+    ({ kind, stage }) => stage === "CLAIMED" && kind === "RENEWAL",
+  );
   const open = inTheWay.filter(({ stage }) => stage === "OPEN");
 
-  if (charges.some(({ pageUrl }) => pageUrl === null)) {
+  if (confirmations.some(({ pageUrl }) => pageUrl === null)) {
     throw new PaymentProcessingError();
   }
 
-  if (charges.length + open.length < inTheWay.length) {
+  if (confirmations.length + open.length < inTheWay.length) {
     throw new PurchaseInProgressError();
   }
 
+  return { confirmations, open };
+};
+
+const splitInTheWay = (inTheWay: Purchase[], terms: PurchaseTerms): PagesInTheWay => {
+  const { confirmations, open } = sortInTheWay(inTheWay);
   const same = open.find((purchase) =>
     TERM_FIELDS.every((field) => purchase[field] === terms[field]),
   );
 
   return {
-    confirmations: charges,
+    confirmations,
     same: same === undefined ? null : toOpenPurchase(same),
     different: open.filter((purchase) => purchase !== same).map(toOpenPurchase),
   };

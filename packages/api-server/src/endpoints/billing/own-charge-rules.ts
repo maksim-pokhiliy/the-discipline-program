@@ -117,10 +117,10 @@ const readStandingCharges = async (
 
 const offerOf = (
   { autoRenew, cardToken }: ChargedRow,
-  { terms, renewed: { product, programs } }: Grace,
+  { terms, renewed: { isAthleteDeleted, product, programs } }: Grace,
   retriesLeft: number,
 ): RetryOffer => {
-  if (!autoRenew || isClosedForGood(product, programs)) {
+  if (!autoRenew || isAthleteDeleted || isClosedForGood(product, programs)) {
     return { kind: "refused", reason: "CLOSED_FOR_GOOD" };
   }
 
