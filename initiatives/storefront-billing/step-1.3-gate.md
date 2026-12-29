@@ -56,7 +56,7 @@ First with the local Monobank, then in Monobank's test mode through the tunnel.
 
 **The rules of D-29, points 4 to 7.** They were put to him again with the handoff.
 
-- Point 6, a raised price: «это правило вредное для бизнеса. нужно продумать механизм», and «в этом шаге ничего не меняем, остается пока так». It is in force only until the mechanism is decided.
+- Point 6, a raised price: «это правило вредное для бизнеса. нужно продумать механизм», and «в этом шаге ничего не меняем, остается пока так». The mechanism was proposed to him the same day and he accepted it: D-30, step 3.1. Until then the code follows point 6.
 - Point 7, a run that stood still for more than 48 hours: he did not understand it at first; it was explained to him, and he has not come back to it.
 - Points 4 and 5: no objection and no word of confirmation. The code follows them.
 

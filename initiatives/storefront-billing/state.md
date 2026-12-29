@@ -4,9 +4,9 @@
 
 What stands between this board and the first real sale:
 
-- **Release** (only on his word): code of #521 on the platform, then the variables; the order and the checks are in `docs/DEPLOY.md`, "Turning payments on" and "The hourly run". `CRON_SECRET` on the platform project is allowed by him and he sets it himself; without it nobody is charged. The same name on the admin project starts the nightly cleanup, which is a separate yes of his. After the first attempt to charge, the code is never rolled back.
+- **Release** (only on his word): code of #521 on the platform, then the variables; the order and the checks are in `docs/DEPLOY.md`, "Turning payments on" and "The hourly run". `CRON_SECRET` on the platform project is allowed by him and he sets it himself; without it nobody is charged. The admin project gets a value of its own, which starts the nightly cleanup of old data: also allowed by him on 2026-12-29. After the first attempt to charge, the code is never rolled back.
 - **Before the first sale:** SB-164 (access without paying by opening an overlapping page every hour), SB-161 (a monitor of the hourly run), SB-139 (a way to pay on the wall), SB-136 (the coach's false alarm), 1.3b itself.
-- **Open with him:** how a raised price reaches present subscribers. He called "new buyers only" (D-29.6) harmful to the business as a lasting rule; it stays for now and is decided together with SB-164, not in 1.3b.
+- **Ruled by him on 2026-12-29 (D-30):** how a raised price reaches present subscribers, together with SB-164. Built in 3.1; one part of it, the price of a payment in the grace, belongs to 1.3b (SB-169). The offer text that promises an unchanged price is mended before the first sale (SB-170).
 
 Prior (2026-12-29, claude) — **P1.3a is built and waits for the owner's hand check: subscriptions renew, lapse and find their lost payments by themselves.** PR #521, verified at `6f50033c`; the merge is his and applies a migration to production. The checklist, the reviews and what the release needs are in `step-1.3-gate.md`. Points 4 to 7 of D-29 are still not confirmed by him. **Next: his check of #521, then 1.3b, the emails and the athlete's own repeat (SB-166, SB-167).**
 

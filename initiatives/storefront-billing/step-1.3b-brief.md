@@ -7,11 +7,11 @@ Not a contour and not a prompt: what is known on 2026-12-29, for a session that 
 1. **Emails**, one per event and only once: the subscription is active, a charge failed, access is closed, the subscription is canceled, a one-off period ends in 3 days, the program was closed for good. English (D-11 Q11, SB-10).
 2. **"Try again with this card"** and **"pay with a new card"** for an athlete whose charge failed (D-26). The server part; the screen with the buttons is 2.3.
 
-Not in it: the wall's button (SB-139, step 2.3), a raised price for present subscribers and SB-164 (step 3.1, open with the owner), the release.
+Not in it: the wall's button (SB-139, step 2.3), a raised price for present subscribers and SB-164 (D-30, step 3.1), the release.
 
 ## Where to read
 
-- The rules: `decisions.md` D-3, D-11, D-26, D-28, D-29; `domain-model.md` §4 and §7.
+- The rules: `decisions.md` D-3, D-11, D-26, D-28, D-29, D-30; `domain-model.md` §4 and §7.
 - The code: `packages/api-server/src/endpoints/billing/README.md`, "The hourly run", "A charge", "What the log says", and the 1.3b line of its step list. The mail sender is in `packages/api-server/src/infrastructure/email/`, with a README.
 - What 1.3a left: SB-161 to SB-168 in `deferred.md`.
 
@@ -21,15 +21,14 @@ Not in it: the wall's button (SB-139, step 2.3), a raised price for present subs
 - **"Try again" inside the 24 hours (SB-167).** `renewSubscription` in `renewal.ts` makes one attempt under the rules of the run, and answers `NOT_DUE` while `nextChargeAt` lies ahead. After a decline it does, so the athlete's own attempt needs a rule: may it come before the automatic one, and does it use that one up?
 - **3-D Secure (SB-166).** Without the athlete a charge that asks for it is closed as `CHALLENGE`. When the athlete repeats it himself, the page can be shown to him, and a payment on that page has to be found also when its message is lost.
 - **The last 24 hours of the grace (SB-165).** One missed run there loses the only automatic repeat. "Try again" covers it.
-- **The price of a new card.** An athlete in the grace who pays with a new card starts an ordinary purchase, and that takes the price of today from the price row without a word. A charge of the old card takes the price he bought (D-29.2). Recommended: in the grace a new card pays his own terms too. This is money, so it is the owner's to confirm.
+- **The price of a new card (SB-169).** An athlete in the grace who pays with a new card starts an ordinary purchase, and that takes the price of today from the price row without a word. A charge of the old card takes the price he bought (D-29.2). The owner ruled it (D-30.4): in the grace a new card pays his own terms too, until the date on which he is moved to a new price.
 - **The program closed for good (D-29.4).** Nothing is charged and the access ends with the period; the email is the only way the athlete learns of it.
 
 ## Questions for the contour
 
 1. Does the athlete's own repeat replace the automatic one or come on top of it?
 2. How often may he repeat? Every attempt is a request to his bank.
-3. A new card in the grace: his own price or the price of today?
-4. The mode, and whether he wants a hand check at the end. In 1.3a both reviews found real faults in a full run.
+3. The mode, and whether he wants a hand check at the end. In 1.3a both reviews found real faults in a full run.
 
 ## Working on it
 
