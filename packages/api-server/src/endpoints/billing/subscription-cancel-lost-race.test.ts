@@ -2,9 +2,31 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createBillingSubscriptionApi } from "./subscription";
 
-const { findMany, updateMany } = vi.hoisted(() => ({ findMany: vi.fn(), updateMany: vi.fn() }));
+const { findMany, updateMany, prisma } = vi.hoisted(() => {
+  const subscriptionWrites = { findMany: vi.fn(), updateMany: vi.fn() };
+  const readsOf = (row: object) => ({
+    findUnique: async () => row,
+    findUniqueOrThrow: async () => row,
+    findFirst: async () => row,
+    findFirstOrThrow: async () => row,
+  });
+  const product = { title: "Strength", deletedAt: null };
+  const user = { id: "clz00000000000000000usr1", deletedAt: null };
+  const client = {
+    subscription: { ...readsOf({ product, user }), ...subscriptionWrites },
+    product: readsOf(product),
+    user: readsOf(user),
+    billingEmail: { createMany: async () => ({ count: 1 }) },
+    $executeRaw: async () => 0,
+  };
 
-vi.mock("../../db/client", () => ({ prisma: { subscription: { findMany, updateMany } } }));
+  return {
+    ...subscriptionWrites,
+    prisma: { ...client, $transaction: (work: (tx: typeof client) => unknown) => work(client) },
+  };
+});
+
+vi.mock("../../db/client", () => ({ prisma }));
 
 const USER_ID = "clz00000000000000000usr1";
 const SUBSCRIPTION_ID = "clz00000000000000000sub1";

@@ -11,7 +11,8 @@ type RefusedTable = {
     | "app_purchases"
     | "lms_training_plans"
     | "lms_plan_enrollments"
-    | "app_coach_athlete_assignments";
+    | "app_coach_athlete_assignments"
+    | "app_billing_emails";
   column: string;
   value: string;
   errorCode?: RefusedErrorCode | undefined;

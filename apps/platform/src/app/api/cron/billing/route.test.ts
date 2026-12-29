@@ -40,6 +40,9 @@ const REPORT: BillingRunReport = {
     notCharged: 1,
   },
   refundChecks: { done: 0, failed: 0, stoppedBy: "OUTAGE" },
+  notices: 1,
+  reminders: 2,
+  emails: { done: 4, failed: 1, stoppedBy: null },
 };
 
 const loadRoute = async () => {

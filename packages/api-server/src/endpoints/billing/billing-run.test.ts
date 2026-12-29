@@ -17,6 +17,7 @@ import {
   runOf,
   withoutPause,
 } from "../../test/billing-run-fixtures";
+import { createFakeEmail } from "../../test/fake-email";
 import { failInvoice, payInvoice } from "../../test/fake-payment";
 import { cleanupRaw } from "../../test/helpers";
 import {
@@ -37,6 +38,9 @@ const EMPTY_REPORT: BillingRunReport = {
   questions: EMPTY_LIST,
   charges: { ...EMPTY_LIST, paid: 0, declined: 0, notTaken: 0, unanswered: 0, notCharged: 0 },
   refundChecks: EMPTY_LIST,
+  notices: 0,
+  reminders: 0,
+  emails: EMPTY_LIST,
 };
 
 const ids = createBillingFixtureIds();
@@ -143,6 +147,7 @@ describe("a run on a server without the payment variables", () => {
       getPayment: () => {
         throw new PaymentsUnavailableError();
       },
+      sendEmail: createFakeEmail().sendEmail,
       now: clock.now,
     }).run();
 

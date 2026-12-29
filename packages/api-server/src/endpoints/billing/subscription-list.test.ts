@@ -79,7 +79,15 @@ const form = (
 
 type StateAnswer = Pick<
   AthleteSubscription,
-  "status" | "isAccessOpen" | "canCancel" | "canPay" | "graceEndsAt" | "canceledAt" | "endedAt"
+  | "status"
+  | "isAccessOpen"
+  | "canCancel"
+  | "canPay"
+  | "canRetryCharge"
+  | "retriesLeft"
+  | "graceEndsAt"
+  | "canceledAt"
+  | "endedAt"
 >;
 
 type FormCase = [name: string, stored: SubscriptionForm, answer: Record<string, unknown>];
@@ -87,16 +95,18 @@ type FormCase = [name: string, stored: SubscriptionForm, answer: Record<string, 
 const answerOf = (
   status: string,
   [isAccessOpen, canCancel, canPay]: [boolean, boolean, boolean],
-  dates: Partial<Pick<StateAnswer, "graceEndsAt" | "canceledAt" | "endedAt">> = {},
+  rest: Partial<Omit<StateAnswer, "status" | "isAccessOpen" | "canCancel" | "canPay">> = {},
 ): Record<string, unknown> => ({
   status,
   isAccessOpen,
   canCancel,
   canPay,
+  canRetryCharge: false,
+  retriesLeft: 0,
   graceEndsAt: null,
   canceledAt: null,
   endedAt: null,
-  ...dates,
+  ...rest,
 });
 
 const FORM_CASES: FormCase[] = [
@@ -113,7 +123,7 @@ const FORM_CASES: FormCase[] = [
   [
     "one in its grace, whose charge failed and who can pay by its end",
     form("PAST_DUE", PAST_END, { graceEndsAt: OPEN_GRACE_END }),
-    answerOf("PAST_DUE", [true, true, true], { graceEndsAt: OPEN_GRACE_END }),
+    answerOf("PAST_DUE", [true, true, true], { graceEndsAt: OPEN_GRACE_END, retriesLeft: 5 }),
   ],
   [
     "one whose grace is over",

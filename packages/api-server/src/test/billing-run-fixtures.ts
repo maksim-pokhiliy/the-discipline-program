@@ -18,6 +18,7 @@ import { type PaymentPort } from "../infrastructure/payment/port";
 
 import { type BillingFixtureIds, createTrackedBuyer } from "./billing-helpers";
 import { type BillingObservers } from "./billing-observers";
+import { createFakeEmail, type FakeEmail } from "./fake-email";
 import { failInvoice, payInvoice } from "./fake-payment";
 import { cleanupRaw } from "./helpers";
 import { CARD_TOKEN, listTransactions, readSubscriptionTo } from "./payment-fixtures";
@@ -43,8 +44,10 @@ const BANK_REFUSAL = { errCode: "1001", errText: "synthetic refusal" };
 
 export const DECLINED_BY_BANK = "59";
 
-export const runOf = ({ payment, clock }: Pick<PurchaseStand, "payment" | "clock">) =>
-  createBillingRunApi({ getPayment: () => payment.port, now: clock.now }).run();
+export const runOf = (
+  { payment, clock }: Pick<PurchaseStand, "payment" | "clock">,
+  { sendEmail }: Pick<FakeEmail, "sendEmail"> = createFakeEmail(),
+) => createBillingRunApi({ getPayment: () => payment.port, sendEmail, now: clock.now }).run();
 
 export const renew = ({ payment, clock, buyer, onSale }: PurchaseStand): Promise<RenewalOutcome> =>
   renewSubscription(
@@ -55,12 +58,13 @@ export const renew = ({ payment, clock, buyer, onSale }: PurchaseStand): Promise
 export const runHourly = async (
   stand: Pick<PurchaseStand, "payment" | "clock">,
   hours: number,
+  mail?: Pick<FakeEmail, "sendEmail">,
 ): Promise<BillingRunReport[]> => {
   const reports: BillingRunReport[] = [];
 
   for (let hour = 0; hour < hours; hour++) {
     stand.clock.advance(MS_PER_HOUR);
-    reports.push(await runOf(stand));
+    reports.push(await runOf(stand, mail));
   }
 
   return reports;
