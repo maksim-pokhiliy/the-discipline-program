@@ -66,7 +66,7 @@ export const oweLastDay = async (
     return;
   }
 
-  const hasRetryLeft = (await countDeclinedAttempts(tx, subscription)) < MAX_OWN_ATTEMPTS;
+  const hasRetryLeft = (await countDeclinedAttempts(tx, subscription, now)) < MAX_OWN_ATTEMPTS;
   const facts = { graceEndsAt, hasCard: cardToken !== null, hasRetryLeft };
 
   await oweEmail(tx, subscription, { kind: "LAST_DAY", graceEndsAt, facts }, now);

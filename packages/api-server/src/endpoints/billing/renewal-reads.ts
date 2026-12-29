@@ -104,25 +104,31 @@ export const readRenewed = async (
   };
 };
 
+export const doubtfulChargeWhere = ({
+  userId,
+  productId,
+  currentPeriodEnd,
+}: Pick<Subscription, "userId" | "productId" | "currentPeriodEnd">): Prisma.PurchaseWhereInput => ({
+  userId,
+  productId,
+  kind: "RENEWAL",
+  stage: "UNCONFIRMED",
+  createdAt: { gte: currentPeriodEnd },
+});
+
 export const findDoubtfulCharge = (
   tx: TxClient,
-  { userId, productId, currentPeriodEnd }: Subscription,
+  subscription: Subscription,
 ): Promise<Pick<Purchase, "id"> | null> =>
   tx.purchase.findFirst({
-    where: {
-      userId,
-      productId,
-      kind: "RENEWAL",
-      stage: "UNCONFIRMED",
-      createdAt: { gte: currentPeriodEnd },
-    },
+    where: doubtfulChargeWhere(subscription),
     orderBy: NEWEST_FIRST,
     select: { id: true },
   });
 
 export const findSoldTerms = (
   client: Pick<TxClient, "purchase">,
-  { userId, productId }: Subscription,
+  { userId, productId }: Pick<Subscription, "userId" | "productId">,
 ): Promise<SoldTerms | null> =>
   client.purchase.findFirst({
     where: { userId, productId, stage: "PAID", autoRenew: true },

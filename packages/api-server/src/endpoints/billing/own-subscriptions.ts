@@ -3,6 +3,7 @@ import { type Prisma } from "@prisma/client";
 import { type TxClient } from "../../db/tx";
 import { withMappedErrors } from "../../utils";
 
+import { type GraceTerms } from "./grace-terms";
 import { priceForSaleSelect, productForSaleSelect, saleDecisionOf } from "./purchase-rules";
 import {
   settleSubscription,
@@ -14,8 +15,10 @@ import { type SubscriptionState } from "./subscription-state-machine.types";
 const ownSubscriptionSelect = {
   ...subscriptionStateSelect,
   id: true,
+  userId: true,
   productId: true,
   provider: true,
+  cardToken: true,
   price: { select: priceForSaleSelect },
   product: {
     select: {
@@ -52,10 +55,31 @@ export const readOwnSubscriptions = (
 export const currentPriceOf = ({ price, product }: OwnSubscriptionRow): CurrentPriceRow | null =>
   price?.isActive ? price : (product.prices[0] ?? price);
 
+export const ownPriceOf = ({
+  priceId: id,
+  amountCents,
+  currency,
+  periodCount,
+  periodUnit,
+}: GraceTerms): CurrentPriceRow => ({
+  id,
+  amountCents,
+  currency,
+  periodCount,
+  periodUnit,
+  autoRenew: true,
+  isActive: true,
+});
+
+type PayableSubscription = {
+  subscription: OwnSubscriptionRow;
+  state: SubscriptionState;
+  currentPrice: CurrentPriceRow | null;
+  graceTerms: GraceTerms | null;
+};
+
 export const canPay = (
-  { productId, product }: OwnSubscriptionRow,
-  state: SubscriptionState,
-  currentPrice: CurrentPriceRow | null,
+  { subscription: { productId, product }, state, currentPrice, graceTerms }: PayableSubscription,
   ownSubscriptions: OwnSubscriptionRow[],
   now: Date,
 ): boolean =>
@@ -67,6 +91,7 @@ export const canPay = (
       autoRenew: false,
       ownState: state,
       subscriptions: ownSubscriptions,
+      graceTerms,
     },
     now,
   ).kind === "for-sale";
@@ -86,5 +111,7 @@ export const canBuyAgain = async (
 
   const state = settleSubscription(toSubscriptionState(subscription), now);
 
-  return canPay(subscription, state, currentPriceOf(subscription), ownSubscriptions, now);
+  const currentPrice = currentPriceOf(subscription);
+
+  return canPay({ subscription, state, currentPrice, graceTerms: null }, ownSubscriptions, now);
 };

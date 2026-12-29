@@ -15,9 +15,11 @@ import { findOrThrow, withMappedErrors } from "../../utils";
 
 import { moveEnrollmentsToLaterCover } from "./enrollment-cover";
 import { oweCanceled, oweClosed } from "./owed-email-events";
+import { type OwnRetry, readOwnRetry } from "./own-charge-rules";
 import {
   canPay,
   currentPriceOf,
+  ownPriceOf,
   type OwnSubscriptionRow,
   readOwnSubscriptions,
 } from "./own-subscriptions";
@@ -41,24 +43,45 @@ export type BillingSubscriptionApi = {
 const canCancel = ({ status, autoRenew }: SubscriptionState): boolean =>
   status === SubscriptionStatus.PAST_DUE || (status === SubscriptionStatus.ACTIVE && autoRenew);
 
+const canRetryCharge = ({ offer, isBehindCharge }: OwnRetry): boolean =>
+  offer.kind === "offered" && !isBehindCharge;
+
 const answerFor = (
   subscription: OwnSubscriptionRow,
-  state: SubscriptionState,
+  { state, retry }: { state: SubscriptionState; retry: OwnRetry | null },
   ownSubscriptions: OwnSubscriptionRow[],
   now: Date,
 ): AthleteSubscription => {
   const settled = settleSubscription(state, now);
-  const currentPrice = currentPriceOf(subscription);
+  const graceTerms = retry?.grace.terms ?? null;
+  const currentPrice = graceTerms === null ? currentPriceOf(subscription) : ownPriceOf(graceTerms);
 
   return mapToAthleteSubscription(subscription, {
     state: settled,
     currentPrice,
     isAccessOpen: isSubscriptionOpen(settled, now),
     canCancel: canCancel(settled),
-    canPay: canPay(subscription, settled, currentPrice, ownSubscriptions, now),
-    canRetryCharge: false,
-    retriesLeft: 0,
+    canPay: canPay(
+      { subscription, state: settled, currentPrice, graceTerms },
+      ownSubscriptions,
+      now,
+    ),
+    canRetryCharge: retry !== null && canRetryCharge(retry),
+    retriesLeft: retry?.retriesLeft ?? 0,
   });
+};
+
+const listOwn = async (userId: string, now: Date): Promise<AthleteSubscription[]> => {
+  const ownSubscriptions = await readOwnSubscriptions(prisma, userId);
+
+  return Promise.all(
+    ownSubscriptions.map(async (subscription) => {
+      const state = toSubscriptionState(subscription);
+      const retry = await withMappedErrors(readOwnRetry(prisma, subscription, now), "Subscription");
+
+      return answerFor(subscription, { state, retry }, ownSubscriptions, now);
+    }),
+  );
 };
 
 const cancelState = (state: SubscriptionState, now: Date): SubscriptionState => {
@@ -215,7 +238,7 @@ const cancelSubscription = async (
     const writing = writeCancel(write, isPlanShared(subscription, ownSubscriptions), now);
 
     if (await withMappedErrors(writing, "Subscription")) {
-      return answerFor(subscription, next, ownSubscriptions, now);
+      return answerFor(subscription, { state: next, retry: null }, ownSubscriptions, now);
     }
   }
 
@@ -227,16 +250,7 @@ const cancelSubscription = async (
 export const createBillingSubscriptionApi = ({
   now = () => new Date(),
 }: BillingSubscriptionDeps = {}): BillingSubscriptionApi => ({
-  list: async (userId) => {
-    const requestedAt = now();
-    const ownSubscriptions = await readOwnSubscriptions(prisma, userId);
-
-    return {
-      subscriptions: ownSubscriptions.map((subscription) =>
-        answerFor(subscription, toSubscriptionState(subscription), ownSubscriptions, requestedAt),
-      ),
-    };
-  },
+  list: async (userId) => ({ subscriptions: await listOwn(userId, now()) }),
 
   cancel: async (userId, subscriptionId) => cancelSubscription(userId, subscriptionId, now()),
 });

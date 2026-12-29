@@ -13,6 +13,8 @@ import { isClosedForGood, isInGrace } from "./renewal-rules";
 
 export type GraceTerms = SoldTerms & { refusal: SaleRefusal | null };
 
+export type Grace = { terms: GraceTerms | null; renewed: RenewedSubscription };
+
 const closedRefusalOf = ({
   product,
   programs,
@@ -28,6 +30,24 @@ const closedRefusalOf = ({
   return programs.length === 0 ? "NO_PLAN" : "PLAN_NOT_DELIVERABLE";
 };
 
+export const readGrace = async (
+  client: Pick<TxClient, "purchase" | "subscription">,
+  subscription: Pick<
+    Subscription,
+    "id" | "userId" | "productId" | "provider" | "status" | "graceEndsAt"
+  >,
+  now: Date,
+): Promise<Grace | null> => {
+  if (!isInGrace(subscription, now)) {
+    return null;
+  }
+
+  const renewed = await readRenewed(client, subscription);
+  const sold = await findSoldTerms(client, subscription);
+
+  return { renewed, terms: sold === null ? null : { ...sold, refusal: closedRefusalOf(renewed) } };
+};
+
 export const readGraceTerms = async (
   client: Pick<TxClient, "purchase" | "subscription">,
   { userId, productId }: Pick<Subscription, "userId" | "productId">,
@@ -37,13 +57,7 @@ export const readGraceTerms = async (
     where: { userId_productId: { userId, productId } },
   });
 
-  if (subscription === null || !isInGrace(subscription, now)) {
-    return null;
-  }
+  const grace = subscription === null ? null : await readGrace(client, subscription, now);
 
-  const sold = await findSoldTerms(client, subscription);
-
-  return sold === null
-    ? null
-    : { ...sold, refusal: closedRefusalOf(await readRenewed(client, subscription)) };
+  return grace?.terms ?? null;
 };
