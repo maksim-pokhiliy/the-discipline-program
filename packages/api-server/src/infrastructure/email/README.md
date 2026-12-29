@@ -8,7 +8,7 @@ Email vendors are commoditized and interchangeable at the "send a single transac
 
 ## Shape
 
-`EmailPort.send(input)` accepts `from`, `to` (single address or array), `subject`, `html`, optional `text` fallback, optional `replyTo`. Returns `{ id }` — the vendor-assigned message ID, useful for webhook correlation (bounces, complaints, delivery receipts).
+`EmailPort.send(input)` accepts `from`, `to` (single address or array), `subject`, `html`, optional `text` fallback, optional `replyTo`, optional `idempotencyKey` (Resend sends one key once within a day). Returns `{ id }` — the vendor-assigned message ID, useful for webhook correlation (bounces, complaints, delivery receipts).
 
 The shape is the largest common denominator across Resend / Postmark / Amazon SES / Mailgun / Sendgrid. All of them accept this exact input structure and return an opaque message ID.
 
@@ -27,20 +27,22 @@ Live: **Resend** via `@repo/email/createResendEmailService`. React Email templat
 
 - **Template rendering.** Do we render HTML in-process (e.g. React Email → string) and pass it as `html`, or do we use the vendor's template engine and pass a template ID + merge vars? Current port shape assumes in-process rendering. If we go with vendor templates, `EmailPort.send` will need a discriminated union (`{ html } | { templateId, mergeVars }`) — this is a breaking change to the shape, but only affects the adapter layer until we have a domain consumer.
 - **Bulk / batch send.** Mass marketing blasts are out of scope for transactional (that's a CRM concern, not this port). If we ever need 1k+ messages in one call, add a `sendBatch` method to the port. Until then, the single-message shape stays.
-- **Idempotency keys.** We may need idempotency for webhook-driven sends (e.g. Stripe `invoice.paid` → receipt email). Not in the port yet because the webhook-handling layer isn't built. Will add as an optional `idempotencyKey?: string` on `SendEmailInput` when needed — non-breaking.
 - **Reply-to threading.** Currently `replyTo` is a single address. Postmark supports multiple reply-to addresses; Resend does not. Default to single until proven insufficient.
 
 ## Adapter placement
 
 The vendor is chosen: **Resend**, isolated to `@repo/email/createResendEmailService` (the ONLY file importing the `resend` SDK is `packages/email/src/client.ts`). api-server never imports `resend` directly.
 
-The send layer is a function-with-internal-cache, not a `defaultEmail` singleton injected via factory-DI. No endpoint injects an email port, so the simpler function style matches the live call sites:
+The send layer is a set of functions with an internal cache, not a `defaultEmail` singleton injected via factory-DI. No endpoint injects an email port, so the simpler function style matches the live call sites:
 
 1. `infrastructure/email/email-sender.ts` — the shared send module. Exposes:
    - `resolveEmailConfig({ required })` — reads `RESEND_API_KEY` / `EMAIL_FROM` / `EMAIL_REPLY_TO` from `@repo/env/email`. `required: true` throws `InternalServerError` when key/from are missing (loud-fail paths: invite, password reset); `required: false` returns `null` (best-effort paths: lead notification).
-   - one module-level service cache (`createResendEmailService` re-created only when the API key changes).
+   - `getEmailService(config)` — one module-level service cache (`createResendEmailService` re-created only when the API key changes). Not in the barrel.
    - `sendTransactionalEmail({ template, props, to, required, logKey, logCtx })` — renders via `@repo/email`'s `renderEmail(template, props)` (subject lives on the descriptor), sends through the cached service, and swallows + logs send failures (`${logKey}_send_failed`); never throws on a send failure. `logCtx` is `Record<string, string>` and carries only non-PII ids — recipient email/name flow through `to`/`props`, never into a log line.
 2. The `endpoints/**/send-*.ts` modules are thin wrappers: they build the per-template URL/props/recipient, then call `sendTransactionalEmail`. They keep their public exports (`sendInvitationEmail`, `sendPasswordResetEmail`, `sendLeadNotificationEmail`, plus `resolveInviteEmailConfig` / `resolveLeadEmailConfig` as one-line delegations to `resolveEmailConfig`) so consumers and test spies bind to the same names.
+3. `infrastructure/email/email-delivery.ts` — `deliverEmail({ to, email, idempotencyKey })` for a sender that keeps its own record, the billing emails. It sends an email that is already rendered and returns the outcome: `SENT`, `NOT_CONFIGURED` or `FAILED` with Resend's HTTP `status` (`null` without a reply) and error `code`, never its message. It never throws on a send failure and logs nothing. Not in the barrel: billing imports it lazily (`endpoints/billing/email-sender-lazy.ts`), so a malformed email variable cannot fail a billing route.
+
+**A local mailbox.** `src/test/resend-stub.ts` is a small server that takes the emails instead of Resend and lists them; the SDK reads `RESEND_BASE_URL` (`docs/runbooks/local-stack.md`). Nothing in the product knows of it.
 
 ## Non-goals
 
