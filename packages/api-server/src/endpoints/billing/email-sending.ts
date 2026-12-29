@@ -14,9 +14,8 @@ import {
 import { BadGatewayError, InternalServerError } from "@repo/errors";
 import { logger } from "@repo/shared";
 
-import type { EmailDelivery } from "../../infrastructure/email/email-delivery";
-
 import { failureCodeOf, reportBillingProblem } from "./billing-report";
+import { type Reply, readReply } from "./email-reply";
 import { type SendBillingEmail } from "./email-sender-lazy";
 import { type OwedContent } from "./owed-email-facts";
 import {
@@ -37,13 +36,7 @@ const MAX_TRIES_OF_REFUSED = 3;
 const MAX_SILENCES = 3;
 const SOON_LIMIT = 10;
 const SOON_MS = 30_000;
-const NOT_CONFIGURED = "NOT_CONFIGURED";
 const SENDER_FAILED = "SENDER_FAILED";
-const CLIENT_ERROR = 400;
-const SERVER_ERROR = 500;
-const CODES_OF_SENDER_REFUSAL: ReadonlySet<number> = new Set([401, 403, 429]);
-const SENT_BEFORE = "HTTP_409:invalid_idempotent_request";
-const ON_ITS_WAY = "HTTP_409:concurrent_idempotent_requests";
 
 export type EmailSendingDeps = {
   sendEmail: SendBillingEmail;
@@ -63,10 +56,6 @@ export type BillingEmailDeps = {
 export type BillingEmailApi = {
   sendSoon(): Promise<void>;
 };
-
-type NotSentKind = "NOT_CONFIGURED" | "SENDER_REFUSED" | "EMAIL_REFUSED" | "ON_ITS_WAY" | "SILENT";
-
-type Reply = { kind: "SENT" } | { kind: NotSentKind; failureCode: string };
 
 type Attempt = { count: "done" | "failed" | null; reply: Reply | null };
 
@@ -89,38 +78,6 @@ const wordingOf = ({ kind, facts }: OwedContent): SubscriptionWording => {
     case "PROGRAM_CLOSED":
       return programClosedWording(facts);
   }
-};
-
-const readReply = (delivery: EmailDelivery): Reply => {
-  if (delivery.kind !== "FAILED") {
-    return delivery.kind === "SENT"
-      ? { kind: "SENT" }
-      : { kind: "NOT_CONFIGURED", failureCode: NOT_CONFIGURED };
-  }
-
-  const { status, code } = delivery;
-
-  if (status === null) {
-    return { kind: "SILENT", failureCode: code };
-  }
-
-  const failureCode = `HTTP_${status}:${code}`;
-
-  if (failureCode === SENT_BEFORE) {
-    return { kind: "SENT" };
-  }
-
-  if (failureCode === ON_ITS_WAY) {
-    return { kind: "ON_ITS_WAY", failureCode };
-  }
-
-  if (CODES_OF_SENDER_REFUSAL.has(status)) {
-    return { kind: "SENDER_REFUSED", failureCode };
-  }
-
-  const isRefusal = status >= CLIENT_ERROR && status < SERVER_ERROR;
-
-  return { kind: isRefusal ? "EMAIL_REFUSED" : "SILENT", failureCode };
 };
 
 const send = async (

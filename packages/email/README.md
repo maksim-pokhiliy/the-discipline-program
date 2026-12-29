@@ -51,7 +51,7 @@ const { subject, html, text } = await renderEmail(invitationEmail, {
 
 ## Sending
 
-`EmailPort.send` takes an optional `idempotencyKey`, which Resend honours for a day. A failed send throws `EmailSendError` with the HTTP `status` (`null` when there was no reply) and Resend's error `code`; a send that takes longer than 10 s fails with the code `timeout`. Its `message` may quote the recipient; the `status` and the `code` never do.
+`EmailPort.send` takes an optional `idempotencyKey`, which Resend honours for a day. A failed send throws `EmailSendError` with the HTTP `status` (`null` when there was no reply) and Resend's error `code`; a send that takes longer than 10 s fails with the code `timeout`, and a malformed key, which Resend answers with a 400 `validation_error`, with the code `invalid_api_key`. Its `message` may quote the recipient; the `status` and the `code` never do.
 
 ## Adding a template
 

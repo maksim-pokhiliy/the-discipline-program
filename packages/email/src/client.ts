@@ -1,4 +1,4 @@
-import { Resend } from "resend";
+import { type ErrorResponse, Resend } from "resend";
 
 import {
   type EmailAddress,
@@ -17,12 +17,28 @@ export type ResendEmailServiceConfig = {
 const EMAIL_TIMEOUT_MS = 10_000;
 const TIMEOUT_CODE = "timeout";
 const UNKNOWN_ERROR_CODE = "unknown_error";
+const MALFORMED_KEY_CODE = "invalid_api_key";
+const MALFORMED_KEY_REPLY = {
+  statusCode: 400,
+  name: "validation_error",
+  message: "API key is invalid",
+} satisfies ErrorResponse;
 
 const formatAddress = (address: EmailAddress): string =>
   address.name ? `${address.name} <${address.email}>` : address.email;
 
 const formatRecipients = (to: EmailAddress | EmailAddress[]): string | string[] =>
   Array.isArray(to) ? to.map(formatAddress) : formatAddress(to);
+
+const isMalformedKey = ({ statusCode, name, message }: ErrorResponse): boolean =>
+  statusCode === MALFORMED_KEY_REPLY.statusCode &&
+  name === MALFORMED_KEY_REPLY.name &&
+  message === MALFORMED_KEY_REPLY.message;
+
+const codeOf = (error: ErrorResponse | null): string =>
+  error !== null && isMalformedKey(error)
+    ? MALFORMED_KEY_CODE
+    : (error?.name ?? UNKNOWN_ERROR_CODE);
 
 const withTimeout = async <T>(operation: Promise<T>, timeoutMs: number): Promise<T> => {
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
@@ -80,7 +96,7 @@ export const createResendEmailService = (config: ResendEmailServiceConfig): Emai
 
         throw new EmailSendError(`Resend send failed: ${reason}`, {
           status: response.error?.statusCode ?? null,
-          code: response.error?.name ?? UNKNOWN_ERROR_CODE,
+          code: codeOf(response.error),
         });
       }
 
