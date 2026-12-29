@@ -3,6 +3,7 @@ import { Resend } from "resend";
 import {
   type EmailAddress,
   type EmailPort,
+  EmailSendError,
   type SendEmailInput,
   type SendEmailResult,
 } from "./port";
@@ -14,6 +15,8 @@ export type ResendEmailServiceConfig = {
 };
 
 const EMAIL_TIMEOUT_MS = 10_000;
+const TIMEOUT_CODE = "timeout";
+const UNKNOWN_ERROR_CODE = "unknown_error";
 
 const formatAddress = (address: EmailAddress): string =>
   address.name ? `${address.name} <${address.email}>` : address.email;
@@ -26,7 +29,13 @@ const withTimeout = async <T>(operation: Promise<T>, timeoutMs: number): Promise
 
   const timeout = new Promise<never>((_, reject) => {
     timeoutId = setTimeout(
-      () => reject(new Error(`Resend send timed out after ${timeoutMs}ms`)),
+      () =>
+        reject(
+          new EmailSendError(`Resend send timed out after ${timeoutMs}ms`, {
+            status: null,
+            code: TIMEOUT_CODE,
+          }),
+        ),
       timeoutMs,
     );
   });
@@ -52,21 +61,27 @@ export const createResendEmailService = (config: ResendEmailServiceConfig): Emai
       const replyTo = input.replyTo ?? config.defaultReplyTo;
 
       const response = await withTimeout(
-        client.emails.send({
-          from: formatAddress(from),
-          to: formatRecipients(input.to),
-          subject: input.subject,
-          html: input.html,
-          ...(input.text !== undefined && { text: input.text }),
-          ...(replyTo && { replyTo: formatAddress(replyTo) }),
-        }),
+        client.emails.send(
+          {
+            from: formatAddress(from),
+            to: formatRecipients(input.to),
+            subject: input.subject,
+            html: input.html,
+            ...(input.text !== undefined && { text: input.text }),
+            ...(replyTo && { replyTo: formatAddress(replyTo) }),
+          },
+          input.idempotencyKey === undefined ? undefined : { idempotencyKey: input.idempotencyKey },
+        ),
         EMAIL_TIMEOUT_MS,
       );
 
       if (response.error || !response.data) {
         const reason = response.error?.message ?? "unknown error";
 
-        throw new Error(`Resend send failed: ${reason}`);
+        throw new EmailSendError(`Resend send failed: ${reason}`, {
+          status: response.error?.statusCode ?? null,
+          code: response.error?.name ?? UNKNOWN_ERROR_CODE,
+        });
       }
 
       return { id: response.data.id };
