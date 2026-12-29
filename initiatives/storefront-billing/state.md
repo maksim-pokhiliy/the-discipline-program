@@ -1,6 +1,6 @@
 # storefront-billing — state (the board)
 
-**Updated:** 2026-12-29 (claude) — **P1.3b runs: the emails and the athlete's own payment in the grace.** The owner answered the six questions of the contour (D-31, `step-1.3b-gate.md`): his own repeat comes on top of the automatic one and at most five times in a grace, a second email after the declined repeat, an email after every renewal, a closed program is noticed three days before the period ends, and a new card is accepted in the grace for a product off sale too. The prompt is `step-1.3b-prompt.md`; one migration is expected. **Next: the plan gate.**
+**Updated:** 2026-12-29 (claude) — **P1.3b runs: the emails and the athlete's own payment in the grace.** The owner answered the six questions of the contour (D-31, `step-1.3b-gate.md`): his own repeat comes on top of the automatic one and at most five times in a grace, a second email after the declined repeat, an email after every renewal, a closed program is noticed three days before the period ends, and a new card is accepted in the grace for a product off sale too. The prompt is `step-1.3b-prompt.md`. The plan is ratified the same day, one pull request with one additive migration; its rulings and the texts of the eight emails are in the gate record. **Next: the contract, the spec tests, the code on `claude/project-thread-6xoe7v`.**
 
 What stands between this board and the first real sale:
 
