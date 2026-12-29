@@ -213,6 +213,32 @@ Resolved by the owner: Denys had simply not published the plan — one publish c
 
 **STR.** As the coach, set a row rest and an inter-round rest on a rounds schema → publish → open the day as the athlete on the platform: neither rest is visible (19.08 screenshot). **Verify after.** Both rests render on the athlete session; the coach chip and the athlete line show the same value; the mobile projection output unchanged.
 
+## PU-19 · FEATURE (S) · platform/roster — a coach invite fails for an athlete who already has an account (25.12, post-window)
+
+**Ask.** Denys, 25.12: an athlete from the old app is coming back, her plan is written, but the invite answers "User with this email already exists" and she cannot be added to the plan either.
+
+**Root cause (confirmed, code + a prod read on 29.12).** The legacy import created platform accounts without a coach link, and the coach has no way to make that link. The invite only knows how to create a user: `coach-invite/create.ts:20` → `user-creation.ts:21` `tx.user.create` → the unique email → a conflict. The enroll dialog lists only the coach's own roster (`enroll-add-view.tsx:98`), so an unlinked athlete never shows up there. On 29.12 nine more imported athletes on prod had no coach; each of them hits the same wall on return. Workaround: under an ADMIN account, Users → the athlete → Coaches → Save Changes.
+
+**Fix sketch.** When the email belongs to a live ATHLETE with no coach, the invite links them to the inviting coach instead of failing. `assignAthleteToCoach` (`iam/assignment-sync.ts:73`, already used by billing) does the link; the same transaction creates the missing athlete profile and fills an empty name from the form. The invite email goes out only when the account has no password. Already on this coach's roster → say so plainly. Not an athlete → the conflict stays. **For the plan gate:** what happens when the athlete already has another coach, and whether the athlete is told about the link.
+
+**STR.** Take an ATHLETE account with a password and no coach → as the coach, Athletes → Invite athlete with that email → the conflict toast. **Verify after.** The same invite puts the athlete on the roster and in the plan's Enroll athletes list; no second account appears; the old password still works.
+
+---
+
+## PU-20 · FEATURE (S) · admin — the head coach cannot assign an athlete to a coach (29.12, owner)
+
+**Ask (owner, 29.12).** Let HEAD_COACH link athletes to coaches. Today Denys has to sign out and back in under his ADMIN account for that one action.
+
+**Grounding.** `updateUser` opens with `requireAdminStrict` (`users-admin.ts:93`) and the admin form is read-only for HEAD_COACH (`user-detail-form.tsx:21`), so the Coaches field is locked together with the name, the role and the timezone.
+
+**⚠️ Reopens D-2.** D-2 (27.07) dropped the HEAD_COACH capability upgrade in favour of two accounts, to be revisited "only if two-account juggling starts to hurt". The evidence since: PU-19's case could be solved only from the ADMIN account, and that account's password had to be reset by a direct database write on 29.12, because its address has no mailbox (PU-15). D-2 stands until the owner rules on it.
+
+**Fix sketch.** A separate action that changes only the coach links, open to ADMIN and HEAD_COACH. `updateUser`, `updateRole` and `deleteUser` keep the strict guard. **Sequence: after PU-19**, which removes most of the need; decide then whether this is still worth building.
+
+**Verify after.** HEAD_COACH can change an athlete's coaches and nothing else on the user form; role change, delete and name edit still answer 403 for that role.
+
+---
+
 ## Non-items (dispositioned)
 
 - **Legacy iOS app rejects platform creds** — WAS by design (separate auth domains). `apex-sunset` delivers the unification: after the P3.2b cutover the app authenticates against the platform — for the 7 attach athletes the platform password becomes the app password (apex-sunset AS-22). No post-uat code.

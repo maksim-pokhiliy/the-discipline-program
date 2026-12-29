@@ -139,3 +139,7 @@ The sourced-weight chip landed as PR #357 (`e7b4cfc1`, squash) after one more re
 ## 2026-08-31 — registry refresh: the full raw dump re-swept, PU-18 added
 
 The owner re-sent the entire raw UAT feedback (27.06 → 19.08) for reconciliation. Every item of the pinned 14-point summary maps to a registered PU: 1→PU-12 · 2→PU-01 ✅ · 3→PU-02 ✅ · 4→PU-03 · 5→PU-04 · 6→PU-13 (+PU-05 as evidence) · 7→PU-06 ✅ · 8→PU-07 · 9→PU-11+PU-17 · 10→PU-09 · 11→PU-10 · 12→PU-08/MP-22 ✅ · 13→PU-14 · 14→PU-15. One item post-dates the registry window and was missing: Denys, 19.08 — coach-set rest never renders on the athlete session (screenshot: a 6-rounds schema "ends" on Echo Bike and "restarts" with it). Registered as **PU-18** with a code-verified root cause: the contract and the builder carry BOTH rest carriers (row `rest`, schema `composition`), the coach chip renders, the mobile projection renders — the athlete module alone never reads `rest` (module-wide grep is empty). The non-item about the legacy app rejecting platform creds gained the apex-sunset cross-link (the P3.2b cutover delivers that unification; AS-22). No wave statuses moved — this entry only refreshes the corpus.
+
+## 2026-12-29 — PU-19 and PU-20 registered (claude)
+
+Denys could not invite a returning athlete whose account came from the legacy import. Two items came out of it: **PU-19** (the invite links an existing athlete instead of failing) and **PU-20** (HEAD_COACH may assign athletes to coaches; it reopens D-2, so it waits for the owner's call after PU-19). Nothing is scheduled into a wave yet.

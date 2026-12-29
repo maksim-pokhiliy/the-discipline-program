@@ -23,6 +23,8 @@ Lifecycle: `TRIAGED → REPRO'D → SPEC'D → IN-EXEC → PR → MERGED → VER
 | PU-15 | ops        | infra            | ALL `@thedisciplineprogram.com` mailboxes (head-coach@ + sender identities) | —    | ops  | OPEN (owner)                                             |
 | PU-16 | —          | platform         | Stas: platform "without the changes"                                        | —    | —    | **CLOSED** (plan was simply unpublished)                 |
 | PU-17 | feature    | email            | Email template redesign — de-generic, Claude Design pass                    | S/M  | W4+  | NEW (after PU-11)                                        |
+| PU-19 | feature    | platform/roster  | Coach invite attaches an existing athlete instead of failing                | S    | —    | NEW (29.12)                                              |
+| PU-20 | feature    | admin            | HEAD_COACH may assign athletes to coaches (reopens D-2)                     | S    | —    | NEW (29.12), owner call after PU-19                      |
 
 ## Waves
 
