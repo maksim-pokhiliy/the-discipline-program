@@ -42,12 +42,22 @@ The stages are run by the planner: an executor agent cannot start agents of its 
 
 First with the local Monobank, then in Monobank's test mode through the tunnel.
 
-- [ ] A renewal starts where the old period ended, and a second run charges nothing
-- [ ] A decline keeps the program open for 48 hours; a paid repeat makes the subscription active again
-- [ ] Two declines close the program at the end of the grace
-- [ ] An archived program is not charged
-- [ ] A charge that was taken without an answer is found, and nothing is charged twice
-- [ ] Test mode: a real charge of the stored card
-- [ ] Test mode: a refund told while the tunnel was down is found by the run
+- [x] A renewal starts where the old period ended, and a second run charges nothing
+- [x] A decline keeps the program open for 48 hours; a paid repeat makes the subscription active again
+- [x] Two declines close the program at the end of the grace
+- [x] An archived program is not charged
+- [x] A charge that was taken without an answer is found, and nothing is charged twice
+- [x] Test mode: a real charge of the stored card
+- [x] Test mode: a refund told while the tunnel was down is found by the run
 
-**Waits for his word:** the merge of #521, which applies the migration to production; points 4 to 7 of D-29. **For the release:** `CRON_SECRET` on the platform project before the deployment, then the log of the first hourly call; no rollback of the code after the first attempt to charge (`docs/DEPLOY.md`).
+**Passed, 2026-12-29.** He walked every item, the two in Monobank's test mode included: «чек-листы прошёл, всё отработало чисто, мне добавить нечего».
+
+**The merge.** Asked for the merge that applies the migration to production, he answered: «следующий шаг пока не начинай, просто закончи всё что нужно по этому шагу». #521 is merged as `ae82c432b` (squash); `db-migrate` applied `20261228150512_storefront_billing_renewals` to production the same minute (run 52565388340, green).
+
+**The rules of D-29, points 4 to 7.** They were put to him again with the handoff.
+
+- Point 6, a raised price: «это правило вредное для бизнеса. нужно продумать механизм», and «в этом шаге ничего не меняем, остается пока так». The mechanism was proposed to him the same day and he accepted it: D-30, step 3.1. Until then the code follows point 6.
+- Point 7, a run that stood still for more than 48 hours: he did not understand it at first; it was explained to him, and he has not come back to it.
+- Points 4 and 5: no objection and no word of confirmation. The code follows them.
+
+**Not done here:** the release. For it: `CRON_SECRET` on the platform project before the deployment, then the log of the first hourly call; no rollback of the code after the first attempt to charge (`docs/DEPLOY.md`).

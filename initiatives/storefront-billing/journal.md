@@ -1160,3 +1160,10 @@ The owner asked for the next step in the same session, on top of #512, with the 
 - 63 rulings, 25 of them after the two reviews. Review one: 46 candidates and 9 breakages, no refuters because every act-on finding came with a reproduction. Review two: 50 candidates, 18 reported, 4 breakages, 100 mutants of which 31 survived; the ones that change behaviour have tests now.
 - The largest lesson: a list that stops at the first outage lets one bad record stop everybody. Old records are now asked last and stop nothing.
 - Kept out on purpose: SB-164 to SB-168.
+
+## 2026-12-29 — 1.3a: closed (claude)
+
+- The owner's hand check passed, #521 merged (`ae82c432b`), the migration applied to production. No release.
+- SB-142, SB-145, SB-151, SB-152 and SB-153 are done with it. SB-26 and SB-113 keep the parts of their later steps.
+- One checklist item was unclear to him: it named shell functions and not where to type them. A hand check says the place of every action.
+- 1.3b goes on in another Claude account. What was only in the working files of this one is now in `step-1.3b-brief.md` and `step-1.3a-hand-check.md`.
