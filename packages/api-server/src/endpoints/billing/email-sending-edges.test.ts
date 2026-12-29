@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cleanupBillingFixtures, createBillingFixtureIds } from "../../test/billing-helpers";
-import { type BillingObservers, observeBilling } from "../../test/billing-observers";
+import { type BillingObservers, observeBilling, textOf } from "../../test/billing-observers";
 import { errorEventsOf } from "../../test/billing-run-fixtures";
 import { createClock } from "../../test/concurrency";
 import { createFakeEmail, failedWith, NOT_CONFIGURED } from "../../test/fake-email";
@@ -86,5 +86,18 @@ describe("an email that is not configured after an answer", () => {
       },
     ]);
     expect(await readEmail(owed)).toEqual(owed.email);
+  });
+});
+
+describe("the error of a run without its email variables", () => {
+  it.each(["RESEND_API_KEY", "EMAIL_FROM", "EMAIL_REPLY_TO"])("names %s", async (name) => {
+    const mail = createFakeEmail();
+
+    await createOwedEmail(ids, "ACTIVE");
+    mail.answerAlways(NOT_CONFIGURED);
+    await sendList(mail, createClock(PURCHASE_NOW));
+
+    expect(observers.reports).toHaveLength(1);
+    expect(textOf(observers.reports)).toContain(name);
   });
 });

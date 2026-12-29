@@ -219,7 +219,9 @@ const reportStop = (reply: Reply): void => {
     reportBillingProblem(
       "billing.email.not_configured",
       {},
-      new InternalServerError("RESEND_API_KEY or EMAIL_FROM is missing or malformed"),
+      new InternalServerError(
+        "RESEND_API_KEY or EMAIL_FROM is missing or malformed, or EMAIL_REPLY_TO is malformed",
+      ),
     );
   } else if (reply.kind === "SENDER_REFUSED") {
     reportBillingProblem(
