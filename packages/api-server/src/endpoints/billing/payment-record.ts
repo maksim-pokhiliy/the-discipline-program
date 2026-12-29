@@ -15,14 +15,14 @@ import { reportBillingProblem, throwServerError } from "./billing-report";
 import { moveEnrollmentsToRenewed } from "./enrollment-cover";
 import { type AppliedPayment, applyPayment, type Payment } from "./paid-period";
 import { findDueRefund, readRefund, recordRefund, type RefundReading } from "./payment-refund";
-import { fillMissingCard, isBuyerDeleted, paidTermsOf } from "./payment-terms";
+import { fillMissingCard, paidTermsOf } from "./payment-terms";
 import {
   findPaymentOf,
   lockAthletePurchases,
   PAYMENT_LOCK_WAIT_MS,
   paymentKindOf,
 } from "./purchase-claim";
-import { lockSubscription, toSubscriptionState } from "./subscription-now";
+import { isBuyerDeleted, lockSubscription, toSubscriptionState } from "./subscription-now";
 import { readToldPaymentInstant } from "./webhook-ledger";
 
 export type RecordPaymentInput = {

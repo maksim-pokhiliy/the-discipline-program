@@ -1,7 +1,8 @@
 import { type Subscription } from "@prisma/client";
 
 import { type TxClient } from "../../db/tx";
-import { notImplemented } from "../../utils";
+import { findOrThrow, toInputJson } from "../../utils";
+import { MS_PER_DAY } from "../../utils/date-helpers";
 
 import {
   type CanceledFacts,
@@ -12,6 +13,9 @@ import {
   type PaidFacts,
   type ProgramClosedFacts,
 } from "./owed-email-facts";
+import { isBuyerDeleted } from "./subscription-now";
+
+const LAPSE_DAYS = 3;
 
 export type BillingEmailEvent =
   | { kind: "ACTIVE" | "RENEWED"; purchaseId: string; facts: PaidFacts }
@@ -22,9 +26,87 @@ export type BillingEmailEvent =
   | { kind: "ENDS_SOON"; periodEnd: Date; facts: EndsSoonFacts }
   | { kind: "PROGRAM_CLOSED"; periodEnd: Date; facts: ProgramClosedFacts };
 
+const eventKeyOf = (subscriptionId: string, event: BillingEmailEvent): string => {
+  switch (event.kind) {
+    case "ACTIVE":
+      return `active:${event.purchaseId}`;
+    case "RENEWED":
+      return `renewed:${event.purchaseId}`;
+    case "CHARGE_FAILED":
+      return `charge-failed:${subscriptionId}:${event.graceEndsAt.toISOString()}`;
+    case "LAST_DAY":
+      return `last-day:${subscriptionId}:${event.graceEndsAt.toISOString()}`;
+    case "CLOSED":
+      return `closed:${subscriptionId}:${event.graceEndsAt.toISOString()}`;
+    case "CANCELED":
+      return `canceled:${subscriptionId}:${event.periodEnd.toISOString()}`;
+    case "ENDS_SOON":
+      return `ends-soon:${subscriptionId}:${event.periodEnd.toISOString()}`;
+    case "PROGRAM_CLOSED":
+      return `program-closed:${subscriptionId}:${event.periodEnd.toISOString()}`;
+  }
+};
+
+const lapseOf = (event: BillingEmailEvent, now: Date): Date => {
+  const lapsesAt = new Date(now.getTime() + LAPSE_DAYS * MS_PER_DAY);
+
+  switch (event.kind) {
+    case "ACTIVE":
+    case "RENEWED": {
+      const { accessEndsAt } = event.facts;
+
+      return accessEndsAt < lapsesAt ? accessEndsAt : lapsesAt;
+    }
+    case "CHARGE_FAILED":
+      return event.facts.repeatAt;
+    case "LAST_DAY":
+      return event.graceEndsAt;
+    case "CLOSED":
+    case "CANCELED":
+      return lapsesAt;
+    case "ENDS_SOON":
+      return event.periodEnd;
+    case "PROGRAM_CLOSED": {
+      const { accessEndsAt } = event.facts;
+
+      return accessEndsAt > lapsesAt ? accessEndsAt : lapsesAt;
+    }
+  }
+};
+
+const readProductTitle = async (tx: TxClient, id: string): Promise<string> => {
+  const { product } = await findOrThrow(
+    tx.subscription.findUnique({
+      where: { id },
+      select: { product: { select: { title: true } } },
+    }),
+    "Subscription",
+  );
+
+  return product.title;
+};
+
 export const oweEmail = async (
-  _tx: TxClient,
-  _subscription: Subscription,
-  _event: BillingEmailEvent,
-  _now: Date,
-): Promise<void> => notImplemented("oweEmail");
+  tx: TxClient,
+  { id: subscriptionId, userId, provider }: Subscription,
+  event: BillingEmailEvent,
+  now: Date,
+): Promise<void> => {
+  if (provider !== "MONOBANK" || (await isBuyerDeleted(tx, userId))) {
+    return;
+  }
+
+  const productTitle = await readProductTitle(tx, subscriptionId);
+
+  await tx.billingEmail.createMany({
+    data: {
+      eventKey: eventKeyOf(subscriptionId, event),
+      kind: event.kind,
+      subscriptionId,
+      facts: toInputJson({ ...event.facts, productTitle }),
+      createdAt: now,
+      lapsesAt: lapseOf(event, now),
+    },
+    skipDuplicates: true,
+  });
+};

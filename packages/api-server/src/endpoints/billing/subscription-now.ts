@@ -34,6 +34,9 @@ export const lockSubscription = async (
   return tx.subscription.findUnique({ where: { userId_productId: { userId, productId } } });
 };
 
+export const isBuyerDeleted = async (tx: TxClient, id: string): Promise<boolean> =>
+  (await tx.user.findUnique({ where: { id }, select: { id: true } })) === null;
+
 export const toSubscriptionState = (row: SubscriptionStateRow): SubscriptionState => ({
   status: SUBSCRIPTION_STATUS_MAP[row.status],
   autoRenew: row.autoRenew,
