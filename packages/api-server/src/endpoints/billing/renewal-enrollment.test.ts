@@ -8,15 +8,19 @@ import {
 } from "../../test/billing-helpers";
 import { observeBilling } from "../../test/billing-observers";
 import { payCharges, renew } from "../../test/billing-run-fixtures";
+import { payInvoice } from "../../test/fake-payment";
 import { cleanupRaw } from "../../test/helpers";
-import { MS_PER_DAY, PURCHASE_NOW } from "../../test/purchase-stand";
+import { MS_PER_DAY, MS_PER_SECOND, PURCHASE_NOW } from "../../test/purchase-stand";
 import {
   after,
   createSecondCover,
   createSubscriber,
+  NEXT_PERIOD_END,
   type Subscriber,
 } from "../../test/renewal-fixtures";
-import { createPlanOnSale } from "../../test/storefront-fixtures";
+import { createPlanOnSale, readSubscription } from "../../test/storefront-fixtures";
+
+import { createBillingSubscriptionApi } from "./subscription";
 
 const DELIVERIES: PlanDelivery[] = ["JOIN", "COPY"];
 const YESTERDAY = after(PURCHASE_NOW, -MS_PER_DAY);
@@ -45,6 +49,11 @@ const ENDED: [name: string, dates: RowDates][] = [
     { status: "CANCELED", currentPeriodEnd: YESTERDAY, canceledAt: FOUR_WEEKS_AGO },
   ],
   ["a row past its period that did not renew", { status: "ACTIVE", currentPeriodEnd: YESTERDAY }],
+];
+
+const OPEN_WITHOUT_RENEWAL: [name: string, dates: RowDates] = [
+  "an open row that does not renew",
+  { status: "ACTIVE", autoRenew: false },
 ];
 
 const readEnrollment = (id: string): Promise<PlanEnrollment> =>
@@ -89,7 +98,9 @@ const renewPaid = async ({ stand }: Pick<Subscriber, "stand">): Promise<void> =>
 
 describe("the enrollment of a program when its renewal is paid", () => {
   it.each(
-    DELIVERIES.flatMap((delivery) => ENDED.map(([name, dates]) => ({ delivery, name, dates }))),
+    DELIVERIES.flatMap((delivery) =>
+      [...ENDED, OPEN_WITHOUT_RENEWAL].map(([name, dates]) => ({ delivery, name, dates })),
+    ),
   )("moves to the renewed row from $name: $delivery", async ({ delivery, dates }) => {
     const enrolled = await createEnrolled(delivery);
     const hung = await hangOn(enrolled, delivery, dates);
@@ -103,9 +114,9 @@ describe("the enrollment of a program when its renewal is paid", () => {
     });
   });
 
-  it.each(DELIVERIES)("stays on another row that is open: %s", async (delivery) => {
+  it.each(DELIVERIES)("stays on another row that renews too: %s", async (delivery) => {
     const enrolled = await createEnrolled(delivery);
-    const hung = await hangOn(enrolled, delivery, {});
+    const hung = await hangOn(enrolled, delivery, { autoRenew: true });
 
     await renewPaid(enrolled);
 
@@ -119,6 +130,39 @@ describe("the enrollment of a program when its renewal is paid", () => {
     await renewPaid(enrolled);
 
     expect(await readEnrollment(free.id)).toEqual(free);
+  });
+});
+
+describe("the enrollment of a program when its renewal is cancelled during the call and paid", () => {
+  it.each([
+    ["moves from an open row that ends 1 ms earlier", -1, "renewed"],
+    ["stays on an open row that ends at the same time", 0, "other"],
+    ["stays on an open row that ends 1 ms later", 1, "other"],
+  ] as const)("%s", async (_name, shiftMs, winner) => {
+    const enrolled = await createEnrolled("JOIN");
+    const { stand, subscription } = enrolled;
+    const hung = await hangOn(enrolled, "JOIN", {
+      autoRenew: false,
+      currentPeriodEnd: after(NEXT_PERIOD_END, shiftMs),
+    });
+
+    stand.payment.hooks.onCharge = async (invoice) => {
+      payInvoice(invoice, stand.clock.now());
+      stand.clock.advance(MS_PER_SECOND);
+      await createBillingSubscriptionApi({ now: stand.clock.now }).cancel(
+        stand.buyer.id,
+        subscription.id,
+      );
+    };
+
+    expect(await renew(stand)).toEqual({ kind: "PAID" });
+    expect(await readSubscription(subscription.id)).toMatchObject({
+      status: "CANCELED",
+      currentPeriodEnd: NEXT_PERIOD_END,
+    });
+    expect((await readEnrollment(hung.id)).subscriptionId).toBe(
+      { renewed: subscription.id, other: hung.subscriptionId }[winner],
+    );
   });
 });
 

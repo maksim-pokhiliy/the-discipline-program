@@ -2,6 +2,7 @@ import { type Purchase, type PurchaseStage } from "@prisma/client";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { cleanupBillingFixtures, createBillingFixtureIds } from "../../test/billing-helpers";
+import { readRow } from "../../test/billing-run-fixtures";
 import { payInvoice } from "../../test/fake-payment";
 import {
   createInvoicedPurchase,
@@ -9,10 +10,16 @@ import {
   listTransactions,
   storedCardOf,
 } from "../../test/payment-fixtures";
-import { MS_PER_DAY, MS_PER_MINUTE, type PurchaseStand } from "../../test/purchase-stand";
+import {
+  MS_PER_DAY,
+  MS_PER_MINUTE,
+  PURCHASE_NOW,
+  type PurchaseStand,
+} from "../../test/purchase-stand";
 import {
   after,
   createInvoicedRenewal,
+  createPaidRenewal,
   createRenewalRecord,
   createSecondCover,
   createSubscriber,
@@ -26,6 +33,7 @@ import { createBillingSubscriptionApi } from "./subscription";
 
 const PAID_AGO_MS = 2 * MS_PER_DAY;
 const ENDED_AGO_MS = 3 * MS_PER_DAY;
+const CANCELED_BEFORE = after(PURCHASE_NOW, -8 * MS_PER_DAY);
 
 const ids = createBillingFixtureIds();
 
@@ -61,9 +69,35 @@ const createPage =
     return purchase;
   };
 
+const createClosedCharge = async (stand: PurchaseStand): Promise<Purchase> => {
+  const { purchase } = await createInvoicedRenewal(stand, {
+    stage: "CLOSED",
+    failureCode: "CHALLENGE",
+    ageMs: PAID_AGO_MS,
+  });
+
+  return purchase;
+};
+
+const createClosedBeforeAPaidOne = async (stand: PurchaseStand): Promise<void> => {
+  const { id, currentPeriodStart, currentPeriodEnd } = await readRow(stand);
+
+  await createInvoicedRenewal(stand, {
+    stage: "CLOSED",
+    failureCode: "59",
+    ageMs: stand.clock.now().getTime() - currentPeriodStart.getTime(),
+  });
+  await createPaidRenewal(stand, id, {
+    paidAt: after(currentPeriodStart, MS_PER_DAY),
+    periodStart: currentPeriodStart,
+    periodEnd: currentPeriodEnd,
+  });
+};
+
 const COMING: [name: string, create: (stand: PurchaseStand) => Promise<Purchase>][] = [
   ["a charge in CLAIMED", createCharge("CLAIMED")],
   ["a charge in UNCONFIRMED", createCharge("UNCONFIRMED")],
+  ["a closed charge with an invoice id", createClosedCharge],
   ["a renewing purchase in CLAIMED", createPage("CLAIMED")],
   ["a renewing purchase in OPEN", createPage("OPEN")],
   ["a renewing purchase in UNCONFIRMED", createPage("UNCONFIRMED")],
@@ -71,7 +105,8 @@ const COMING: [name: string, create: (stand: PurchaseStand) => Promise<Purchase>
 
 const NOT_COMING: [name: string, create: (stand: PurchaseStand) => Promise<unknown>][] = [
   ["there is no other record", async () => null],
-  ["its charge was closed", createCharge("CLOSED")],
+  ["its closed charge has no invoice", createCharge("CLOSED")],
+  ["a renewal was paid after it closed", createClosedBeforeAPaidOne],
   ["only a one-off page is open", createPage("OPEN", false)],
   [
     "the page is of another product",
@@ -113,9 +148,42 @@ describe("a cancel of a row that its dates have ended", () => {
   );
 });
 
+const GIVEN_UP = [
+  { stage: "UNCONFIRMED", failureCode: "NO_ANSWER" },
+  { stage: "CLOSED", failureCode: "CHALLENGE" },
+] as const;
+
+describe("a second cancel after a charge that was closed", () => {
+  const CASES = (["cancelled", "expired"] as const).flatMap((form) => [
+    { form, held: "an", verdict: "moves", isMoved: true },
+    { form, held: "no", verdict: "keeps", isMoved: false },
+  ]);
+
+  it.each(CASES)(
+    "$verdict the instant when the charge has $held invoice id: $form row",
+    async ({ form, isMoved }) => {
+      const cancelled = await createSubscriber(ids, {
+        form,
+        ...(form === "expired" ? { subscription: { canceledAt: CANCELED_BEFORE } } : {}),
+      });
+      const { stand, subscription } = cancelled;
+
+      await (isMoved ? createClosedCharge : createCharge("CLOSED"))(stand);
+      await cancel(cancelled);
+
+      expect(subscription.canceledAt).not.toEqual(stand.clock.now());
+      expect((await readSubscription(subscription.id)).canceledAt).toEqual(
+        isMoved ? stand.clock.now() : subscription.canceledAt,
+      );
+    },
+  );
+});
+
 describe("a payment found after the cancel of an ended row", () => {
   const CASES = ENDED_ROWS.flatMap(([row, form]) =>
-    SETTLEMENT_DOORS.map(([door, settle]) => ({ row, form, door, settle })),
+    SETTLEMENT_DOORS.flatMap(([door, settle]) =>
+      GIVEN_UP.map((givenUp) => ({ row, form, door, settle, ...givenUp })),
+    ),
   );
 
   const payBeforeTheCancel = (
@@ -129,12 +197,13 @@ describe("a payment found after the cancel of an ended row", () => {
     );
 
   it.each(CASES)(
-    "adds its period and leaves the row cancelled, without a card: $row, $door",
-    async ({ form, settle }) => {
+    "adds its period and leaves the row cancelled, without a card: $row, $stage, $door",
+    async ({ form, settle, stage, failureCode }) => {
       const ended = await createEnded(form);
       const { stand, subscription } = ended;
       const charge = await createInvoicedRenewal(stand, {
-        stage: "UNCONFIRMED",
+        stage,
+        failureCode,
         ageMs: PAID_AGO_MS,
       });
 

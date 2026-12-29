@@ -17,8 +17,9 @@ import {
 } from "../../test/billing-run-fixtures";
 import { outcomeOf } from "../../test/concurrency";
 import { payInvoice } from "../../test/fake-payment";
-import { createInvoicedPurchase } from "../../test/payment-fixtures";
+import { createInvoicedPurchase, listEventsOf } from "../../test/payment-fixtures";
 import { createPurchaseStand, MS_PER_HOUR } from "../../test/purchase-stand";
+import { refuseWrites } from "../../test/refused-writes";
 import { createSubscriber, NEXT_PERIOD_END, PERIOD_END } from "../../test/renewal-fixtures";
 import { readPurchase } from "../../test/storefront-fixtures";
 import { loseMessage } from "../../test/unfinished-messages";
@@ -106,6 +107,36 @@ describe("a message about a charge without an invoice id", () => {
       providerRef: invoice.providerRef,
       stage: "CLAIMED",
     });
+  });
+});
+
+describe("a message whose invoice id cannot be stored", () => {
+  it("fails and stays unfinished, and its second delivery stores the id", async () => {
+    const { stand, purchase, invoice } = await createChargeWithoutId();
+    const message = stand.payment.tell(invoice);
+    const refusal = await refuseWrites({
+      table: "app_purchases",
+      column: "providerRef",
+      value: invoice.providerRef,
+    });
+
+    try {
+      await expect(stand.webhook.receive(message)).rejects.toThrow();
+      expect(await refusal.countRefused()).toBeGreaterThan(0);
+    } finally {
+      await refusal.allow();
+    }
+
+    expect(await listEventsOf(ids, invoice)).toMatchObject([
+      { processedAt: null, error: expect.any(String) },
+    ]);
+
+    await stand.webhook.receive(message);
+
+    expect((await readPurchase(purchase.id)).providerRef).toBe(invoice.providerRef);
+    expect(await listEventsOf(ids, invoice)).toMatchObject([
+      { processedAt: expect.any(Date), error: null },
+    ]);
   });
 });
 
