@@ -26,7 +26,12 @@ export type BillingEmailEvent =
   | { kind: "ENDS_SOON"; periodEnd: Date; facts: EndsSoonFacts }
   | { kind: "PROGRAM_CLOSED"; periodEnd: Date; facts: ProgramClosedFacts };
 
-const eventKeyOf = (subscriptionId: string, event: BillingEmailEvent): string => {
+type WithoutFacts<Owed> = Owed extends BillingEmailEvent ? Omit<Owed, "facts"> : never;
+
+export const eventKeyOf = (
+  subscriptionId: string,
+  event: WithoutFacts<BillingEmailEvent>,
+): string => {
   switch (event.kind) {
     case "ACTIVE":
       return `active:${event.purchaseId}`;

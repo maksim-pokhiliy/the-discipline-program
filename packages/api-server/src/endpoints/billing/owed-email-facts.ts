@@ -1,3 +1,4 @@
+import { type BillingEmail } from "@prisma/client";
 import { z } from "zod";
 
 import { Currency } from "@repo/contracts/common";
@@ -44,6 +45,25 @@ export const programClosedFactsSchema = factsSchema.extend({
   isInGrace: z.boolean(),
   isAccessOver: z.boolean(),
 });
+
+const owedContentSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("ACTIVE"), facts: paidFactsSchema }),
+  z.object({ kind: z.literal("RENEWED"), facts: paidFactsSchema }),
+  z.object({ kind: z.literal("CHARGE_FAILED"), facts: chargeFailedFactsSchema }),
+  z.object({ kind: z.literal("LAST_DAY"), facts: lastDayFactsSchema }),
+  z.object({ kind: z.literal("CLOSED"), facts: closedFactsSchema }),
+  z.object({ kind: z.literal("CANCELED"), facts: canceledFactsSchema }),
+  z.object({ kind: z.literal("ENDS_SOON"), facts: endsSoonFactsSchema }),
+  z.object({ kind: z.literal("PROGRAM_CLOSED"), facts: programClosedFactsSchema }),
+]);
+
+export type OwedContent = z.infer<typeof owedContentSchema>;
+
+export const readOwedContent = ({
+  kind,
+  facts,
+}: Pick<BillingEmail, "kind" | "facts">): OwedContent | null =>
+  owedContentSchema.safeParse({ kind, facts }).data ?? null;
 
 type FactsOfEvent<T extends typeof factsSchema> = Omit<z.infer<T>, "productTitle">;
 

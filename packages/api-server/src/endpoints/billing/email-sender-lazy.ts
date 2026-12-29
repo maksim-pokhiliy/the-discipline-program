@@ -1,6 +1,19 @@
 import type { DeliverEmailInput, EmailDelivery } from "../../infrastructure/email/email-delivery";
-import { notImplemented } from "../../utils";
 
 export type SendBillingEmail = (input: DeliverEmailInput) => Promise<EmailDelivery>;
 
-export const sendBillingEmail: SendBillingEmail = async () => notImplemented("sendBillingEmail");
+const loadDelivery = async (): Promise<SendBillingEmail | null> => {
+  try {
+    const { deliverEmail } = await import("../../infrastructure/email/email-delivery");
+
+    return deliverEmail;
+  } catch {
+    return null;
+  }
+};
+
+export const sendBillingEmail: SendBillingEmail = async (input) => {
+  const deliver = await loadDelivery();
+
+  return deliver === null ? { kind: "NOT_CONFIGURED" } : deliver(input);
+};
