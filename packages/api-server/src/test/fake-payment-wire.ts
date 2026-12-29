@@ -66,5 +66,6 @@ export const toWireBody = (state: PurchaseState): Record<string, unknown> => ({
   createdDate: state.createdAt.toISOString(),
   modifiedDate: state.modifiedAt.toISOString(),
   ...(state.reference === null ? {} : { reference: state.reference }),
+  ...(state.failureCode === null ? {} : { errCode: state.failureCode }),
   ...(state.storedCard === null ? {} : { walletData: toWallet(state.storedCard) }),
 });

@@ -6,7 +6,7 @@ import { withoutHeaderAttributes, withoutRequestCredentials } from "./request-cr
 const isProduction = process.env.NODE_ENV === "production";
 
 const MONOBANK_API_PATH = "/api/merchant/";
-const BILLING_WEBHOOK_PATH = "/api/billing/monobank/";
+const PATHS_WITHOUT_REQUEST_DATA = ["/api/billing/monobank/", "/api/cron/"];
 const QUERY_OF_ADDRESS = /\?.*$/;
 const ADDRESS_OUTSIDE_MONOBANK_API = new RegExp(`^(?!.*${MONOBANK_API_PATH})`);
 
@@ -16,11 +16,13 @@ const dropMonobankBreadcrumb = (breadcrumb: Sentry.Breadcrumb): Sentry.Breadcrum
   return typeof url === "string" && url.includes(MONOBANK_API_PATH) ? null : breadcrumb;
 };
 
-const isBillingWebhookEvent = ({ request, transaction }: Sentry.Event): boolean =>
-  [request?.url, transaction].some((address) => address?.includes(BILLING_WEBHOOK_PATH));
+const isWithoutRequestData = ({ request, transaction }: Sentry.Event): boolean =>
+  PATHS_WITHOUT_REQUEST_DATA.some((path) =>
+    [request?.url, transaction].some((address) => address?.includes(path)),
+  );
 
-const dropBillingWebhookRequest = <Event extends Sentry.Event>(event: Event): Event => {
-  if (!isBillingWebhookEvent(event)) {
+const dropPrivateRequest = <Event extends Sentry.Event>(event: Event): Event => {
+  if (!isWithoutRequestData(event)) {
     return event;
   }
 
@@ -43,7 +45,7 @@ const dropBillingWebhookRequest = <Event extends Sentry.Event>(event: Event): Ev
 const cleanRequest = <Event extends Sentry.Event>(event: Event): Event => {
   delete event.request?.data;
 
-  return withoutAddressSecrets(dropBillingWebhookRequest(withoutRequestCredentials(event)));
+  return withoutAddressSecrets(dropPrivateRequest(withoutRequestCredentials(event)));
 };
 
 export const initSentryServer = (): void => {

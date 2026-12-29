@@ -12,7 +12,7 @@ import {
 import { prisma } from "../../db/client";
 import { TX_BUDGET_DEFAULT } from "../../db/transaction-config";
 import { type TxClient } from "../../db/tx";
-import { findOrThrow, handlePrismaError } from "../../utils";
+import { findOrThrow, handlePrismaError, withMappedErrors } from "../../utils";
 
 import { type OpenPurchase, readPurchasesInTheWay, toOpenPurchase } from "./purchase-in-the-way";
 import {
@@ -29,6 +29,8 @@ export const START_LOCK_WAIT_MS = 4_000;
 export const PAYMENT_LOCK_WAIT_MS = 30_000;
 
 export const INVOICE_VALIDITY_SECONDS = 3_600;
+
+const PAGE_LIFE_MS = INVOICE_VALIDITY_SECONDS * MS_PER_SECOND;
 
 const TERM_FIELDS = [
   "productId",
@@ -127,7 +129,13 @@ const splitOpenInTheWay = (
   inTheWay: Purchase[],
   terms: PurchaseTerms,
 ): { same: OpenPurchase | null; different: OpenPurchase[] } => {
-  if (inTheWay.some(({ stage }) => stage === "CLAIMED")) {
+  const claimed = inTheWay.filter(({ stage }) => stage === "CLAIMED");
+
+  if (claimed.some(({ kind }) => kind === "RENEWAL")) {
+    throw new PaymentProcessingError();
+  }
+
+  if (claimed.length > 0) {
     throw new PurchaseInProgressError();
   }
 
@@ -154,11 +162,12 @@ const hasUndeliveredPayment = async (
   return undelivered !== null;
 };
 
-const insertClaim = (
+export const insertClaim = (
   tx: TxClient,
   userId: string,
   terms: PurchaseTerms,
   now: Date,
+  lifeMs: number,
 ): Promise<Purchase> =>
   tx.purchase.create({
     data: {
@@ -166,7 +175,7 @@ const insertClaim = (
       userId,
       stage: "CLAIMED",
       createdAt: now,
-      expiresAt: new Date(now.getTime() + INVOICE_VALIDITY_SECONDS * MS_PER_SECOND),
+      expiresAt: new Date(now.getTime() + lifeMs),
     },
   });
 
@@ -197,7 +206,7 @@ const claimInTx = async (
     return { kind: "open-in-the-way", alreadyPaid, ...splitOpenInTheWay(inTheWay, terms) };
   }
 
-  const purchase = await insertClaim(tx, userId, terms, decidedAt);
+  const purchase = await insertClaim(tx, userId, terms, decidedAt, PAGE_LIFE_MS);
 
   return {
     kind: "claimed",
@@ -221,35 +230,54 @@ export const claimPurchase = async (
   }
 };
 
-type StageMove =
+export type StageMove =
   | { from: "CLAIMED"; to: { stage: "OPEN"; providerRef: string; pageUrl: string } }
   | { from: "CLAIMED"; to: { stage: "UNCONFIRMED" } }
-  | { from: "OPEN"; providerRef: string; to: { stage: "CLOSED" } };
+  | {
+      from: "CLAIMED";
+      providerRef?: string | null;
+      to: { stage: "CLOSED" | "UNCONFIRMED"; failureCode: string };
+    }
+  | {
+      from: "UNCONFIRMED";
+      providerRef?: string | null;
+      to: { stage: "CLOSED"; failureCode: string };
+    }
+  | { from: "OPEN"; providerRef: string; to: { stage: "CLOSED" } }
+  | { from: "OPEN"; providerRef: string; to: { stage: "UNCONFIRMED"; failureCode: string } };
 
-export const movePurchase = async (
+export const movePurchaseIn = async (
+  client: Pick<TxClient, "purchase">,
   id: string,
   { from, to, ...held }: StageMove,
 ): Promise<boolean> => {
-  try {
-    const { count } = await prisma.purchase.updateMany({
-      where: { id, stage: from, ...held },
-      data: to,
-    });
+  const { count } = await client.purchase.updateMany({
+    where: { id, stage: from, ...held },
+    data: to,
+  });
 
-    return count === 1;
-  } catch (error) {
-    return handlePrismaError(error, { entity: "Purchase" });
-  }
+  return count === 1;
 };
+
+export const movePurchase = (id: string, move: StageMove): Promise<boolean> =>
+  withMappedErrors(movePurchaseIn(prisma, id, move), "Purchase");
 
 export const closeOpenPurchase = async (id: string, providerRef: string): Promise<void> => {
   await movePurchase(id, { from: "OPEN", providerRef, to: { stage: "CLOSED" } });
 };
 
-type PaymentOwner = Pick<Purchase, "id" | "providerRef" | "autoRenew">;
+type PaymentOwner = Pick<Purchase, "id" | "providerRef" | "kind" | "autoRenew">;
 
-export const paymentKindOf = ({ autoRenew }: Pick<Purchase, "autoRenew">): TransactionKind =>
-  autoRenew ? "INITIAL" : "ONE_OFF";
+export const paymentKindOf = ({
+  kind,
+  autoRenew,
+}: Pick<Purchase, "kind" | "autoRenew">): TransactionKind => {
+  if (kind === "RENEWAL") {
+    return "RENEWAL";
+  }
+
+  return autoRenew ? "INITIAL" : "ONE_OFF";
+};
 
 export const findPaymentOf = (
   client: Pick<TxClient, "transaction">,

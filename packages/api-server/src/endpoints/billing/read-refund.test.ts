@@ -20,6 +20,7 @@ const stateOf = (status: PurchaseStatus, returnedCents: number | null): Purchase
   storedCard: null,
   paidWith: null,
   returnedCents,
+  failureCode: null,
 });
 
 const FULL: RefundReading = { kind: "FULL", returnedCents: AMOUNT_CENTS };

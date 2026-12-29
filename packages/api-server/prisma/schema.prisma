@@ -332,6 +332,7 @@ model Subscription {
   graceEndsAt            DateTime?
   canceledAt             DateTime?
   endedAt                DateTime?
+  nextChargeAt           DateTime?
   createdAt              DateTime           @default(now())
   updatedAt              DateTime           @updatedAt
   transactions           Transaction[]
@@ -390,6 +391,8 @@ model Purchase {
   pageUrl       String?
   expiresAt     DateTime
   deliveredAt   DateTime?
+  checkedAt     DateTime?
+  failureCode   String?
   createdAt     DateTime              @default(now())
   updatedAt     DateTime              @updatedAt
   webhookEvents BillingWebhookEvent[]
@@ -428,6 +431,7 @@ enum PurchaseKind {
   NEW
   EXTENSION
   PAY_NOW
+  RENEWAL
 }
 
 enum PurchaseStage {
