@@ -20,7 +20,7 @@ import {
 } from "./purchase-claim";
 import { readPurchasesInTheWay } from "./purchase-in-the-way";
 import {
-  findDoubtfulCharge,
+  findDoubtfulCharges,
   findPurchaseWithCard,
   findSoldTerms,
   readRenewed,
@@ -130,6 +130,34 @@ const yieldTo = async (
   return page === undefined ? null : { claim: { kind: "page-over", page }, hold: null };
 };
 
+const waitForDoubt = async (
+  tx: TxClient,
+  subscription: Subscription,
+  now: Date,
+): Promise<ClaimResult | null> => {
+  const doubtful = await findDoubtfulCharges(tx, subscription);
+
+  if (doubtful.length === 0) {
+    return null;
+  }
+
+  const doubtOfRun = doubtful.find(({ startedBy }) => startedBy !== "ATHLETE");
+
+  if (doubtOfRun === undefined) {
+    return notCharged("HELD");
+  }
+
+  const { id: subscriptionId } = subscription;
+
+  await putOff(tx, { id: subscriptionId }, now, NEXT_CHARGE_MS);
+
+  return notCharged("HELD", {
+    subscriptionId,
+    cause: "UNCONFIRMED_CHARGE",
+    purchaseId: doubtOfRun.id,
+  });
+};
+
 const claimCharge = async (
   tx: TxClient,
   subscription: Subscription,
@@ -137,16 +165,6 @@ const claimCharge = async (
   now: Date,
 ): Promise<ClaimResult> => {
   const { id: subscriptionId, userId, productId, cardToken } = subscription;
-  const doubtful = await findDoubtfulCharge(tx, subscription);
-
-  if (doubtful !== null) {
-    await putOff(tx, { id: subscriptionId }, now, NEXT_CHARGE_MS);
-
-    const { id: purchaseId } = doubtful;
-
-    return notCharged("HELD", { subscriptionId, cause: "UNCONFIRMED_CHARGE", purchaseId });
-  }
-
   const sold = await findSoldTerms(tx, subscription);
 
   if (sold === null) {
@@ -213,6 +231,7 @@ const claimInTx = async (
 
   return (
     (await yieldTo(tx, subscription, inTheWay, now)) ??
+    (await waitForDoubt(tx, subscription, now)) ??
     claimCharge(tx, subscription, product.title, now)
   );
 };

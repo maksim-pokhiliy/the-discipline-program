@@ -116,14 +116,14 @@ export const doubtfulChargeWhere = ({
   createdAt: { gte: currentPeriodEnd },
 });
 
-export const findDoubtfulCharge = (
+export const findDoubtfulCharges = (
   tx: TxClient,
   subscription: Subscription,
-): Promise<Pick<Purchase, "id"> | null> =>
-  tx.purchase.findFirst({
+): Promise<Pick<Purchase, "id" | "startedBy">[]> =>
+  tx.purchase.findMany({
     where: doubtfulChargeWhere(subscription),
     orderBy: NEWEST_FIRST,
-    select: { id: true },
+    select: { id: true, startedBy: true },
   });
 
 export const findSoldTerms = (

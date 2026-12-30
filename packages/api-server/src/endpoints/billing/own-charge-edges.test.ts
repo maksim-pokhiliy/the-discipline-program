@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { prisma } from "../../db/client";
 import { cleanupBillingFixtures, createBillingFixtureIds } from "../../test/billing-helpers";
-import { observeBilling } from "../../test/billing-observers";
+import { type BillingObservers, observeBilling } from "../../test/billing-observers";
 import {
   countCharges,
   DECLINED_BY_BANK,
@@ -10,6 +10,7 @@ import {
   failReads,
   payCharges,
   readRow,
+  runOf,
 } from "../../test/billing-run-fixtures";
 import { payInvoice } from "../../test/fake-payment";
 import { cleanupRaw } from "../../test/helpers";
@@ -20,11 +21,12 @@ import {
   createOwnRecord,
   GRACE_ENDS_AT,
   PROCESSING_409,
+  REPEAT_AT,
   retryOutcome,
 } from "../../test/own-charge-fixtures";
 import { createInvoicedPurchase } from "../../test/payment-fixtures";
 import { MS_PER_HOUR, MS_PER_MINUTE, type PurchaseStand } from "../../test/purchase-stand";
-import { after } from "../../test/renewal-fixtures";
+import { after, REPEAT_MS } from "../../test/renewal-fixtures";
 import {
   createPlanOnSale,
   createProductOnSale,
@@ -36,8 +38,10 @@ import { createBillingSubscriptionApi } from "./subscription";
 
 const ids = createBillingFixtureIds();
 
+let observers: BillingObservers;
+
 beforeEach(() => {
-  observeBilling();
+  observers = observeBilling();
 });
 
 afterEach(async () => {
@@ -118,6 +122,29 @@ describe("a charge of another product beside an own attempt", () => {
 
     expect(await isRetryOffered(stand)).toBe(true);
     expect(await retryOutcome(stand)).toMatchObject({ answer: { outcome: "PAID" } });
+  });
+});
+
+describe("an own attempt in doubt beside an older doubt about a charge of the run", () => {
+  it("leaves the row put off by a day and the run's charge told of", async () => {
+    const { stand } = await createInGrace(ids);
+
+    stand.clock.set(REPEAT_AT);
+
+    const ofRun = await createOwnRecord(stand, "UNCONFIRMED", {
+      startedBy: "RUN",
+      ageMs: MS_PER_HOUR,
+    });
+
+    await createOwnRecord(stand, "UNCONFIRMED", { ageMs: MS_PER_MINUTE });
+    payCharges(stand);
+    await runOf(stand);
+
+    expect(countCharges(stand)).toBe(0);
+    expect((await readRow(stand)).nextChargeAt).toEqual(after(REPEAT_AT, REPEAT_MS));
+    expect(observers.linesOf("billing.renewal.held")).toMatchObject([
+      { data: { cause: "UNCONFIRMED_CHARGE", purchaseId: ofRun.id } },
+    ]);
   });
 });
 
