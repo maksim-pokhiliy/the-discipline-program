@@ -72,7 +72,7 @@ const planWork = async (
   return [
     ...work.filter(({ kind }) => kind === "deliver"),
     ...work.filter(({ kind }) => kind === "settle"),
-  ].slice(0, MAX_PURCHASES);
+  ].filter(({ purchase }, place) => place < MAX_PURCHASES || purchase.productId === askedProductId);
 };
 
 const doWork = async (deps: SettlementDeps, work: Work): Promise<WorkResult> => {
