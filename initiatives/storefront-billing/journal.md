@@ -1201,3 +1201,13 @@ The owner asked for the next step in the same session, on top of #512, with the 
 - The plan is nine tasks in one pull request, without a migration (`step-1.4-gate.md`, "The plan gate"). Twelve rulings at the gate, none for the owner.
 - A probe answered a question that the design had left to a guess: a full refund inside a running period leaves the marks of a one-off period that is over, and the same refund in the grace does not. The reasons of a closed program went from four to three, which is what the prompt had asked for.
 - Two authors wrote the tests from the prompt before any code. Today's answers of the iOS API are pinned by status, headers and body as text; those pins are green on the old code and stay as they are.
+
+## 2026-12-30 — 1.4: built, reviewed twice (claude)
+
+- **The code.** One question in front of the day that the app reads (`mobile-compat/program-access.ts`), a text day, a reason and the plans in the list of subscriptions, the plan's id on a closed session. The account is in `step-1.4-gate.md`.
+- **How it ran.** A cloud container, every stage an agent launched by the planner: research, design and plan, contract, two testers who saw no code, one implementer, two reviews of three lenses and a breaker each, one fix pass after each. The testers' files that a ruling changed later were changed by a tester in a checkout without the code.
+- **Counts.** Points: 5 at boundary 1, 2 at boundary 2, 7 from the reviews, none returned, none critical. Where the hole was: the spec or design 3, the spec tests 7, no hole 4. Candidates before any cap: 38 and 35, reported 15 and 11, refuted 0 (no refuters ran: what asked for a change was reproduced by a run). Mutants: 60 run and 54 caught, then 109 and 91; the 7 that changed behaviour have tests now. Freeze violations: 0.
+- **What the reviews taught.** Three reviewers found the same defect on their own: an answer that is read after the commit can fail after the commit. What an answer needs is read before it. And a filter that widens (`{ ...link, planId }`) needs a test in which something of a stranger stands next to it.
+- **Dropped with a reason:** the date that the text day takes and then gets overwritten by the requested string (the row type wants one, a test of the year 1 holds the echo); one request in the gap of a coach's link and publish may serve a day (the next one heals it); a reason of an expired row that changes when he cancels later (both words stay true).
+- **New:** SB-178; words in SB-176.
+- **Next:** the owner's check.
