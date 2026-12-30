@@ -201,7 +201,7 @@ const cancelInTx = async (
   write: CancelWrite,
   isShared: boolean,
   now: Date,
-): Promise<boolean> => {
+): Promise<EnrolledPlanRow[] | null> => {
   if (isShared) {
     await lockAthletePurchases(tx, write.userId, START_LOCK_WAIT_MS);
   }
@@ -209,7 +209,7 @@ const cancelInTx = async (
   const isWritten = await updateCanceled(tx, write);
 
   if (!isWritten) {
-    return false;
+    return null;
   }
 
   if (isShared) {
@@ -218,15 +218,26 @@ const cancelInTx = async (
 
   await oweEmailOfCancel(tx, write, now);
 
-  return true;
+  return readEnrolledPlans(tx, write.userId);
 };
 
-const isStillAsRead = async ({ userId, id, read }: CancelWrite): Promise<boolean> =>
-  (await prisma.subscription.count({ where: { id, userId, ...read } })) === 1;
+const readPlansIfUnchanged = async ({
+  userId,
+  id,
+  read,
+}: CancelWrite): Promise<EnrolledPlanRow[] | null> => {
+  const count = await prisma.subscription.count({ where: { id, userId, ...read } });
 
-const writeCancel = (write: CancelWrite, isShared: boolean, now: Date): Promise<boolean> =>
+  return count === 1 ? readEnrolledPlans(prisma, userId) : null;
+};
+
+const writeCancel = (
+  write: CancelWrite,
+  isShared: boolean,
+  now: Date,
+): Promise<EnrolledPlanRow[] | null> =>
   isSameCancel(write.read, write.next)
-    ? isStillAsRead(write)
+    ? readPlansIfUnchanged(write)
     : prisma.$transaction((tx) => cancelInTx(tx, write, isShared, now), TX_BUDGET_DEFAULT);
 
 const cancelSubscription = async (
@@ -247,10 +258,9 @@ const cancelSubscription = async (
     const write = { userId, id: subscriptionId, read: state, next };
 
     const writing = writeCancel(write, isPlanShared(subscription, ownSubscriptions), now);
+    const enrolledPlans = await withMappedErrors(writing, "Subscription");
 
-    if (await withMappedErrors(writing, "Subscription")) {
-      const enrolledPlans = await readEnrolledPlans(prisma, userId);
-
+    if (enrolledPlans !== null) {
       return answerFor(
         subscription,
         { state: next, retry: null },
