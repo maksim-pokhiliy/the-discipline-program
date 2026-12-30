@@ -46,10 +46,10 @@ export const lmsSessionDetailApi = {
       throw new NotFoundError("Session not found");
     }
 
-    const { access, planTitle } = reached;
+    const { access, planId, planTitle } = reached;
 
     return access === EnrollmentAccess.OPEN
       ? loadOpenSession(userId, sessionId)
-      : { access, planId: "cnotimplemented", planTitle };
+      : { access, planId, planTitle };
   },
 };
