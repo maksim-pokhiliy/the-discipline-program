@@ -478,12 +478,17 @@ be paid now: the row is `ACTIVE` from the payment on, for four weeks and without
   before its cancel;
 - "Ending on" with the date: buy with `autoRenew: false`, let the time pass until `currentPeriodEnd` is two days
   ahead (`26 days` for one period) and call the run. `reminders` is 1;
-- "No more renewals: Local renewal": buy with `autoRenew: true`, let the same time pass, archive the plan and
-  call the run. `notices` is 1, the row no longer renews and has no card. Set the plan back to `ACTIVE`
-  afterwards:
+- "No more renewals: Local renewal": buy with `autoRenew: true`, let the same time pass and archive the plan:
 
   ```sql
   UPDATE lms_training_plans SET status = 'ARCHIVED' WHERE name = 'Shim Stand Demo Plan';
+  ```
+
+  Call the run. `notices` is 1, the row no longer renews and has no card. Set the plan back to `ACTIVE`
+  afterwards:
+
+  ```sql
+  UPDATE lms_training_plans SET status = 'ACTIVE' WHERE name = 'Shim Stand Demo Plan';
   ```
 
 **The other outcomes** go to the same address. A choice holds for one charge, of the run or of step 8, and
