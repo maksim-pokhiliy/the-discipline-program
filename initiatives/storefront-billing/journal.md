@@ -1189,3 +1189,9 @@ The owner asked for the next step in the same session, on top of #512, with the 
 - One sentence of "Payment failed" changed on his word: it names the 48 hours beside the hour. His word went down the chain: the testers' expectations first, then the code. One test takes the number from the length of the grace.
 - One checklist item stopped him: "the same again" hid a command that acts on one charge only. A hand check writes every command out each time it is needed.
 - SB-166, SB-167 and SB-169 are done with it. SB-165 is weaker now and stays open.
+
+## 2026-12-30 — the contour of 1.4, and the step starts (claude)
+
+- Read before the contour: the shim, the gate, both walls of the web, the app itself. Two finds. The app never looks at an enrollment, so an athlete who was closed for want of a payment would get his trainings back the day the coach removes him. And the golden contract tests compare us with the old backend, which no longer runs, so they prove nothing now: today's answers get tests of their own before the change.
+- The question about the paused and the removed athlete was not understood as put. It took one athlete, three dates and a table of what the app shows; the answer is D-32. A rule goes to him as a table of cases from the start.
+- Mode full, his hand check at the end, the code's pull request waits for him.
