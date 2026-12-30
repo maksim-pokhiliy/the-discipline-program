@@ -1,6 +1,6 @@
 # storefront-billing — state (the board)
 
-**Updated:** 2026-12-30 (claude) — **P1.3b is built and waits for the owner's hand check: every event of a subscription brings one email, and in the grace the athlete pays again with the same card or with a new one.** PR #528, verified at `01554d1d`; the merge is his and applies a migration to production. The checklist is `step-1.3b-hand-check.md`, the reviews and the texts of the emails are in `step-1.3b-gate.md`. **Next: his check of #528, the merge on his word, then the contour of the next step.**
+**Updated:** 2026-12-30 (claude) — **P1.3b is built and waits for the owner's hand check: every event of a subscription brings one email, and in the grace the athlete pays again with the same card or with a new one.** PR #528, verified at `d4a087ab`; the merge is his and applies a migration to production. He is walking the checklist: the first two items passed, one sentence of an email is changed on his word. The checklist is `step-1.3b-hand-check.md`, the reviews and the texts of the emails are in `step-1.3b-gate.md`. **Next: his check of #528, the merge on his word, then the contour of the next step.**
 
 What stands between this board and the first real sale:
 
