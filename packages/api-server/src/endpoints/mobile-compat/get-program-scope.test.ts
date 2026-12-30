@@ -4,13 +4,17 @@ import { cleanupBillingFixtures, createBillingFixtureIds } from "../../test/bill
 import { LEGACY_LEVEL_SCALED } from "../../test/golden-fixture";
 import {
   ATHLETE_KINDS,
-  closedSubscription,
+  CLOSED,
   createLinkedPlan,
   createProgramAthlete,
   createProgramPlan,
   enroll,
   type EnrollmentForm,
+  LATEST,
   NO_PROGRAM,
+  OPEN,
+  PAUSED,
+  type ProgramAthlete,
   readProgram,
   servedTraining,
   textDay,
@@ -23,8 +27,6 @@ const DATE = "2026-12-10";
 const EMPTY_DATE = "2026-12-11";
 const EXERCISE = "power snatch";
 const DAYS = [trainingDay(DATE, EXERCISE)];
-
-const CLOSED: EnrollmentForm = { subscription: closedSubscription() };
 
 afterEach(async () => {
   await cleanupBillingFixtures(ids);
@@ -84,6 +86,32 @@ describe.each(ATHLETE_KINDS)("the program of a %s athlete", (kind) => {
       NO_PROGRAM,
     ]);
   });
+});
+
+describe.each<[name: string, form: EnrollmentForm, answer: (athlete: ProgramAthlete) => unknown]>([
+  ["closed", CLOSED, (athlete) => textDay(athlete, DATE)],
+  ["bought and paused", { ...PAUSED, ...OPEN }, () => NO_PROGRAM],
+])("a %s program on a date with trainings for others", (_name, form, answer) => {
+  it.each(ATHLETE_KINDS)(
+    "gives a %s athlete neither that of another level nor that of another athlete",
+    async (kind) => {
+      const athlete = await createProgramAthlete(ids, kind);
+      const planId = await createLinkedPlan(ids, athlete, DAYS);
+
+      await enroll(ids, planId, athlete, form);
+
+      for (const other of [
+        await createProgramAthlete(ids, "GENERAL", { legacyLevelId: LEGACY_LEVEL_SCALED }),
+        await createProgramAthlete(ids, "INDIVIDUAL"),
+      ]) {
+        await createLinkedPlan(ids, other, [
+          trainingDay(DATE, "for another", { publishedAt: LATEST }),
+        ]);
+      }
+
+      expect(await readProgram(athlete, DATE)).toEqual(answer(athlete));
+    },
+  );
 });
 
 describe("a link that names another athlete", () => {

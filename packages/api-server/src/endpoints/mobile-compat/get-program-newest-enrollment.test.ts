@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanupBillingFixtures, createBillingFixtureIds } from "../../test/billing-helpers";
 import { cleanupRaw } from "../../test/helpers";
 import {
-  closedSubscription,
+  CLOSED,
   createLinkedPlan,
   createProgramAthlete,
   deletePlan,
@@ -14,7 +14,7 @@ import {
   LATEST,
   LONG_AGO,
   NO_PROGRAM,
-  openSubscription,
+  OPEN,
   PAUSED,
   type ProgramAthlete,
   readProgram,
@@ -35,8 +35,6 @@ const removedAt = (deletedAt: Date): EnrollmentForm => ({
   deletedAt,
 });
 
-const CLOSED: EnrollmentForm = { subscription: closedSubscription() };
-const OPEN: EnrollmentForm = { subscription: openSubscription() };
 const FIRST: EnrollmentForm = { ...removedAt(LATER), createdAt: LONG_AGO };
 const AGAIN: EnrollmentForm = { createdAt: LATEST };
 const REMOVED_AGAIN: EnrollmentForm = { ...AGAIN, ...removedAt(REMOVED_AGAIN_AT) };

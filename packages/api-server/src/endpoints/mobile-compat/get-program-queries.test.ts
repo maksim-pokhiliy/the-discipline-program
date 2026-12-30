@@ -4,12 +4,12 @@ import { prisma } from "../../db/client";
 import { cleanupBillingFixtures, createBillingFixtureIds } from "../../test/billing-helpers";
 import { LEGACY_LEVEL_PRO } from "../../test/golden-fixture";
 import {
-  closedSubscription,
+  CLOSED,
   createLinkedPlan,
   createProgramAthlete,
   enroll,
   type EnrollmentForm,
-  openSubscription,
+  OPEN,
   PAUSED,
   type ProgramAthlete,
   readProgram,
@@ -25,9 +25,6 @@ const DATE = "2026-12-10";
 const DAYS = [trainingDay(DATE, "wall balls")];
 const PRISMA_CALLS_OF_A_REQUEST = 2;
 const STATEMENTS_WITHOUT_A_SUBSCRIPTION = 2;
-
-const OPEN: EnrollmentForm = { subscription: openSubscription() };
-const CLOSED: EnrollmentForm = { subscription: closedSubscription() };
 
 const READ_METHODS = [
   "findMany",

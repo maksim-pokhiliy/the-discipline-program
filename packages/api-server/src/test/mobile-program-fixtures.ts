@@ -194,6 +194,10 @@ export type EnrollmentForm = {
   subscription?: SubscriptionForm;
 };
 
+export const OPEN: EnrollmentForm = { subscription: openSubscription() };
+
+export const CLOSED: EnrollmentForm = { subscription: closedSubscription() };
+
 export const PAUSED: EnrollmentForm = { status: EnrollmentStatus.PAUSED };
 
 export const REMOVED: EnrollmentForm = { status: EnrollmentStatus.REMOVED, deletedAt: LATEST };

@@ -7,7 +7,9 @@ import {
   createBillingFixtureIds,
   createTrackedBuyer,
 } from "../../test/billing-helpers";
+import { outcomeOf } from "../../test/concurrency";
 import { cleanupRaw } from "../../test/helpers";
+import { lostConnection } from "../../test/lost-connection";
 import { createSubscriber } from "../../test/renewal-fixtures";
 import {
   createPaidSubscription,
@@ -249,5 +251,19 @@ describe("the reads behind the plans of a subscription", () => {
     expect(countReads()).toBe(0);
     expect(subscriptions).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(subscriptions.mock.calls)).not.toContain("enrollments");
+  });
+
+  it("refuse the list with our own error when the database is lost", async () => {
+    const buyer = await createTrackedBuyer(ids);
+    const plan = await createPlanOnSale(ids);
+
+    await enroll(buyer.id, plan, { subscriptionId: await subscribe(buyer.id, [plan]) });
+    vi.spyOn(prisma.planEnrollment, "findMany").mockRejectedValue(lostConnection());
+
+    expect(await outcomeOf(api.list(buyer.id))).toMatchObject({
+      kind: "refused",
+      statusCode: 500,
+      message: expect.stringContaining("Database operation failed"),
+    });
   });
 });

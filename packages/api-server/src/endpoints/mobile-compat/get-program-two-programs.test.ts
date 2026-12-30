@@ -4,7 +4,7 @@ import { cleanupBillingFixtures, createBillingFixtureIds } from "../../test/bill
 import {
   ATHLETE_KINDS,
   type AthleteKind,
-  closedSubscription,
+  CLOSED,
   createLinkedPlan,
   createProgramAthlete,
   enroll,
@@ -13,7 +13,7 @@ import {
   LATEST,
   LONG_AGO,
   NO_PROGRAM,
-  openSubscription,
+  OPEN,
   PAUSED,
   type ProgramAthlete,
   readProgram,
@@ -25,14 +25,12 @@ import {
 
 const ids = createBillingFixtureIds();
 
-const LATE_DATE = "2026-12-10";
-const EARLY_DATE = "2026-12-11";
+const FIRST_PUBLISHED_LAST = "2026-12-10";
+const SECOND_PUBLISHED_LAST = "2026-12-11";
 const LONE_DATE = "2026-12-12";
 const FIRST_ID = 71;
 const SECOND_ID = 72;
 
-const CLOSED: EnrollmentForm = { subscription: closedSubscription() };
-const OPEN: EnrollmentForm = { subscription: openSubscription() };
 const WITHOUT_SUBSCRIPTION: EnrollmentForm = {};
 
 const createAthleteOfTwoPlans = async (
@@ -42,13 +40,13 @@ const createAthleteOfTwoPlans = async (
 ): Promise<ProgramAthlete> => {
   const athlete = await createProgramAthlete(ids, kind);
   const firstPlanId = await createLinkedPlan(ids, athlete, [
-    trainingDay(LATE_DATE, "first", { legacyRowId: FIRST_ID, publishedAt: LATEST }),
-    trainingDay(EARLY_DATE, "first", { legacyRowId: FIRST_ID, publishedAt: LONG_AGO }),
+    trainingDay(FIRST_PUBLISHED_LAST, "first", { legacyRowId: FIRST_ID, publishedAt: LATEST }),
+    trainingDay(SECOND_PUBLISHED_LAST, "first", { legacyRowId: FIRST_ID, publishedAt: LONG_AGO }),
     trainingDay(LONE_DATE, "first", { legacyRowId: FIRST_ID, publishedAt: LATEST }),
   ]);
   const secondPlanId = await createLinkedPlan(ids, athlete, [
-    trainingDay(LATE_DATE, "second", { legacyRowId: SECOND_ID, publishedAt: LATER }),
-    trainingDay(EARLY_DATE, "second", { legacyRowId: SECOND_ID, publishedAt: LATER }),
+    trainingDay(FIRST_PUBLISHED_LAST, "second", { legacyRowId: SECOND_ID, publishedAt: LATER }),
+    trainingDay(SECOND_PUBLISHED_LAST, "second", { legacyRowId: SECOND_ID, publishedAt: LATER }),
   ]);
 
   await enroll(ids, firstPlanId, athlete, first);
@@ -61,8 +59,8 @@ const createAthleteOfTwoPlans = async (
 };
 
 const readDates = async (athlete: ProgramAthlete) => ({
-  firstPublishedLast: await readProgram(athlete, LATE_DATE),
-  firstPublishedFirst: await readProgram(athlete, EARLY_DATE),
+  firstPublishedLast: await readProgram(athlete, FIRST_PUBLISHED_LAST),
+  firstPublishedFirst: await readProgram(athlete, SECOND_PUBLISHED_LAST),
   onlyTheFirstHasADay: await readProgram(athlete, LONE_DATE),
 });
 
@@ -78,8 +76,8 @@ describe.each(ATHLETE_KINDS)("two programs of a %s athlete", (kind) => {
     const athlete = await createAthleteOfTwoPlans(kind, CLOSED, OPEN);
 
     expect(await readDates(athlete)).toEqual({
-      firstPublishedLast: secondServed(athlete, LATE_DATE),
-      firstPublishedFirst: secondServed(athlete, EARLY_DATE),
+      firstPublishedLast: secondServed(athlete, FIRST_PUBLISHED_LAST),
+      firstPublishedFirst: secondServed(athlete, SECOND_PUBLISHED_LAST),
       onlyTheFirstHasADay: NO_PROGRAM,
     });
   });
@@ -88,8 +86,8 @@ describe.each(ATHLETE_KINDS)("two programs of a %s athlete", (kind) => {
     const athlete = await createAthleteOfTwoPlans(kind, CLOSED, CLOSED);
 
     expect(await readDates(athlete)).toEqual({
-      firstPublishedLast: textDay(athlete, LATE_DATE),
-      firstPublishedFirst: textDay(athlete, EARLY_DATE),
+      firstPublishedLast: textDay(athlete, FIRST_PUBLISHED_LAST),
+      firstPublishedFirst: textDay(athlete, SECOND_PUBLISHED_LAST),
       onlyTheFirstHasADay: textDay(athlete, LONE_DATE),
     });
   });
@@ -100,8 +98,8 @@ describe("a closed program beside one without a subscription", () => {
     const athlete = await createAthleteOfTwoPlans("GENERAL", CLOSED, WITHOUT_SUBSCRIPTION);
 
     expect(await readDates(athlete)).toEqual({
-      firstPublishedLast: secondServed(athlete, LATE_DATE),
-      firstPublishedFirst: secondServed(athlete, EARLY_DATE),
+      firstPublishedLast: secondServed(athlete, FIRST_PUBLISHED_LAST),
+      firstPublishedFirst: secondServed(athlete, SECOND_PUBLISHED_LAST),
       onlyTheFirstHasADay: NO_PROGRAM,
     });
   });
@@ -114,8 +112,8 @@ describe("a closed program beside one without a subscription", () => {
     const athlete = await createAthleteOfTwoPlans("GENERAL", CLOSED, form);
 
     expect(await readDates(athlete)).toEqual({
-      firstPublishedLast: secondServed(athlete, LATE_DATE),
-      firstPublishedFirst: secondServed(athlete, EARLY_DATE),
+      firstPublishedLast: secondServed(athlete, FIRST_PUBLISHED_LAST),
+      firstPublishedFirst: secondServed(athlete, SECOND_PUBLISHED_LAST),
       onlyTheFirstHasADay: textDay(athlete, LONE_DATE),
     });
   });
@@ -129,19 +127,19 @@ describe.each<[name: string, form: EnrollmentForm]>([
 ])("a program %s", (_name, form) => {
   it("gives no program on a date with its day", async () => {
     const athlete = await createProgramAthlete(ids, "GENERAL");
-    const planId = await createLinkedPlan(ids, athlete, [trainingDay(LATE_DATE, "withdrawn")]);
+    const planId = await createLinkedPlan(ids, athlete, [trainingDay(LONE_DATE, "withdrawn")]);
 
     await enroll(ids, planId, athlete, form);
 
-    expect(await readProgram(athlete, LATE_DATE)).toEqual(NO_PROGRAM);
+    expect(await readProgram(athlete, LONE_DATE)).toEqual(NO_PROGRAM);
   });
 
   it("leaves the days to an open program and gives no program without them", async () => {
     const athlete = await createAthleteOfTwoPlans("GENERAL", form, OPEN);
 
     expect(await readDates(athlete)).toEqual({
-      firstPublishedLast: secondServed(athlete, LATE_DATE),
-      firstPublishedFirst: secondServed(athlete, EARLY_DATE),
+      firstPublishedLast: secondServed(athlete, FIRST_PUBLISHED_LAST),
+      firstPublishedFirst: secondServed(athlete, SECOND_PUBLISHED_LAST),
       onlyTheFirstHasADay: NO_PROGRAM,
     });
   });
@@ -150,8 +148,8 @@ describe.each<[name: string, form: EnrollmentForm]>([
     const athlete = await createAthleteOfTwoPlans("GENERAL", form, CLOSED);
 
     expect(await readDates(athlete)).toEqual({
-      firstPublishedLast: textDay(athlete, LATE_DATE),
-      firstPublishedFirst: textDay(athlete, EARLY_DATE),
+      firstPublishedLast: textDay(athlete, FIRST_PUBLISHED_LAST),
+      firstPublishedFirst: textDay(athlete, SECOND_PUBLISHED_LAST),
       onlyTheFirstHasADay: textDay(athlete, LONE_DATE),
     });
   });
