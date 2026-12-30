@@ -15,5 +15,4 @@ export enum SubscriptionClosedReason {
   PAYMENT_FAILED = "PAYMENT_FAILED",
   CANCELED = "CANCELED",
   PERIOD_ENDED = "PERIOD_ENDED",
-  ENDED = "ENDED",
 }

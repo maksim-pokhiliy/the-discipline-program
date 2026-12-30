@@ -3,7 +3,7 @@ import { type SubscriptionClosedReason } from "@repo/contracts/billing/subscript
 import { type SubscriptionState } from "./subscription-state-machine.types";
 
 export const closedReasonOf = (
-  _state: Pick<SubscriptionState, "autoRenew" | "canceledAt" | "currentPeriodEnd" | "endedAt">,
+  _state: Pick<SubscriptionState, "autoRenew" | "canceledAt">,
 ): SubscriptionClosedReason => {
   throw new Error("closedReasonOf is not implemented");
 };
