@@ -52,3 +52,27 @@ Stages before it: one research agent, one agent for design and plan, both fresh;
 **On the check.** The states of the subscription are set by SQL in the file for his check. The demo seed does not change, because the same script serves production.
 
 **What he has to know.** An open screen of the app changes when the day is turned or the app restarted. After a full refund a screen can say that the period is over and not that the money went back. An admin of the app whose own access is closed sees "Edit" over the text; its saving goes to an address that the platform does not have, so nothing can be written.
+
+## Built and reviewed, 2026-12-30
+
+- **What stands.** Branch `claude/project-thread-jnuw94`, verified at `c7714eb2`. No migration, no variable, no flag. The contract and the tests from the prompt came before the code, and no code agent touched them.
+- **The first review** found no wrong answer to the app: 800 combinations and 160 random athletes against a model of D-32. It found a cancel that was written and then answered with an error, when the plans for its answer could not be read; now the plans are read in the same transaction, so the cancel is taken back and the error tells the truth. The rule of the enrollment that decides became simpler: the live one, or else the one removed last (the words in D-32).
+- **The second review**, by agents that had not seen the first, found no defect in behaviour: 20,196 checks along 104 random lives through the application's own writers, 860 cancels that fail or race at every step, 928 hostile requests against the old code. It found four gaps in the tests, the main one a day of another level or athlete that no test would have noticed. They are closed.
+- **The planner's own check at `c7714eb2`:** 6,154 api-server tests, 4,951 in the other projects, types, lint, boundaries, format, the build of the platform. On the built app, over HTTP: every state of the checklist below, the headers as before the change, the list of subscriptions with the reason and the plan.
+- **One consequence of the table, for his information.** An athlete who was closed or removed by the coach, and whom the coach then adds without a subscription and removes again, sees the trainings in the app again: the last enrollment has no subscription. This is the second row of his table and today's behaviour; 4.1 ends it together with SB-11.
+- **Left over:** SB-176, SB-177, SB-178.
+
+## The handoff
+
+The checklist is `step-1.4-hand-check.md`. The pull request with the code waits for his check and his word.
+
+- [ ] As now: trainings
+- [ ] Paid: trainings, nothing changes
+- [ ] In the grace: trainings
+- [ ] The grace is over: "Subscription inactive" on every date, a rest day too
+- [ ] Closed, the profile and the sign-in work
+- [ ] The site's list of subscriptions gives the reason and the plan
+- [ ] Paid again: the trainings are back
+- [ ] Paused by the coach: "There is no program for today"
+- [ ] Closed, then removed by the coach: "There is no program for today"
+- [ ] Two programs, one closed: the other one's days alone
