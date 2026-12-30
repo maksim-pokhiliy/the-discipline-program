@@ -167,21 +167,31 @@ const ENDS_TOLD: StillTrue[] = [
   ],
 ];
 
+const expectLapsedAt = async (
+  instant: Date,
+  kind: BillingEmailKind,
+  options: StillTrue[2],
+): Promise<void> => {
+  const owed = await createOwedEmail(ids, kind, options);
+  const mail = createFakeEmail();
+
+  await sendList(mail, createClock(instant));
+
+  expect(await readEmail(owed)).toMatchObject({ outcome: "LAPSED", settledAt: instant });
+  expect(mail.sent).toEqual([]);
+  expect(errorEventsOf(observers)).toEqual([]);
+  expect(observers.reports).toEqual([]);
+};
+
 describe("an email that tells an end of the access still to come", () => {
   it.each(ENDS_TOLD)(
     "lapses unsent and without an error once that end is over: %s, %s",
-    async (kind, _name, options) => {
-      const owed = await createOwedEmail(ids, kind, options);
-      const mail = createFakeEmail();
-      const clock = createClock(after(SOON_ENDS_AT, 1));
+    (kind, _name, options) => expectLapsedAt(after(SOON_ENDS_AT, 1), kind, options),
+  );
 
-      await sendList(mail, clock);
-
-      expect(await readEmail(owed)).toMatchObject({ outcome: "LAPSED", settledAt: clock.now() });
-      expect(mail.sent).toEqual([]);
-      expect(errorEventsOf(observers)).toEqual([]);
-      expect(observers.reports).toEqual([]);
-    },
+  it.each(ENDS_TOLD)(
+    "lapses unsent and without an error at the very instant of that end: %s, %s",
+    (kind, _name, options) => expectLapsedAt(SOON_ENDS_AT, kind, options),
   );
 
   it.each(ENDS_TOLD)("goes out just before that end: %s, %s", async (kind, _name, options) => {

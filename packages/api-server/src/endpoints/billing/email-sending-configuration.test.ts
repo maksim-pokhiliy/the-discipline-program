@@ -78,6 +78,7 @@ const WRONG_VARIABLES: [name: string, variables: Record<string, string>][] = [
   ["an empty key", { ...VARIABLES, RESEND_API_KEY: "" }],
   ["an empty sender's address", { ...VARIABLES, EMAIL_FROM: "" }],
   ["a malformed sender's address", { ...VARIABLES, EMAIL_FROM: "not-an-address" }],
+  ["a malformed address for replies", { ...VARIABLES, EMAIL_REPLY_TO: "not-an-address" }],
 ];
 
 describe("a server whose email variables are wrong", () => {

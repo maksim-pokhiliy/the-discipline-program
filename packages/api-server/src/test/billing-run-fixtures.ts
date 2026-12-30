@@ -4,7 +4,7 @@ import { type AppError, TimeoutError } from "@repo/errors";
 
 import { type BillingRunReport, createBillingRunApi } from "../endpoints/billing/billing-run";
 import { encryptCardToken } from "../endpoints/billing/card-token-cipher";
-import { renewSubscription, type RenewalOutcome } from "../endpoints/billing/renewal";
+import { attemptRenewal, type RenewalOutcome } from "../endpoints/billing/renewal";
 import { isSubscriptionOpen } from "../endpoints/billing/subscription-now";
 import { createMonobankAdapter } from "../infrastructure/payment";
 import {
@@ -49,11 +49,19 @@ export const runOf = (
   { sendEmail }: Pick<FakeEmail, "sendEmail"> = createFakeEmail(),
 ) => createBillingRunApi({ getPayment: () => payment.port, sendEmail, now: clock.now }).run();
 
-export const renew = ({ payment, clock, buyer, onSale }: PurchaseStand): Promise<RenewalOutcome> =>
-  renewSubscription(
+export const renew = async ({
+  payment,
+  clock,
+  buyer,
+  onSale,
+}: PurchaseStand): Promise<RenewalOutcome> => {
+  const { outcome } = await attemptRenewal(
     { payment: payment.port, now: clock.now },
     { userId: buyer.id, productId: onSale.product.id },
   );
+
+  return outcome;
+};
 
 export const runHourly = async (
   stand: Pick<PurchaseStand, "payment" | "clock">,

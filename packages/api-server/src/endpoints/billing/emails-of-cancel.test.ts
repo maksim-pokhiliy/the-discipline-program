@@ -12,6 +12,7 @@ import { MS_PER_DAY, MS_PER_HOUR, PURCHASE_NOW } from "../../test/purchase-stand
 import { refuseWrites } from "../../test/refused-writes";
 import {
   after,
+  createInvoicedRenewal,
   createSecondCover,
   createSubscriber,
   type RenewingOptions,
@@ -145,6 +146,38 @@ describe("a second cancel", () => {
       `canceled:${subscription.id}:${paid.currentPeriodEnd.toISOString()}`,
     ]);
   });
+
+  it.each(ROUTES)(
+    "that stops nothing is not told of after a late payment gave the row another period: %s",
+    async (route) => {
+      const subscriber = await createOn(route, { form: "due" });
+      const { stand, subscription } = subscriber;
+      const late = await createInvoicedRenewal(stand);
+
+      await cancel(subscriber);
+      stand.clock.advance(MS_PER_HOUR);
+      payInvoice(late.invoice, stand.clock.now());
+      await settleByMessage(stand, late);
+
+      const paid = await readRow(stand);
+
+      await createInvoicedPurchase(stand, { autoRenew: true, kind: "EXTENSION" });
+      stand.clock.advance(MS_PER_HOUR);
+      await cancel(subscriber);
+
+      expect((await listOwedEmails(stand.buyer.id)).map(({ eventKey }) => eventKey)).toEqual([
+        `canceled:${subscription.id}:${subscription.currentPeriodEnd.toISOString()}`,
+        `renewed:${late.purchase.id}`,
+      ]);
+      expect(paid).toMatchObject({ status: "CANCELED" });
+      expect(paid.currentPeriodEnd.getTime()).toBeGreaterThan(stand.clock.now().getTime());
+      expect(await readRow(stand)).toMatchObject({
+        status: "CANCELED",
+        canceledAt: stand.clock.now(),
+        currentPeriodEnd: paid.currentPeriodEnd,
+      });
+    },
+  );
 
   it("made at the same moment as the first is not told of", async () => {
     const subscriber = await createSubscriber(ids, { form: "running" });
