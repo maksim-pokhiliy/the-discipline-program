@@ -1172,3 +1172,13 @@ The owner asked for the next step in the same session, on top of #512, with the 
 
 - Begun in the new account from the repository alone. The board, the code and the hand-over file agree. The index of `decisions.md` missed D-29 and D-30 and has them now.
 - Six questions, answered the same day (D-31, `step-1.3b-gate.md`). Three of them the brief did not have: the reminder in the grace that D-11 promised and the plan dropped, the closed program that the run sees only when the period is already over, and the new card that the sale rules refuse for a product off sale while the old card goes on being charged.
+
+## 2026-12-30 — 1.3b: built, reviewed twice, handed over (claude)
+
+- **The code.** Eight emails, each written in the transaction of its event and sent once; the athlete's own charge of the stored card; the old terms for a new card in the grace; the notice of a closed program three days before the end; a local mailbox beside the local Monobank. PR #528; the account is in `step-1.3b-gate.md`.
+- **How it ran.** The planner launched every stage as an agent of its own: research, design and plan, contract, five testers who saw no code, the implementers, then two reviews of four lenses and a breaker each, with refuters, and one fix pass after each.
+- **Counts.** Points at boundary 1: 26, all closed there, none returned. Candidates before any cap: 81 and 42; reported by the lenses 38 and 12; candidates for code after the first round 13, refuted 3. Mutants: 50 run and 48 caught, then 76 and 70; those that changed behaviour have tests now. Rulings of the reviews above the code: five and six, none critical. Freeze violations: 0.
+- **What the reviews taught.** The money held; the weak part was the truth of a sentence that is sent later than it was written. An email is now asked whether it is still true right before each sending, and it lapses when it is not.
+- **Dropped with a reason:** a payment email that names a next charge which has moved later since (the charge comes later than told, never earlier); "last day" that offers a try when all five are used (the first sending has to fail within that hour, and the other way it names is open); a 500 in place of a 502 when Monobank refuses our own request, as the payment README has it; the message `expired` for a stored-card charge, which Monobank documents that it does not send.
+- **Closing with the merge:** SB-166, SB-167, SB-169. **New:** SB-171 to SB-175.
+- **Next:** the owner's check of #528.

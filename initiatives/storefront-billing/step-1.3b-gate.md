@@ -37,9 +37,36 @@ Stages before it: one research agent, one agent for design and plan, both fresh;
 | renewed        | Renewed: {product}                       | We charged {amount} to your card for {product}. / Your access now lasts until {date}. The next charge is on {date}. / cancelled: Your access now lasts until {date}. Your subscription stays cancelled, so there will be no further charge. / renewal off: Your access now lasts until {date}. There will be no further charge.                                                                                                                                                 |
 | charge failed  | Payment failed: {product}                | We could not charge your card for {product}. Your access stays open until {hour}. We will try the same card once more after {hour}. To keep your access, open your profile and try the card again, or pay with a new one. / no card: We could not take the payment for {product}, because we have no card for it. Your access stays open until {hour}. To keep your access, open your profile and pay with a new card.                                                          |
 | last day       | Your access is about to close: {product} | We tried your card again for {product}, and the payment did not go through. Your access closes on {hour}. We will not charge this card again on our own. To keep your access, open your profile and try the card again, or pay with a new one. / no attempt left: To keep your access, open your profile and pay with a new card. / no card: We still have no card for {product}. Your access closes on {hour}. To keep your access, open your profile and pay with a new card. |
-| closed         | Your access is closed: {product}         | We did not receive the payment for {product}, so your access is closed. To come back, open your profile and buy it again. / off sale: It is not on sale now.                                                                                                                                                                                                                                                                                                                    |
+| closed         | Your access is closed: {product}         | We did not receive the payment for {product}, so your access is closed. To come back, open your profile and buy it again. / cannot be bought: the first sentence only.                                                                                                                                                                                                                                                                                                          |
 | canceled       | Cancelled: {product}                     | You cancelled {product}. There will be no further charge. Your access lasts until {date}. / in the grace: Your access ended when you cancelled.                                                                                                                                                                                                                                                                                                                                 |
 | ends soon      | Ending on {date}: {product}              | Your access to {product} ends on {date}. It does not renew by itself. To continue, open your profile and pay for the next period.                                                                                                                                                                                                                                                                                                                                               |
 | program closed | No more renewals: {product}              | {product} is no longer available to you, so your subscription will not renew. There will be no further charge. Your access lasts until {date}. / over: Your access has ended.                                                                                                                                                                                                                                                                                                   |
 
 **What he has to know.** The emails name ways out that have no button until 2.3, so sales do not open before it. After a network failure in the middle of his attempt both ways to pay wait until the bank's answer is known, for a day at most, and the access stays open. A page paid after its hour, when the automatic repeat has paid too, buys the next period: money is never lost, but no order of steps rules that second payment out, because Monobank does not document how long such a page can be paid.
+
+One text changed after the first review: "closed" for a product that cannot be bought ended with "It is not on sale now.", which is untrue for an athlete whom another subscription covers. The table above has the text as it is sent.
+
+## Built and reviewed, 2026-12-30
+
+- **What stands.** Pull request [#528](https://github.com/maksim-pokhiliy/the-discipline-program/pull/528), branch `claude/project-thread-6xoe7v`, verified at `01554d1d`. The contract and the spec tests came before the code, and no code agent touched them.
+- **The first review** found no double charge, no lost payment and no email sent twice. It found emails that tell yesterday as tomorrow when they are sent late, a malformed mail key that would burn every owed email in three hours, and a "last day" that could come a day early.
+- **The second review**, by agents that had not seen the first, found that an own attempt without an answer moved the automatic repeat past the end of the grace, against D-31.1, and that a sixth confirmation page, just paid, could be missed. Both are repaired and have tests.
+- **The planner's own check at `01554d1d`:** 5,960 api-server tests, 3,720 in the other projects, types, lint, boundaries, format, the build of every app, the migration on an empty database, and the checklist below, its nine local items, over HTTP and in a browser against the local Monobank and mailbox.
+- **Left over:** SB-171 to SB-175.
+
+## The handoff, 2026-12-30
+
+Sent to him the same day with the checklist of `step-1.3b-hand-check.md` and a picture of the eight emails.
+
+- [ ] A purchase brings "Payment received"
+- [ ] A declined renewal brings "Payment failed" with the end of the grace and the hour of the repeat
+- [ ] Two own attempts declined: four and three left, the dates do not move, no email
+- [ ] A 3-D Secure page: asked for twice it is the same page, paid it renews
+- [ ] A 3-D Secure page left for an hour closes, and the next attempt goes through
+- [ ] A new card in the grace after a raise pays the old price
+- [ ] The repeat declined: "about to close", then one "closed"
+- [ ] A closed program: "No more renewals" and the renewal off, before the period ends
+- [ ] A cancel and a one-off purchase bring their emails
+- [ ] Test mode of Monobank: an own attempt charges the stored card
+
+**What waits for his word:** the merge of #528, by squash. It applies `20261229181203_storefront_billing_emails` to production the same minute; the code there does not see it. No release.
