@@ -60,18 +60,20 @@ Sent to him the same day with the checklist of `step-1.3b-hand-check.md` and a p
 
 - [x] A purchase brings "Payment received"
 - [x] A declined renewal brings "Payment failed" with the end of the grace and the hour of the repeat
-- [ ] Two own attempts declined: four and three left, the dates do not move, no email
-- [ ] A 3-D Secure page: asked for twice it is the same page, paid it renews
-- [ ] A 3-D Secure page left for an hour closes, and the next attempt goes through
-- [ ] A new card in the grace after a raise pays the old price
-- [ ] The repeat declined: "about to close", then one "closed"
-- [ ] A closed program: "No more renewals" and the renewal off, before the period ends
-- [ ] A cancel and a one-off purchase bring their emails
-- [ ] Test mode of Monobank: an own attempt charges the stored card
+- [x] Two own attempts declined: four and three left, the dates do not move, no email
+- [x] A 3-D Secure page: asked for twice it is the same page, paid it renews
+- [x] A 3-D Secure page left for an hour closes, and the next attempt goes through
+- [x] A new card in the grace after a raise pays the old price
+- [x] The repeat declined: "about to close", then one "closed"
+- [x] A closed program: "No more renewals" and the renewal off, before the period ends
+- [x] A cancel and a one-off purchase bring their emails
+- [x] Test mode of Monobank: an own attempt charges the stored card
 
 **His first pass, 2026-12-30.** The first two items passed: «все пункты до этого шага без вопросов - всё круто». Two things came of it:
 
 - He wanted another sentence in "Payment failed": «здесь я бы написал "Your access stays open for 48 hours until 1 January 2027, 15:38 Kyiv time. [...]"». It is in the code and in the table above, in both variants of the email; #528 is verified at `d4a087ab` now. An email that goes out hours late after an outage of the mail service says "48 hours" as well; the hour beside it is right.
 - The third item stopped him: the local bank declines one charge for each `bank "$NO"`, and the checklist said "the same again". His second attempt was paid, so the third was refused with `NOT_IN_GRACE`, as it should be. The checklist names the command before each attempt now.
 
-**What waits for his word:** the merge of #528, by squash. It applies `20261229181203_storefront_billing_emails` to production the same minute; the code there does not see it. No release.
+**Passed, 2026-12-30.** He walked the rest the same day: «чек-лист прошёл, всё шикарно, можешь мержить и делать всё что нужно для закрытия шага, затем я готов читать контур следующего шага».
+
+**The merge.** On that word #528 is merged as `0beadec5` (squash). `db-migrate` applied `20261229181203_storefront_billing_emails` to production a minute later (run 52807759409, green). No release: production does not run this code, and no payment variable is set there.
