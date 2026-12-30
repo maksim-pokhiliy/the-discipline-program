@@ -1,6 +1,6 @@
 # storefront-billing — state (the board)
 
-**Updated:** 2026-12-30 (claude) — **P1.4 is built and waits for the owner's hand check: an athlete whose subscription is closed sees "Subscription inactive" in the iOS app, and the web gets the reason and the plan behind a closed program.** Branch `claude/project-thread-jnuw94`, verified at `c7714eb2`, reviewed twice; its pull request opens the same day and the merge is his. No migration and no variable. The checklist is `step-1.4-hand-check.md`, the reviews are in `step-1.4-gate.md`. **Next: his check, the merge on his word, then the contour of the next step.**
+**Updated:** 2026-12-30 (claude) — **P1.4 is built and waits for the owner's hand check: an athlete whose subscription is closed sees "Subscription inactive" in the iOS app, and the web gets the reason and the plan behind a closed program.** Branch `claude/project-thread-jnuw94`, verified at `c7714eb2`, reviewed twice; PR #535 is open and the merge is his. No migration and no variable. The checklist is `step-1.4-hand-check.md`, the reviews are in `step-1.4-gate.md`. **Next: his check, the merge on his word, then the contour of the next step.**
 
 What stands between this board and the first real sale:
 

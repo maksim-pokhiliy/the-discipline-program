@@ -55,7 +55,7 @@ Stages before it: one research agent, one agent for design and plan, both fresh;
 
 ## Built and reviewed, 2026-12-30
 
-- **What stands.** Branch `claude/project-thread-jnuw94`, verified at `c7714eb2`. No migration, no variable, no flag. The contract and the tests from the prompt came before the code, and no code agent touched them.
+- **What stands.** Pull request [#535](https://github.com/maksim-pokhiliy/the-discipline-program/pull/535), branch `claude/project-thread-jnuw94`, verified at `c7714eb2`, its nine checks green. No migration, no variable, no flag. The contract and the tests from the prompt came before the code, and no code agent touched them.
 - **The first review** found no wrong answer to the app: 800 combinations and 160 random athletes against a model of D-32. It found a cancel that was written and then answered with an error, when the plans for its answer could not be read; now the plans are read in the same transaction, so the cancel is taken back and the error tells the truth. The rule of the enrollment that decides became simpler: the live one, or else the one removed last (the words in D-32).
 - **The second review**, by agents that had not seen the first, found no defect in behaviour: 20,196 checks along 104 random lives through the application's own writers, 860 cancels that fail or race at every step, 928 hostile requests against the old code. It found four gaps in the tests, the main one a day of another level or athlete that no test would have noticed. They are closed.
 - **The planner's own check at `c7714eb2`:** 6,154 api-server tests, 4,951 in the other projects, types, lint, boundaries, format, the build of the platform. On the built app, over HTTP: every state of the checklist below, the headers as before the change, the list of subscriptions with the reason and the plan.
@@ -64,7 +64,7 @@ Stages before it: one research agent, one agent for design and plan, both fresh;
 
 ## The handoff
 
-The checklist is `step-1.4-hand-check.md`. The pull request with the code waits for his check and his word.
+Sent to him on 2026-12-31, soon after midnight in Kyiv, with the checklist of `step-1.4-hand-check.md`. #535 waits for his check and his word. The app on the Appetize stand is built against the tunnel (`https://mono-dev.thedisciplineprogram.com`) and answers only while his local platform and `task stack:tunnel` run; the same workflow with the platform's address as `base_url` brings it back to production.
 
 - [ ] As now: trainings
 - [ ] Paid: trainings, nothing changes
