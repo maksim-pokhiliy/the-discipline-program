@@ -1,8 +1,9 @@
+import { type Prisma } from "@prisma/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cleanupBillingFixtures, createBillingFixtureIds } from "../../test/billing-helpers";
 import { type BillingObservers, observeBilling } from "../../test/billing-observers";
-import { createDueCrowd } from "../../test/billing-run-fixtures";
+import { createDueCrowd, readRow } from "../../test/billing-run-fixtures";
 import { cleanupRaw } from "../../test/helpers";
 import { holdAthleteLock, untilAllWait } from "../../test/lock-waiters";
 import { listOwedEmails, listOwedKinds } from "../../test/owed-email-reads";
@@ -32,25 +33,29 @@ afterEach(async () => {
   await cleanupBillingFixtures(ids);
 });
 
-const cancelWhileWaiting = async (
+const changeWhileWaiting = async (
   { stand, subscription }: Subscriber,
   tell: (now: Date) => Promise<number>,
+  data: Prisma.SubscriptionUpdateInput,
 ): Promise<number> => {
   const held = await holdAthleteLock(stand.buyer.id);
   const telling = tell(PURCHASE_NOW);
 
   try {
     await untilAllWait([telling], "pg_advisory_xact_lock");
-    await cleanupRaw.subscription.update({
-      where: { id: subscription.id },
-      data: { status: "CANCELED", canceledAt: PURCHASE_NOW },
-    });
+    await cleanupRaw.subscription.update({ where: { id: subscription.id }, data });
   } finally {
     await held.commit();
   }
 
   return telling;
 };
+
+const cancelWhileWaiting = (
+  subscriber: Subscriber,
+  tell: (now: Date) => Promise<number>,
+): Promise<number> =>
+  changeWhileWaiting(subscriber, tell, { status: "CANCELED", canceledAt: PURCHASE_NOW });
 
 describe("a row that is cancelled while the run waits for its athlete", () => {
   it("gets no notice and keeps what the cancel wrote", async () => {
@@ -67,6 +72,22 @@ describe("a row that is cancelled while the run waits for its athlete", () => {
 
     expect(await cancelWhileWaiting(subscriber, remindOfEnds)).toBe(0);
     expect(await listOwedKinds(subscriber.stand.buyer.id)).toEqual([]);
+  });
+});
+
+describe("a row whose renewal a refund turns off while the run waits for its athlete", () => {
+  it("gets no notice of the closed program and stays as the refund left it", async () => {
+    const subscriber = await createSubscriber(ids, RUNNING);
+
+    await archiveProgram(subscriber);
+
+    expect(await changeWhileWaiting(subscriber, tellClosedPrograms, RENEWS_NO_MORE)).toBe(0);
+    expect(await listOwedKinds(subscriber.stand.buyer.id)).toEqual([]);
+    expect(await readRow(subscriber.stand)).toMatchObject({
+      ...RENEWS_NO_MORE,
+      status: "ACTIVE",
+      currentPeriodEnd: ENDS_AT,
+    });
   });
 });
 
