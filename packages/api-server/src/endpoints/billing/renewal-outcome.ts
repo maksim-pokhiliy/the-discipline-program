@@ -9,9 +9,11 @@ import { withMappedErrors } from "../../utils";
 import { type BankRejection, reportBillingProblem } from "./billing-report";
 import { CHALLENGE, CHALLENGE_OVER, chargeVerdictOf, NO_CODE } from "./charge-verdict";
 import { putOff, SOON_MS } from "./renewal-claim";
-import { declineCharge } from "./renewal-decline";
+import { declineCharge, isChargeOfGrace } from "./renewal-decline";
 import { NO_ANSWER, NOT_FOUND } from "./renewal-invoice";
 import { type ChargeMove, type ChargeRecord, moveCharge, writeUnderLock } from "./renewal-move";
+import { isInGrace } from "./renewal-rules";
+import { lockSubscription } from "./subscription-now";
 
 type AskedCharge = Pick<Purchase, "id" | "userId" | "providerRef">;
 
@@ -23,13 +25,13 @@ export const isChargeAwaited = (stage: PurchaseStage): boolean =>
 const closeNotByCard = async (
   { id: purchaseId, userId }: ChargeRecord,
   failureCode: string,
-  writeRowOfRun?: (tx: TxClient) => Promise<unknown>,
+  writeRowOfRun?: (tx: TxClient, closed: Pick<Purchase, "createdAt">) => Promise<unknown>,
 ): Promise<boolean> => {
   const isMoved = await writeUnderLock(userId, async (tx) => {
     const charge = await moveCharge(tx, purchaseId, { stage: "CLOSED", failureCode });
 
     if (charge !== null && charge.startedBy !== "ATHLETE") {
-      await writeRowOfRun?.(tx);
+      await writeRowOfRun?.(tx, charge);
     }
 
     return charge !== null;
@@ -54,16 +56,17 @@ export const closeUntakenCharge = (
   code: FaultCode,
   now: () => Date,
 ): Promise<boolean> =>
-  closeNotByCard(charge, code, (tx) => {
-    const { userId, productId } = charge;
+  closeNotByCard(charge, code, async (tx, closed) => {
     const closedAt = now();
+    const subscription = await lockSubscription(tx, charge.userId, charge.productId);
+    const isRepeatUnused =
+      subscription?.autoRenew === true &&
+      isInGrace(subscription, closedAt) &&
+      isChargeOfGrace(subscription, closed);
 
-    return putOff(
-      tx,
-      { userId, productId, status: "PAST_DUE", autoRenew: true, graceEndsAt: { gt: closedAt } },
-      closedAt,
-      SOON_MS,
-    );
+    if (isRepeatUnused) {
+      await putOff(tx, { id: subscription.id }, closedAt, SOON_MS);
+    }
   });
 
 export const settleFailedCharge = (

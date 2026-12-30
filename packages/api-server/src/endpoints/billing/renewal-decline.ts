@@ -49,13 +49,13 @@ const openGrace = async (
   return true;
 };
 
-const isChargeOfGrace = (
+export const isChargeOfGrace = (
   subscription: Subscription,
   { createdAt }: Pick<Purchase, "createdAt">,
 ): boolean => {
   const graceStart = firstDeclineOf(toSubscriptionState(subscription));
 
-  return graceStart !== null && createdAt >= graceStart;
+  return graceStart !== null && createdAt > graceStart;
 };
 
 export const declineCharge = async (
