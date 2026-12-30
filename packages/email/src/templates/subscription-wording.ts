@@ -99,7 +99,7 @@ export const renewedWording = (facts: PaidNoticeFacts): SubscriptionWording => (
 
 export const chargeFailedWording = (facts: ChargeFailedNoticeFacts): SubscriptionWording => {
   const subject = `Payment failed: ${facts.productTitle}`;
-  const accessEnd = `Your access stays open until ${formatKyivHour(facts.graceEndsAt)}.`;
+  const accessEnd = `Your access stays open for 48 hours until ${formatKyivHour(facts.graceEndsAt)}.`;
 
   if (!facts.hasCard) {
     return {
