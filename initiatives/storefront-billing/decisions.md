@@ -41,6 +41,7 @@ cross-initiative architecture calls go to `docs/adr/` (ADR-0044 is this initiati
 | D-29 | Renewals: one automatic repeat, the price of the sale, a program closed for good                | RATIFIED |
 | D-30 | A raised price: the coach chooses on save, present subscribers move with a notice               | RATIFIED |
 | D-31 | The athlete's own repeat, the emails around a charge, the notice of a closed program            | RATIFIED |
+| D-32 | What the iOS app shows when the coach pauses or removes an athlete who pays by subscription     | RATIFIED |
 
 ---
 
@@ -327,3 +328,11 @@ cross-initiative architecture calls go to `docs/adr/` (ADR-0044 is this initiati
   6. In the grace a new card is accepted for a product that is off sale too, on the subscriber's own terms (D-30.4), unless the program is closed for good.
 - **Rationale.** The period is 28 days, so the date of the charge moves and an unannounced debit is easy to dispute. Card schemes charge a merchant for repeating a declined card too often. The renewal of a product off sale goes on with the old card, and a new card in the same days should not end it.
 - **Links.** D-11, D-26, D-29, D-30; deferred SB-165, SB-166, SB-167, SB-169.
+
+### D-32 — The iOS app after the coach paused or removed an athlete
+
+- **Status:** RATIFIED (owner 2026-12-30: «да, делаем» to the table of `step-1.4-gate.md`, contour of 1.4). It completes D-7 and D-8 for the app, which reads its days by level or by athlete and never looked at an enrollment.
+- **Fork.** (a) As today: a paused or removed athlete goes on seeing trainings in the app, and an athlete whose access closed for want of a payment gets them back when the coach removes him. (b) The text of the wall. (c) "There is no program for today", for an enrollment tied to a subscription alone.
+- **Decision.** (c). The newest enrollment of the athlete on a program decides, a removed one included. None, or one without a subscription: the training, as today. With a subscription: open, the training; closed, the text of D-8; paused or removed by the coach, "There is no program for today". A pause that ends, an athlete whom the coach adds again and a new purchase bring the trainings back.
+- **Rationale.** On the web the program disappears in both cases, and the app says the same with words it has. Nobody who has no subscription notices a change, the athletes without an enrollment included (SB-11).
+- **Links.** D-7, D-8, D-9, D-11; deferred SB-11.
