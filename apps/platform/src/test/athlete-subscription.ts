@@ -29,6 +29,8 @@ export const ATHLETE_SUBSCRIPTION: AthleteSubscription = {
   canPay: true,
   canRetryCharge: false,
   retriesLeft: 0,
+  closedReason: null,
+  enrolledPlanIds: ["clz00000000000000000pln1"],
 };
 
 export const ATHLETE_SUBSCRIPTION_AS_JSON = {

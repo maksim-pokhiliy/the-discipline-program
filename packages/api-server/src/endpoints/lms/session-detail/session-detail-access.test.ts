@@ -39,6 +39,12 @@ const closePlan = async (plan: RiddenPlan): Promise<void> => {
   track(await bindSubscription(plan.riderId, [plan.enrollmentId], buildExpired()));
 };
 
+const closedAnswer = ({ planId, planTitle }: RiddenPlan) => ({
+  access: "CLOSED",
+  planId,
+  planTitle,
+});
+
 const readRefusal = async (userId: string, sessionId: string): Promise<NotFoundError> => {
   const outcome: unknown = await lmsSessionDetailApi
     .getDetail(userId, sessionId)
@@ -90,7 +96,7 @@ describe("lmsSessionDetailApi.getDetail behind the access gate", () => {
     const response = await lmsSessionDetailApi.getDetail(plan.riderId, plan.sessionId);
     const serialized = JSON.stringify(response);
 
-    expect(response).toStrictEqual({ access: "CLOSED", planTitle: plan.planTitle });
+    expect(response).toStrictEqual(closedAnswer(plan));
 
     const neverServed = [
       ...program,
@@ -156,10 +162,9 @@ describe("lmsSessionDetailApi.getDetail behind the access gate", () => {
 
     track(await bindSubscription(plan.riderId, [plan.enrollmentId], buildForm()));
 
-    expect(await lmsSessionDetailApi.getDetail(plan.riderId, plan.sessionId)).toStrictEqual({
-      access: "CLOSED",
-      planTitle: plan.planTitle,
-    });
+    expect(await lmsSessionDetailApi.getDetail(plan.riderId, plan.sessionId)).toStrictEqual(
+      closedAnswer(plan),
+    );
   });
 
   it("serves the session of an open plan beside a closed one", async () => {
@@ -171,10 +176,9 @@ describe("lmsSessionDetailApi.getDetail behind the access gate", () => {
     await closePlan(closed);
 
     expect(await lmsSessionDetailApi.getDetail(open.riderId, open.sessionId)).toEqual(before);
-    expect(await lmsSessionDetailApi.getDetail(open.riderId, closed.sessionId)).toStrictEqual({
-      access: "CLOSED",
-      planTitle: closed.planTitle,
-    });
+    expect(await lmsSessionDetailApi.getDetail(open.riderId, closed.sessionId)).toStrictEqual(
+      closedAnswer(closed),
+    );
   });
 });
 
@@ -255,7 +259,7 @@ describe("lmsSessionDetailApi.getDetail query budget for a closed session", () =
 
     const response = await lmsSessionDetailApi.getDetail(plan.riderId, plan.sessionId);
 
-    expect(response).toEqual({ access: "CLOSED", planTitle: plan.planTitle });
+    expect(response).toEqual(closedAnswer(plan));
     expect(sessions).toHaveBeenCalledTimes(1);
     expect(enrollments).toHaveBeenCalledTimes(1);
 

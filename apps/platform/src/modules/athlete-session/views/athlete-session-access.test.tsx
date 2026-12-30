@@ -17,6 +17,7 @@ const SESSION_PATH = `/api/platform/athlete/sessions/${SESSION_ID}`;
 const RESULT_PATH = `${SESSION_PATH}/result`;
 const PERFORMED_PATH = "/api/platform/athlete/performed-sessions";
 
+const PLAN_ID = "clz000000000000000000pln1";
 const PLAN_TITLE = "Performance RX";
 const BLOCK_LABEL = "Metcon";
 const REFUSAL = "Not saved. Your subscription is inactive.";
@@ -53,6 +54,7 @@ const { AthleteSessionView } = await import("./athlete-session-view");
 
 const closedSession: ClosedSessionDetailView = {
   access: EnrollmentAccess.CLOSED,
+  planId: PLAN_ID,
   planTitle: PLAN_TITLE,
 };
 
