@@ -30,3 +30,25 @@ The questions, and his answers of the same day:
 2. **"The mode: full or hybrid?"** «полный».
 3. **"Is your check needed at the end?"** The idea: the real app in the browser through Appetize, tunnelled to his local database. He opens a training, closes the subscription with a command, sees the text on yesterday, today and tomorrow, checks the sign-in and the profile, and brings the subscription back. If the build does not start, the same answers are read with commands in the terminal. «буду».
 4. **What goes out** was not put as a question; he answered it himself: «пушить и мержить можно всё что идёт без моей проверки, а что с проверкой - создавай ПР и без мержа». So the documents are pushed and merged, and the pull request with the code is opened and waits for his check and his word.
+
+## The plan gate, 2026-12-30
+
+Stages before it: one research agent, one agent for design and plan, both fresh; the planner read the three artifacts whole and the code they lean on. The design has nine tasks in one pull request: a rule in front of the day that the app reads, the text day, two keys on the list of subscriptions, one on a closed session, and the documents. No migration, no flag. Rulings R1 to R15 are in the prompt; these are the planner's on what the research, the design and the authors of the tests found.
+
+**What the app gets.** One read more on every request for a day: the newest enrollment of this athlete on each plan that is linked to him. The table of D-32 is applied to each plan, the day is taken from the plans that are left, and when none has one, a closed plan gives the text and anything else today's 404.
+
+- A plan of his level on which he has no enrollment is served as before, also beside a plan that is closed for him: the first row of the table he approved. So an athlete who stopped paying for one of two programs of one level still sees the days of the other. For 4.1, which gives every athlete his enrollment (SB-176).
+- Beside a closed plan, on a date with nothing to serve, a program that the coach gave him without a subscription answers "There is no program for today", as his own; a paused or a removed one does not count, and the text comes.
+- The text day has the number 0, which no stored day has, and repeats the date that was asked for.
+- A closed athlete whose level is not in the catalog gets the same 500 as on a stored day today. No writer makes such an athlete, and a silent 404 would hide a broken row.
+- An athlete with nothing closed is read by the same query for the day as before, key for key.
+
+**What the web gets.**
+
+- `closedReason` says why the access is closed, and is empty while it is open. There are three reasons, the first that fits: he cancelled; the renewal payment did not go through; the period is over and does not renew. The last one covers a one-off period, one given by hand or free, a full refund and a program closed for good. A fourth, neutral value stood in the design and went away: it told equal cases apart by an accident of the row. No reason is stored, so there is no new column.
+- `enrolledPlanIds` lists the plans that hang on a subscription, the paused ones too and the removed ones not, so that a plan never stands under two subscriptions. A personal copy stands under its own id.
+- The closed session says which plan it belongs to. The screen of 2.3 finds the subscription by that id and needs no other request.
+
+**On the check.** The states of the subscription are set by SQL in the file for his check. The demo seed does not change, because the same script serves production.
+
+**What he has to know.** An open screen of the app changes when the day is turned or the app restarted. After a full refund a screen can say that the period is over and not that the money went back. An admin of the app whose own access is closed sees "Edit" over the text; its saving goes to an address that the platform does not have, so nothing can be written.
