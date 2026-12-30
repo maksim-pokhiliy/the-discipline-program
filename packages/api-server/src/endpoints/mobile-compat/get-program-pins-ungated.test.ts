@@ -58,9 +58,9 @@ afterEach(async () => {
   await cleanupBillingFixtures(ids);
 });
 
-describe("the program answer of today for an athlete without a subscription", () => {
+describe("the program answer for an athlete without a subscription", () => {
   it.each(CASES)(
-    "is the same on every date for a %s athlete with %s",
+    "hangs on the published day alone, on every date, for a %s athlete with %s",
     async (kind, _name, form) => {
       const athlete = await createProgramAthlete(ids, kind);
       const planId = await createLinkedPlan(ids, athlete, DAYS);

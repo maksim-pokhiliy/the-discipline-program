@@ -7,7 +7,7 @@ import { signMobileShimToken } from "../endpoints/mobile-compat/shim-token";
 
 import type { ProgramAthlete } from "./mobile-program-fixtures";
 
-export const REQUEST_ID = "mobile-shim-stand-request";
+const REQUEST_ID = "mobile-shim-stand-request";
 
 const BASE_URL = "http://localhost/api/v1";
 
@@ -112,7 +112,7 @@ export const errorAnswer = (message: string): ShimAnswer =>
 
 export const CORRUPT_ANSWER = errorAnswer("Published day snapshot has a corrupt dailyProgram");
 
-export const kindTail = ({ kind, identity }: ProgramAthlete): string =>
+const kindTail = ({ kind, identity }: ProgramAthlete): string =>
   kind === "GENERAL"
     ? `"trainingLevel":{"id":2,"name":"Pro"}}`
     : `"userId":${identity.legacyUserId}}`;

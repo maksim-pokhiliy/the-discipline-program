@@ -2,6 +2,7 @@ import { SubscriptionStatus } from "@prisma/client";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { cleanupBillingFixtures, createBillingFixtureIds } from "../../test/billing-helpers";
+import { createClock } from "../../test/concurrency";
 import { cleanupRaw } from "../../test/helpers";
 import {
   ATHLETE_KINDS,
@@ -30,10 +31,12 @@ import {
   textBody,
   trainingBody,
 } from "../../test/mobile-shim-stand";
+import { MS_PER_SECOND } from "../../test/purchase-stand";
+
+import { createGetProgramApi } from "./get-program";
 
 const ids = createBillingFixtureIds();
 
-const MS_PER_SECOND = 1000;
 const START = new Date("2026-11-01T09:30:00.000Z");
 const EARLIER_END = new Date("2026-11-29T09:30:00.000Z");
 const END = new Date("2026-12-10T09:30:00.000Z");
@@ -119,6 +122,21 @@ describe("the moment that closes the program", () => {
     expect(await readProgram(athlete, DATE, SECOND_BEFORE_END)).toEqual(textDay(athlete, DATE));
   });
 
+  it("comes between two reads through one api", async () => {
+    const { athlete } = await createSubscribedAthlete("GENERAL", ONE_OFF);
+    const clock = createClock(SECOND_BEFORE_END);
+    const { getProgram } = createGetProgramApi({ now: clock.now });
+    const read = () => getProgram(athlete.identity, athlete.identity.legacyUserId, DATE);
+    const beforeTheEnd = await read();
+
+    clock.set(SECOND_AFTER_END);
+
+    expect({ beforeTheEnd, afterTheEnd: await read() }).toEqual({
+      beforeTheEnd: servedTraining(athlete, DATE, EXERCISE),
+      afterTheEnd: textDay(athlete, DATE),
+    });
+  });
+
   it("never comes for an active subscription that renews itself", async () => {
     const { athlete } = await createSubscribedAthlete("GENERAL", { ...ONE_OFF, autoRenew: true });
 
@@ -129,31 +147,34 @@ describe("the moment that closes the program", () => {
 });
 
 describe("an open subscription", () => {
-  it.each(ATHLETE_KINDS)("leaves every answer of today to a %s athlete", async (kind) => {
-    const athlete = await createProgramAthlete(ids, kind);
-    const planId = await createLinkedPlan(ids, athlete, [
-      trainingDay("2026-12-01", EXERCISE, { legacyRowId: 81 }),
-      restDay("2026-12-02", { legacyRowId: 82 }),
-      contentlessDay("2026-12-03"),
-      corruptDay("2026-12-04"),
-    ]);
+  it.each(ATHLETE_KINDS)(
+    "leaves every answer to the published day for a %s athlete",
+    async (kind) => {
+      const athlete = await createProgramAthlete(ids, kind);
+      const planId = await createLinkedPlan(ids, athlete, [
+        trainingDay("2026-12-01", EXERCISE, { legacyRowId: 81 }),
+        restDay("2026-12-02", { legacyRowId: 82 }),
+        contentlessDay("2026-12-03"),
+        corruptDay("2026-12-04"),
+      ]);
 
-    await enroll(ids, planId, athlete, { subscription: openSubscription(new Date()) });
+      await enroll(ids, planId, athlete, { subscription: openSubscription(new Date()) });
 
-    expect({
-      training: await requestProgram(athlete, "2026-12-01"),
-      rest: await requestProgram(athlete, "2026-12-02"),
-      contentless: await requestProgram(athlete, "2026-12-03"),
-      corrupt: await requestProgram(athlete, "2026-12-04"),
-      empty: await requestProgram(athlete, "2026-12-05"),
-    }).toEqual({
-      training: okAnswer(trainingBody(athlete, 81, "2026-12-01", EXERCISE)),
-      rest: okAnswer(restBody(athlete, 82, "2026-12-02")),
-      contentless: NO_PROGRAM_ANSWER,
-      corrupt: CORRUPT_ANSWER,
-      empty: NO_PROGRAM_ANSWER,
-    });
-  });
+      expect({
+        training: await requestProgram(athlete, "2026-12-01"),
+        rest: await requestProgram(athlete, "2026-12-02"),
+        contentless: await requestProgram(athlete, "2026-12-03"),
+        corrupt: await requestProgram(athlete, "2026-12-04"),
+        empty: await requestProgram(athlete, "2026-12-05"),
+      }).toEqual({
+        training: okAnswer(trainingBody(athlete, 81, "2026-12-01", EXERCISE)),
+        rest: okAnswer(restBody(athlete, 82, "2026-12-02")),
+        contentless: NO_PROGRAM_ANSWER,
+        corrupt: CORRUPT_ANSWER,
+        empty: NO_PROGRAM_ANSWER,
+      });
+    },
+  );
 });
 
 describe("the date asked for", () => {

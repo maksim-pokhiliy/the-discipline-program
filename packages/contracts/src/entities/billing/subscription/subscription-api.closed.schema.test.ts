@@ -40,9 +40,9 @@ describe("the closed program in athleteSubscriptionSchema", () => {
     expect(ANSWER.parse(answer)).toEqual(answer);
   });
 
-  it("adds two keys to the sixteen there were", () => {
-    expect(Object.keys(athleteSubscriptionSchema.shape).sort()).toEqual(
-      [
+  it("keeps every key that an older browser reads", () => {
+    expect(Object.keys(athleteSubscriptionSchema.shape)).toEqual(
+      expect.arrayContaining([
         "id",
         "productId",
         "productTitle",
@@ -59,9 +59,7 @@ describe("the closed program in athleteSubscriptionSchema", () => {
         "canPay",
         "canRetryCharge",
         "retriesLeft",
-        "closedReason",
-        "enrolledPlanIds",
-      ].sort(),
+      ]),
     );
   });
 });

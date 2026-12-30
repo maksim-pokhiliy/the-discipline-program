@@ -10,6 +10,9 @@ import {
   deletePlan,
   enroll,
   type EnrollmentForm,
+  LATER,
+  LATEST,
+  LONG_AGO,
   NO_PROGRAM,
   openSubscription,
   PAUSED,
@@ -25,9 +28,6 @@ const ids = createBillingFixtureIds();
 const DATE = "2026-12-10";
 const EXERCISE = "front squat";
 
-const FIRST_ENROLLED_AT = new Date("2026-07-01T09:00:00.000Z");
-const FIRST_REMOVED_AT = new Date("2026-08-01T09:00:00.000Z");
-const ENROLLED_AGAIN_AT = new Date("2026-09-01T09:00:00.000Z");
 const REMOVED_AGAIN_AT = new Date("2026-10-01T09:00:00.000Z");
 
 const removedAt = (deletedAt: Date): EnrollmentForm => ({
@@ -37,8 +37,8 @@ const removedAt = (deletedAt: Date): EnrollmentForm => ({
 
 const CLOSED: EnrollmentForm = { subscription: closedSubscription() };
 const OPEN: EnrollmentForm = { subscription: openSubscription() };
-const FIRST: EnrollmentForm = { ...removedAt(FIRST_REMOVED_AT), createdAt: FIRST_ENROLLED_AT };
-const AGAIN: EnrollmentForm = { createdAt: ENROLLED_AGAIN_AT };
+const FIRST: EnrollmentForm = { ...removedAt(LATER), createdAt: LONG_AGO };
+const AGAIN: EnrollmentForm = { createdAt: LATEST };
 const REMOVED_AGAIN: EnrollmentForm = { ...AGAIN, ...removedAt(REMOVED_AGAIN_AT) };
 
 const createAthleteWith = async (
@@ -69,7 +69,7 @@ afterEach(async () => {
   await cleanupBillingFixtures(ids);
 });
 
-describe("the newest enrollment on a plan, whatever the order of the rows", () => {
+describe("the enrollment that decides for a plan, the live one or else the one removed last", () => {
   it("closes the program when the coach removed the athlete and he bought it and stopped paying", async () => {
     const { athlete, answers } = await readInBothOrders([FIRST, { ...AGAIN, ...CLOSED }]);
     const text = textDay(athlete, DATE);
@@ -96,12 +96,43 @@ describe("the newest enrollment on a plan, whatever the order of the rows", () =
 
   it("is the live one when a removed one was created at the same moment", async () => {
     const { athlete, answers } = await readInBothOrders([
-      { ...AGAIN, ...removedAt(ENROLLED_AGAIN_AT) },
+      { ...AGAIN, ...removedAt(LATEST) },
       { ...AGAIN, ...CLOSED },
     ]);
     const text = textDay(athlete, DATE);
 
     expect(answers).toEqual([text, text]);
+  });
+
+  it.each<[name: string, rows: EnrollmentForm[], expected: (athlete: ProgramAthlete) => unknown]>([
+    [
+      "is the live one when a removed one was created after it",
+      [CLOSED, { ...REMOVED_AGAIN, ...OPEN }],
+      (athlete) => textDay(athlete, DATE),
+    ],
+    [
+      "is the one removed last of two created at the same moment",
+      [FIRST, { ...FIRST, ...removedAt(LATEST), ...OPEN }],
+      () => NO_PROGRAM,
+    ],
+    [
+      "is the newer one when its boarding date is the earlier one",
+      [
+        { ...FIRST, boardedAt: LATEST },
+        { ...REMOVED_AGAIN, ...OPEN, boardedAt: LONG_AGO },
+      ],
+      () => NO_PROGRAM,
+    ],
+    [
+      "counts as removed when its status still says ACTIVE",
+      [FIRST, { ...REMOVED_AGAIN, ...CLOSED, status: EnrollmentStatus.ACTIVE }],
+      () => NO_PROGRAM,
+    ],
+  ])("%s", async (_name, rows, expected) => {
+    const { athlete, answers } = await readInBothOrders(rows);
+    const answer = expected(athlete);
+
+    expect(answers).toEqual([answer, answer]);
   });
 });
 
@@ -114,7 +145,7 @@ describe("a pause that ended", () => {
 
     await cleanupRaw.planEnrollment.updateMany({
       where: { planId, athleteId: athlete.userId },
-      data: { status: EnrollmentStatus.ACTIVE, statusChangedAt: ENROLLED_AGAIN_AT },
+      data: { status: EnrollmentStatus.ACTIVE, statusChangedAt: LATEST },
     });
 
     expect(await readProgram(athlete, DATE)).toEqual(expected(athlete));

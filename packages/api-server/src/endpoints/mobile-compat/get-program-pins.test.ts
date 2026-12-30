@@ -45,102 +45,105 @@ afterEach(async () => {
   await cleanupBillingFixtures(ids);
 });
 
-describe.each(ATHLETE_KINDS)("the program answer of today for a %s athlete", (kind) => {
-  it("carries a training day, its unknown keys dropped and its keys in the app's order", async () => {
-    const athlete = await createProgramAthlete(ids, kind);
+describe.each(ATHLETE_KINDS)(
+  "the program answer for a %s athlete without an enrollment",
+  (kind) => {
+    it("carries a training day, its unknown keys dropped and its keys in the app's order", async () => {
+      const athlete = await createProgramAthlete(ids, kind);
 
-    await createLinkedPlan(ids, athlete, [
-      { ...trainingDay(DATE, EXERCISE, { legacyRowId: 41 }), dailyProgram: REORDERED_PROGRAM },
-    ]);
+      await createLinkedPlan(ids, athlete, [
+        { ...trainingDay(DATE, EXERCISE, { legacyRowId: 41 }), dailyProgram: REORDERED_PROGRAM },
+      ]);
 
-    expect(await requestProgram(athlete, DATE)).toEqual(
-      okAnswer(trainingBody(athlete, 41, DATE, EXERCISE)),
-    );
-  });
+      expect(await requestProgram(athlete, DATE)).toEqual(
+        okAnswer(trainingBody(athlete, 41, DATE, EXERCISE)),
+      );
+    });
 
-  it("carries a rest day with a null program", async () => {
-    const athlete = await createProgramAthlete(ids, kind);
+    it("carries a rest day with a null program", async () => {
+      const athlete = await createProgramAthlete(ids, kind);
 
-    await createLinkedPlan(ids, athlete, [restDay(DATE, { legacyRowId: 43 })]);
+      await createLinkedPlan(ids, athlete, [restDay(DATE, { legacyRowId: 43 })]);
 
-    expect(await requestProgram(athlete, DATE)).toEqual(okAnswer(restBody(athlete, 43, DATE)));
-  });
+      expect(await requestProgram(athlete, DATE)).toEqual(okAnswer(restBody(athlete, 43, DATE)));
+    });
 
-  it("is an empty 404 on a date without a day", async () => {
-    const athlete = await createProgramAthlete(ids, kind);
+    it("is an empty 404 on a date without a day", async () => {
+      const athlete = await createProgramAthlete(ids, kind);
 
-    await createLinkedPlan(ids, athlete, [trainingDay("2026-12-11", EXERCISE)]);
+      await createLinkedPlan(ids, athlete, [trainingDay("2026-12-11", EXERCISE)]);
 
-    expect(await requestProgram(athlete, DATE)).toEqual(NO_PROGRAM_ANSWER);
-  });
+      expect(await requestProgram(athlete, DATE)).toEqual(NO_PROGRAM_ANSWER);
+    });
 
-  it("is an empty 404 on a day without content", async () => {
-    const athlete = await createProgramAthlete(ids, kind);
+    it("is an empty 404 on a day without content", async () => {
+      const athlete = await createProgramAthlete(ids, kind);
 
-    await createLinkedPlan(ids, athlete, [contentlessDay(DATE)]);
+      await createLinkedPlan(ids, athlete, [contentlessDay(DATE)]);
 
-    expect(await requestProgram(athlete, DATE)).toEqual(NO_PROGRAM_ANSWER);
-  });
+      expect(await requestProgram(athlete, DATE)).toEqual(NO_PROGRAM_ANSWER);
+    });
 
-  it("is a 500 on a day with a corrupt program", async () => {
-    const athlete = await createProgramAthlete(ids, kind);
+    it("is a 500 on a day with a corrupt program", async () => {
+      const athlete = await createProgramAthlete(ids, kind);
 
-    await createLinkedPlan(ids, athlete, [corruptDay(DATE)]);
+      await createLinkedPlan(ids, athlete, [corruptDay(DATE)]);
 
-    expect(await requestProgram(athlete, DATE)).toEqual(CORRUPT_ANSWER);
-  });
+      expect(await requestProgram(athlete, DATE)).toEqual(CORRUPT_ANSWER);
+    });
 
-  it("is an empty 404 for a foreign userId", async () => {
-    const athlete = await createProgramAthlete(ids, kind);
+    it("is an empty 404 for a foreign userId", async () => {
+      const athlete = await createProgramAthlete(ids, kind);
 
-    await createLinkedPlan(ids, athlete, [trainingDay(DATE, EXERCISE)]);
+      await createLinkedPlan(ids, athlete, [trainingDay(DATE, EXERCISE)]);
 
-    expect(
-      await requestProgramByQuery(athlete, {
-        userId: String(athlete.identity.legacyUserId + 1),
-        scheduledDate: DATE,
-      }),
-    ).toEqual(NO_PROGRAM_ANSWER);
-  });
+      expect(
+        await requestProgramByQuery(athlete, {
+          userId: String(athlete.identity.legacyUserId + 1),
+          scheduledDate: DATE,
+        }),
+      ).toEqual(NO_PROGRAM_ANSWER);
+    });
 
-  it.each([
-    ["the later publication, stored last", LONG_AGO, LATER, 51, 50],
-    ["the higher row id of two equal publications, stored last", LATER, LATER, 50, 51],
-  ])("carries %s of two days on one date", async (_case, first, second, firstId, secondId) => {
-    const athlete = await createProgramAthlete(ids, kind);
+    it.each([
+      ["the later publication, stored last", LONG_AGO, LATER, 51, 50],
+      ["the higher row id of two equal publications, stored last", LATER, LATER, 50, 51],
+    ])("carries %s of two days on one date", async (_case, first, second, firstId, secondId) => {
+      const athlete = await createProgramAthlete(ids, kind);
 
-    await createLinkedPlan(ids, athlete, [
-      trainingDay(DATE, "loser", { publishedAt: first, legacyRowId: firstId }),
-    ]);
-    await createLinkedPlan(ids, athlete, [
-      trainingDay(DATE, "winner", { publishedAt: second, legacyRowId: secondId }),
-    ]);
+      await createLinkedPlan(ids, athlete, [
+        trainingDay(DATE, "loser", { publishedAt: first, legacyRowId: firstId }),
+      ]);
+      await createLinkedPlan(ids, athlete, [
+        trainingDay(DATE, "winner", { publishedAt: second, legacyRowId: secondId }),
+      ]);
 
-    expect(await requestProgram(athlete, DATE)).toEqual(
-      okAnswer(trainingBody(athlete, secondId, DATE, "winner")),
-    );
-  });
+      expect(await requestProgram(athlete, DATE)).toEqual(
+        okAnswer(trainingBody(athlete, secondId, DATE, "winner")),
+      );
+    });
 
-  it.each([
-    ["the later publication, stored first", LATER, LONG_AGO, 50, 51],
-    ["the higher row id of two equal publications, stored first", LATER, LATER, 51, 50],
-  ])("carries %s of two days on one date", async (_case, first, second, firstId, secondId) => {
-    const athlete = await createProgramAthlete(ids, kind);
+    it.each([
+      ["the later publication, stored first", LATER, LONG_AGO, 50, 51],
+      ["the higher row id of two equal publications, stored first", LATER, LATER, 51, 50],
+    ])("carries %s of two days on one date", async (_case, first, second, firstId, secondId) => {
+      const athlete = await createProgramAthlete(ids, kind);
 
-    await createLinkedPlan(ids, athlete, [
-      trainingDay(DATE, "winner", { publishedAt: first, legacyRowId: firstId }),
-    ]);
-    await createLinkedPlan(ids, athlete, [
-      trainingDay(DATE, "loser", { publishedAt: second, legacyRowId: secondId }),
-    ]);
+      await createLinkedPlan(ids, athlete, [
+        trainingDay(DATE, "winner", { publishedAt: first, legacyRowId: firstId }),
+      ]);
+      await createLinkedPlan(ids, athlete, [
+        trainingDay(DATE, "loser", { publishedAt: second, legacyRowId: secondId }),
+      ]);
 
-    expect(await requestProgram(athlete, DATE)).toEqual(
-      okAnswer(trainingBody(athlete, firstId, DATE, "winner")),
-    );
-  });
-});
+      expect(await requestProgram(athlete, DATE)).toEqual(
+        okAnswer(trainingBody(athlete, firstId, DATE, "winner")),
+      );
+    });
+  },
+);
 
-describe("the program answer of today", () => {
+describe("the program answer", () => {
   it.each([
     ["an impossible date", { scheduledDate: "2026-13-31" }],
     ["no date", {}],

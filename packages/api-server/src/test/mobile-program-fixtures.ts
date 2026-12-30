@@ -76,7 +76,7 @@ export const createProgramAthlete = async (
   };
 };
 
-export type PublishedDayInput = {
+type PublishedDayInput = {
   date: string;
   legacyRowId: number;
   isRestDay: boolean | null;
@@ -116,7 +116,7 @@ export const corruptDay = (date: string, options: DayOptions = {}): PublishedDay
 
 type LinkOptions = { channel?: AthleteKind; namedAthleteId?: string };
 
-export const linkPlan = async (
+const linkPlan = async (
   planId: string,
   athlete: ProgramAthlete,
   days: PublishedDayInput[] = [],
@@ -189,6 +189,7 @@ export const closedSubscription = (now: Date = NOW): SubscriptionForm => ({
 export type EnrollmentForm = {
   status?: EnrollmentStatus;
   createdAt?: Date;
+  boardedAt?: Date;
   deletedAt?: Date;
   subscription?: SubscriptionForm;
 };
@@ -197,13 +198,18 @@ export const PAUSED: EnrollmentForm = { status: EnrollmentStatus.PAUSED };
 
 export const REMOVED: EnrollmentForm = { status: EnrollmentStatus.REMOVED, deletedAt: LATEST };
 
-export type EnrolledAthlete = { enrollmentId: string; subscriptionId: string | null };
+type EnrolledAthlete = { enrollmentId: string; subscriptionId: string | null };
 
 export const enroll = async (
   ids: BillingFixtureIds,
   planId: string,
   athlete: ProgramAthlete,
-  { status = EnrollmentStatus.ACTIVE, createdAt = LONG_AGO, ...form }: EnrollmentForm = {},
+  {
+    status = EnrollmentStatus.ACTIVE,
+    createdAt = LONG_AGO,
+    boardedAt = createdAt,
+    ...form
+  }: EnrollmentForm = {},
 ): Promise<EnrolledAthlete> => {
   const subscriptionId = form.subscription
     ? (
@@ -219,7 +225,7 @@ export const enroll = async (
       planId,
       athleteId: athlete.userId,
       enrolledById: athlete.userId,
-      boardedAt: createdAt,
+      boardedAt,
       status,
       createdAt,
       deletedAt: form.deletedAt ?? null,

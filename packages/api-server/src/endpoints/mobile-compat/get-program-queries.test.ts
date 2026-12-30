@@ -159,24 +159,27 @@ describe("the read of the day", () => {
     ["an active enrollment without a subscription", {}],
     ["a paused enrollment without a subscription", PAUSED],
     ["an open subscription", OPEN],
-  ])("keeps the arguments of today for an athlete with %s", async (_name, form) => {
-    const athlete = await createAthleteWith([form]);
-    const readDay = vi.spyOn(prisma.mobilePublishedDay, "findFirst");
+  ])(
+    "asks for the newest day of his level and names no plan for an athlete with %s",
+    async (_name, form) => {
+      const athlete = await createAthleteWith([form]);
+      const readDay = vi.spyOn(prisma.mobilePublishedDay, "findFirst");
 
-    await readProgram(athlete, DATE);
+      await readProgram(athlete, DATE);
 
-    expect(readDay.mock.calls).toEqual([
-      [
-        {
-          where: {
-            scheduledDate: utcDate(DATE),
-            isRestDay: { not: null },
-            link: { channel: "GENERAL", legacyLevelId: LEGACY_LEVEL_PRO },
+      expect(readDay.mock.calls).toEqual([
+        [
+          {
+            where: {
+              scheduledDate: utcDate(DATE),
+              isRestDay: { not: null },
+              link: { channel: "GENERAL", legacyLevelId: LEGACY_LEVEL_PRO },
+            },
+            orderBy: [{ publishedAt: "desc" }, { legacyRowId: "desc" }],
+            select: { legacyRowId: true, scheduledDate: true, isRestDay: true, dailyProgram: true },
           },
-          orderBy: [{ publishedAt: "desc" }, { legacyRowId: "desc" }],
-          select: { legacyRowId: true, scheduledDate: true, isRestDay: true, dailyProgram: true },
-        },
-      ],
-    ]);
-  });
+        ],
+      ]);
+    },
+  );
 });

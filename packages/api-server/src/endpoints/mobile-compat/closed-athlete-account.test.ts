@@ -118,7 +118,7 @@ describe.each(SUBSCRIPTIONS)("the account of an athlete with %s subscription", (
     const athlete = await createSubscribedAthlete("GENERAL", build(new Date()));
     const { status, body } = await callShim(mountWithBearer(mobileCompatRoutes.changePassword), {
       path: "/user/changePassword",
-      method: "POST",
+      method: "PATCH",
       token: await tokenOf(athlete),
       json: {
         userId: athlete.identity.legacyUserId,
@@ -133,7 +133,7 @@ describe.each(SUBSCRIPTIONS)("the account of an athlete with %s subscription", (
 });
 
 describe("the catalogs", () => {
-  it("are the whole lists and ask for nobody", async () => {
+  it("are the whole lists for a request without a token", async () => {
     expect(
       await callShim(mountPublic(mobileCompatRoutes.trainingLevels), {
         path: "/trainingLevel/all",
