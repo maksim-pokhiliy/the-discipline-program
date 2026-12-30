@@ -57,6 +57,9 @@ const createAthleteWith = async (
 const readInBothOrders = async (rows: EnrollmentForm[]) => {
   const { athlete: inOrder } = await createAthleteWith(rows);
   const inOrderAnswer = await readProgram(inOrder, DATE);
+
+  await cleanupBillingFixtures(ids);
+
   const { athlete: reversed } = await createAthleteWith([...rows].reverse());
 
   return { athlete: inOrder, answers: [inOrderAnswer, await readProgram(reversed, DATE)] };
