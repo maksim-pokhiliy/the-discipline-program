@@ -4,8 +4,10 @@ import { SubscriptionStatus } from "@repo/contracts/billing/subscription";
 
 import { eventKeyOf } from "./owed-email";
 import { type CanceledFacts, type OwedContent, readOwedContent } from "./owed-email-facts";
+import { accessEndOf } from "./paid-period";
 import { before } from "./reconciliation-lists";
 import { settleSubscription, toSubscriptionState } from "./subscription-now";
+import { type SubscriptionState } from "./subscription-state-machine.types";
 
 const KEY_IS_SAFE_MS = 23 * 60 * 60_000;
 const FACTS_UNREADABLE = "FACTS_UNREADABLE";
@@ -22,8 +24,19 @@ type EmailVerdict =
   | { kind: "LAPSED" }
   | { kind: "GIVEN_UP"; failureCode: string };
 
-const isEndStillAsTold = ({ accessEndsAt, isAccessOver }: CanceledFacts, now: Date): boolean =>
-  isAccessOver || accessEndsAt > now;
+const isEndStillAsTold = (
+  { accessEndsAt, isAccessOver }: CanceledFacts,
+  state: SubscriptionState,
+  now: Date,
+): boolean => {
+  if (isAccessOver) {
+    return true;
+  }
+
+  const accessEnd = accessEndOf(state);
+
+  return accessEndsAt > now && (accessEnd === null || accessEnd >= accessEndsAt);
+};
 
 const isStillTrue = (
   { kind, facts }: OwedContent,
@@ -50,7 +63,7 @@ const isStillTrue = (
     case "CANCELED":
       return (
         canceledAt !== null &&
-        isEndStillAsTold(facts, now) &&
+        isEndStillAsTold(facts, state, now) &&
         eventKey === eventKeyOf(subscription.id, { kind, periodEnd })
       );
     case "ENDS_SOON":
@@ -62,7 +75,7 @@ const isStillTrue = (
     case "PROGRAM_CLOSED":
       return (
         !autoRenew &&
-        isEndStillAsTold(facts, now) &&
+        isEndStillAsTold(facts, state, now) &&
         eventKey === eventKeyOf(subscription.id, { kind, periodEnd })
       );
   }
