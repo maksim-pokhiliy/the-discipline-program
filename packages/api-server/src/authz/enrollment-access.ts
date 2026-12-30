@@ -46,6 +46,5 @@ export const resolveEnrollmentAccess = (
   }
 };
 
-export const isSubscriptionBacked = (_enrollment: EnrollmentAccessInput): boolean => {
-  throw new Error("isSubscriptionBacked is not implemented");
-};
+export const isSubscriptionBacked = ({ subscription }: EnrollmentAccessInput): boolean =>
+  subscription !== null;
