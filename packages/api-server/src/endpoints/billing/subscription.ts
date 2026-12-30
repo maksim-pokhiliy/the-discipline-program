@@ -19,11 +19,14 @@ import { type OwnRetry, readOwnRetry } from "./own-charge-rules";
 import {
   canPay,
   currentPriceOf,
+  type EnrolledPlanRow,
   ownPriceOf,
   type OwnSubscriptionRow,
+  readEnrolledPlans,
   readOwnSubscriptions,
 } from "./own-subscriptions";
 import { lockAthletePurchases, START_LOCK_WAIT_MS } from "./purchase-claim";
+import { closedReasonOf } from "./subscription-closed-reason";
 import { isSubscriptionOpen, settleSubscription, toSubscriptionState } from "./subscription-now";
 import { applySubscriptionEvent } from "./subscription-state-machine";
 import { type SubscriptionState } from "./subscription-state-machine.types";
@@ -46,20 +49,23 @@ const canCancel = ({ status, autoRenew }: SubscriptionState): boolean =>
 const canRetryCharge = ({ offer, isBehindCharge }: OwnRetry): boolean =>
   offer.kind === "offered" && !isBehindCharge;
 
+type OwnRows = { ownSubscriptions: OwnSubscriptionRow[]; enrolledPlans: EnrolledPlanRow[] };
+
 const answerFor = (
   subscription: OwnSubscriptionRow,
   { state, retry }: { state: SubscriptionState; retry: OwnRetry | null },
-  ownSubscriptions: OwnSubscriptionRow[],
+  { ownSubscriptions, enrolledPlans }: OwnRows,
   now: Date,
 ): AthleteSubscription => {
   const settled = settleSubscription(state, now);
   const graceTerms = retry?.grace.terms ?? null;
   const currentPrice = graceTerms === null ? currentPriceOf(subscription) : ownPriceOf(graceTerms);
+  const isAccessOpen = isSubscriptionOpen(settled, now);
 
   return mapToAthleteSubscription(subscription, {
     state: settled,
     currentPrice,
-    isAccessOpen: isSubscriptionOpen(settled, now),
+    isAccessOpen,
     canCancel: canCancel(settled),
     canPay: canPay(
       { subscription, state: settled, currentPrice, graceTerms },
@@ -68,18 +74,23 @@ const answerFor = (
     ),
     canRetryCharge: retry !== null && canRetryCharge(retry),
     retriesLeft: retry?.retriesLeft ?? 0,
+    closedReason: isAccessOpen ? null : closedReasonOf(settled),
+    enrolledPlanIds: enrolledPlans
+      .filter(({ subscriptionId }) => subscriptionId === subscription.id)
+      .map(({ planId }) => planId),
   });
 };
 
 const listOwn = async (userId: string, now: Date): Promise<AthleteSubscription[]> => {
   const ownSubscriptions = await readOwnSubscriptions(prisma, userId);
+  const enrolledPlans = await readEnrolledPlans(prisma, userId);
 
   return Promise.all(
     ownSubscriptions.map(async (subscription) => {
       const state = toSubscriptionState(subscription);
       const retry = await withMappedErrors(readOwnRetry(prisma, subscription, now), "Subscription");
 
-      return answerFor(subscription, { state, retry }, ownSubscriptions, now);
+      return answerFor(subscription, { state, retry }, { ownSubscriptions, enrolledPlans }, now);
     }),
   );
 };
@@ -238,7 +249,14 @@ const cancelSubscription = async (
     const writing = writeCancel(write, isPlanShared(subscription, ownSubscriptions), now);
 
     if (await withMappedErrors(writing, "Subscription")) {
-      return answerFor(subscription, { state: next, retry: null }, ownSubscriptions, now);
+      const enrolledPlans = await readEnrolledPlans(prisma, userId);
+
+      return answerFor(
+        subscription,
+        { state: next, retry: null },
+        { ownSubscriptions, enrolledPlans },
+        now,
+      );
     }
   }
 

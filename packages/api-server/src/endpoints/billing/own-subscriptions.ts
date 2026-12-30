@@ -52,6 +52,28 @@ export const readOwnSubscriptions = (
     "Subscription",
   );
 
+const enrolledPlanSelect = {
+  planId: true,
+  subscriptionId: true,
+} satisfies Prisma.PlanEnrollmentSelect;
+
+export type EnrolledPlanRow = Prisma.PlanEnrollmentGetPayload<{
+  select: typeof enrolledPlanSelect;
+}>;
+
+export const readEnrolledPlans = (
+  client: Pick<TxClient, "planEnrollment">,
+  userId: string,
+): Promise<EnrolledPlanRow[]> =>
+  withMappedErrors(
+    client.planEnrollment.findMany({
+      where: { athleteId: userId, subscriptionId: { not: null }, deletedAt: null },
+      orderBy: { planId: "asc" },
+      select: enrolledPlanSelect,
+    }),
+    "Plan enrollment",
+  );
+
 export const currentPriceOf = ({ price, product }: OwnSubscriptionRow): CurrentPriceRow | null =>
   price?.isActive ? price : (product.prices[0] ?? price);
 

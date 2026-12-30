@@ -17,6 +17,7 @@ const { findMany, updateMany, prisma } = vi.hoisted(() => {
     product: readsOf(product),
     user: readsOf(user),
     billingEmail: { createMany: async () => ({ count: 1 }) },
+    planEnrollment: { findMany: async () => [] },
     $executeRaw: async () => 0,
   };
 
