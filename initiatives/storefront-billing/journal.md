@@ -1182,3 +1182,10 @@ The owner asked for the next step in the same session, on top of #512, with the 
 - **Dropped with a reason:** a payment email that names a next charge which has moved later since (the charge comes later than told, never earlier); "last day" that offers a try when all five are used (the first sending has to fail within that hour, and the other way it names is open); a 500 in place of a 502 when Monobank refuses our own request, as the payment README has it; the message `expired` for a stored-card charge, which Monobank documents that it does not send.
 - **Closing with the merge:** SB-166, SB-167, SB-169. **New:** SB-171 to SB-175.
 - **Next:** the owner's check of #528.
+
+## 2026-12-30 — 1.3b: closed (claude)
+
+- The owner's hand check passed, #528 merged (`0beadec5`), the migration applied to production. No release.
+- One sentence of "Payment failed" changed on his word: it names the 48 hours beside the hour. His word went down the chain: the testers' expectations first, then the code. One test takes the number from the length of the grace.
+- One checklist item stopped him: "the same again" hid a command that acts on one charge only. A hand check writes every command out each time it is needed.
+- SB-166, SB-167 and SB-169 are done with it. SB-165 is weaker now and stays open.
