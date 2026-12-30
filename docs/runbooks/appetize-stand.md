@@ -246,3 +246,10 @@ Expected first-run behaviour, so it does not read as a defect:
 Appetize streaming minutes are metered and scarce on the free tier. CI never launches a session — a
 run's success is the upload returning 200 with a `publicKey`, nothing more. Streaming is a human
 action, done deliberately.
+
+The free plan gives 30 minutes a month and three minutes a session (<https://appetize.io/pricing>,
+read on 2026-12-31). The hand check of ten items on 2026-12-31 used up what was left of them, and the
+stand cannot be opened until they are refilled. Before a check on the stand, look at the balance in
+the Appetize account, keep the walk short, and have the same answers ready as terminal commands: the
+`look` command of `initiatives/storefront-billing/step-1.4-hand-check.md` asks the server the way the
+app does.
