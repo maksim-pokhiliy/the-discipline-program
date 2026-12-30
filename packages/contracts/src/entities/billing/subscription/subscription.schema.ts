@@ -1,9 +1,14 @@
 import { z } from "zod";
 
-import { BillingProvider, SubscriptionStatus } from "./subscription.constants";
+import {
+  BillingProvider,
+  SubscriptionClosedReason,
+  SubscriptionStatus,
+} from "./subscription.constants";
 
 export const billingProviderSchema = z.nativeEnum(BillingProvider);
 export const subscriptionStatusSchema = z.nativeEnum(SubscriptionStatus);
+export const subscriptionClosedReasonSchema = z.nativeEnum(SubscriptionClosedReason);
 
 export const subscriptionSchema = z.object({
   id: z.string().cuid(),

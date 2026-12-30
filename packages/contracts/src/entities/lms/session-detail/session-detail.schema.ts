@@ -150,6 +150,7 @@ export const openSessionDetailViewSchema = z.object({
 
 export const closedSessionDetailViewSchema = z.object({
   access: z.literal(EnrollmentAccess.CLOSED),
+  planId: z.string().cuid(),
   planTitle: z.string(),
 });
 

@@ -73,4 +73,6 @@ export const mapToAthleteSubscription = (
   canPay,
   canRetryCharge,
   retriesLeft,
+  closedReason: null,
+  enrolledPlanIds: [],
 });

@@ -45,3 +45,7 @@ export const resolveEnrollmentAccess = (
       return EnrollmentAccess.CLOSED;
   }
 };
+
+export const isSubscriptionBacked = (_enrollment: EnrollmentAccessInput): boolean => {
+  throw new Error("isSubscriptionBacked is not implemented");
+};

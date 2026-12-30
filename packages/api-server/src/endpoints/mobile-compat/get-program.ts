@@ -7,6 +7,10 @@ import { LEGACY_PLAN_INDIVIDUAL } from "./legacy-catalogs";
 import { assembleGeneralProgramDto, assembleIndividualProgramDto } from "./program-dto";
 import { type LegacyProgramDto } from "./wire-schemas";
 
+export type GetProgramDeps = {
+  now?: (() => Date) | undefined;
+};
+
 export type GetProgramApi = {
   getProgram: (
     identity: LegacyShimIdentity,
@@ -15,7 +19,7 @@ export type GetProgramApi = {
   ) => Promise<LegacyProgramOutcome<LegacyProgramDto>>;
 };
 
-export const createGetProgramApi = (): GetProgramApi => ({
+export const createGetProgramApi = (_deps: GetProgramDeps = {}): GetProgramApi => ({
   getProgram: async (identity, userId, scheduledDate) => {
     if (userId !== identity.legacyUserId) {
       logger.warn("mobile_shim.get_program.scope_mismatch", {

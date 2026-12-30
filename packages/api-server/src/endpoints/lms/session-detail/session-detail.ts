@@ -50,6 +50,6 @@ export const lmsSessionDetailApi = {
 
     return access === EnrollmentAccess.OPEN
       ? loadOpenSession(userId, sessionId)
-      : { access, planTitle };
+      : { access, planId: "cnotimplemented", planTitle };
   },
 };
