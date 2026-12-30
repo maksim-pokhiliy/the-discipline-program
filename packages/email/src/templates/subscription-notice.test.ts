@@ -13,7 +13,7 @@ const NOTICE = {
   subject: "Payment failed: Strength Block",
   paragraphs: [
     "We could not charge your card for Strength Block.",
-    "Your access stays open until 12 March 2027, 14:05 Kyiv time. We will try the same card once more after 11 March 2027, 14:05 Kyiv time.",
+    "Your access stays open for 48 hours until 12 March 2027, 14:05 Kyiv time. We will try the same card once more after 11 March 2027, 14:05 Kyiv time.",
     "To keep your access, open your profile and try the card again, or pay with a new one.",
   ],
   profileUrl: PROFILE_URL,

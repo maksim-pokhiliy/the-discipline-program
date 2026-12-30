@@ -28,7 +28,10 @@ import {
 } from "../../test/renewal-fixtures";
 import { settleByMessage, settleByRead } from "../../test/settlement-doors";
 
+import { SUBSCRIPTION_GRACE_DAYS } from "./subscription-state-machine";
+
 const NOT_THE_CARDS_FAULT = "9999";
+const GRACE_HOURS = SUBSCRIPTION_GRACE_DAYS * 24;
 
 const ids = createBillingFixtureIds();
 
@@ -150,7 +153,7 @@ describe("a grace over a change of the clock", () => {
 
       expect(mail.sent.map(({ email }) => email.text)).toEqual([
         expect.stringContaining(
-          `Your access stays open until ${accessEnd}. We will try the same card once more after ${repeatAfter}.`,
+          `Your access stays open for ${GRACE_HOURS} hours until ${accessEnd}. We will try the same card once more after ${repeatAfter}.`,
         ),
         expect.stringContaining(`Your access closes on ${accessEnd}.`),
       ]);

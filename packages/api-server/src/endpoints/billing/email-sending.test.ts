@@ -54,7 +54,7 @@ const WORDS: Record<BillingEmailKind, Words> = {
     subject: (title) => `Payment failed: ${title}`,
     lines: (title) => [
       `We could not charge your card for ${title}.`,
-      "Your access stays open until 12 March 2027, 14:00 Kyiv time. We will try the same card once more after 11 March 2027, 14:00 Kyiv time.",
+      "Your access stays open for 48 hours until 12 March 2027, 14:00 Kyiv time. We will try the same card once more after 11 March 2027, 14:00 Kyiv time.",
     ],
   },
   LAST_DAY: {

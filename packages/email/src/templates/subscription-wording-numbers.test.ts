@@ -52,7 +52,7 @@ describe("an hour in an email", () => {
     const failed = { productTitle, hasCard: true };
 
     expect(chargeFailedWording({ ...failed, graceEndsAt: at, repeatAt: at }).paragraphs[1]).toBe(
-      `Your access stays open until ${hour}. We will try the same card once more after ${hour}.`,
+      `Your access stays open for 48 hours until ${hour}. We will try the same card once more after ${hour}.`,
     );
     expect(lastDayWording({ ...failed, graceEndsAt: at, hasRetryLeft: true }).paragraphs[1]).toBe(
       `Your access closes on ${hour}. We will not charge this card again on our own.`,
