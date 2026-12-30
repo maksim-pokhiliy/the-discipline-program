@@ -1195,3 +1195,9 @@ The owner asked for the next step in the same session, on top of #512, with the 
 - Read before the contour: the shim, the gate, both walls of the web, the app itself. Two finds. The app never looks at an enrollment, so an athlete who was closed for want of a payment would get his trainings back the day the coach removes him. And the golden contract tests compare us with the old backend, which no longer runs, so they prove nothing now: today's answers get tests of their own before the change.
 - The question about the paused and the removed athlete was not understood as put. It took one athlete, three dates and a table of what the app shows; the answer is D-32. A rule goes to him as a table of cases from the start.
 - Mode full, his hand check at the end, the code's pull request waits for him.
+
+## 2026-12-30 — 1.4: the plan gate, the contract and the tests (claude)
+
+- The plan is nine tasks in one pull request, without a migration (`step-1.4-gate.md`, "The plan gate"). Twelve rulings at the gate, none for the owner.
+- A probe answered a question that the design had left to a guess: a full refund inside a running period leaves the marks of a one-off period that is over, and the same refund in the grace does not. The reasons of a closed program went from four to three, which is what the prompt had asked for.
+- Two authors wrote the tests from the prompt before any code. Today's answers of the iOS API are pinned by status, headers and body as text; those pins are green on the old code and stay as they are.

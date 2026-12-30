@@ -1,6 +1,6 @@
 # storefront-billing — state (the board)
 
-**Updated:** 2026-12-30 (claude) — **P1.4 runs: the soft wall of the iOS app and what the web wall needs from the server.** The owner answered the contour the same day (`step-1.4-gate.md`): full mode, his hand check at the end, documents are merged and the pull request with the code waits for his check and his word. His ruling on an athlete whom the coach paused or removed is D-32. The prompt is `step-1.4-prompt.md`, the branch `claude/project-thread-jnuw94`. No migration is expected. **Next: the plan gate, the contract and the spec tests, the code.**
+**Updated:** 2026-12-30 (claude) — **P1.4 runs: the soft wall of the iOS app and what the web wall needs from the server.** The owner answered the contour the same day (`step-1.4-gate.md`): full mode, his hand check at the end, documents are merged and the pull request with the code waits for his check and his word. His ruling on an athlete whom the coach paused or removed is D-32. The prompt is `step-1.4-prompt.md`, the branch `claude/project-thread-jnuw94`. The plan is ratified the same day, one pull request without a migration; its rulings are in the gate record. The contract and the tests from the prompt stand on the branch. **Next: the code, two reviews, the pull request and the file for his check.**
 
 What stands between this board and the first real sale:
 
