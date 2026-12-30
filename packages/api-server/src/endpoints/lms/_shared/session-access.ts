@@ -9,7 +9,7 @@ import { sessionAbsoluteDateFromParts, weekMondayOfUtc } from "./date";
 
 const WRITE_REFUSED_MESSAGE = "Not saved. Your subscription is inactive.";
 
-export type SessionAccess = { access: EnrollmentAccess; planTitle: string };
+export type SessionAccess = { access: EnrollmentAccess; planId: string; planTitle: string };
 
 export const resolveSessionAccess = async (
   sessionId: string,
@@ -62,7 +62,11 @@ export const resolveSessionAccess = async (
     return null;
   }
 
-  return { access: resolveEnrollmentAccess(enrollment, now), planTitle: week.plan.name };
+  return {
+    access: resolveEnrollmentAccess(enrollment, now),
+    planId: week.planId,
+    planTitle: week.plan.name,
+  };
 };
 
 export const assertSessionReachableByAthlete = async (

@@ -1,7 +1,10 @@
 import { type Prisma, type SubscriptionStatus } from "@prisma/client";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { type AthleteSubscription } from "@repo/contracts/billing/subscription";
+import {
+  type AthleteSubscription,
+  SubscriptionClosedReason,
+} from "@repo/contracts/billing/subscription";
 
 import {
   cleanupBillingFixtures,
@@ -88,6 +91,7 @@ type StateAnswer = Pick<
   | "graceEndsAt"
   | "canceledAt"
   | "endedAt"
+  | "closedReason"
 >;
 
 type FormCase = [name: string, stored: SubscriptionForm, answer: Record<string, unknown>];
@@ -106,6 +110,7 @@ const answerOf = (
   graceEndsAt: null,
   canceledAt: null,
   endedAt: null,
+  closedReason: null,
   ...rest,
 });
 
@@ -128,12 +133,18 @@ const FORM_CASES: FormCase[] = [
   [
     "one whose grace is over",
     form("PAST_DUE", PAST_END, { graceEndsAt: PAST_GRACE_END }),
-    answerOf("EXPIRED", [false, false, true], { endedAt: PAST_GRACE_END }),
+    answerOf("EXPIRED", [false, false, true], {
+      endedAt: PAST_GRACE_END,
+      closedReason: SubscriptionClosedReason.PAYMENT_FAILED,
+    }),
   ],
   [
     "a past-due one without a grace",
     form("PAST_DUE", PAST_END),
-    answerOf("EXPIRED", [false, false, true], { endedAt: NOW }),
+    answerOf("EXPIRED", [false, false, true], {
+      endedAt: NOW,
+      closedReason: SubscriptionClosedReason.PAYMENT_FAILED,
+    }),
   ],
   [
     "a one-off one before its end",
@@ -143,7 +154,10 @@ const FORM_CASES: FormCase[] = [
   [
     "a one-off one past its end",
     form("ACTIVE", PAST_END, { autoRenew: false }),
-    answerOf("EXPIRED", [false, false, true], { endedAt: PAST_END }),
+    answerOf("EXPIRED", [false, false, true], {
+      endedAt: PAST_END,
+      closedReason: SubscriptionClosedReason.PERIOD_ENDED,
+    }),
   ],
   [
     "a cancelled one before its end",
@@ -156,6 +170,7 @@ const FORM_CASES: FormCase[] = [
     answerOf("EXPIRED", [false, false, true], {
       canceledAt: CANCELED_BEFORE_THE_END,
       endedAt: PAST_END,
+      closedReason: SubscriptionClosedReason.CANCELED,
     }),
   ],
   [
@@ -164,12 +179,16 @@ const FORM_CASES: FormCase[] = [
     answerOf("EXPIRED", [false, false, true], {
       canceledAt: CANCELED_IN_THE_GRACE,
       endedAt: CANCELED_IN_THE_GRACE,
+      closedReason: SubscriptionClosedReason.CANCELED,
     }),
   ],
   [
     "an expired one",
     form("EXPIRED", PAST_END, { endedAt: PAST_END }),
-    answerOf("EXPIRED", [false, false, true], { endedAt: PAST_END }),
+    answerOf("EXPIRED", [false, false, true], {
+      endedAt: PAST_END,
+      closedReason: SubscriptionClosedReason.PAYMENT_FAILED,
+    }),
   ],
 ];
 
@@ -230,6 +249,7 @@ describe("my subscriptions, the state as of now", () => {
         periodUnit: "WEEK",
         isAutoRenewOffered: true,
       },
+      enrolledPlanIds: [],
       ...answer,
     });
     expect(await readSubscription(row.id)).toEqual(row);

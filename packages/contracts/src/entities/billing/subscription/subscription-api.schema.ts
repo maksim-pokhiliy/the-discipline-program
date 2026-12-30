@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { Currency, periodSchema } from "../../../common";
 
-import { subscriptionStatusSchema } from "./subscription.schema";
+import { subscriptionClosedReasonSchema, subscriptionStatusSchema } from "./subscription.schema";
 
 export const subscriptionIdParamsSchema = z.object({ subscriptionId: z.string().cuid() });
 
@@ -30,6 +30,8 @@ export const athleteSubscriptionSchema = z.object({
   canPay: z.boolean(),
   canRetryCharge: z.boolean(),
   retriesLeft: z.number().int().nonnegative(),
+  closedReason: subscriptionClosedReasonSchema.nullable(),
+  enrolledPlanIds: z.array(z.string().cuid()),
 });
 
 export const athleteSubscriptionsResponseSchema = z.object({

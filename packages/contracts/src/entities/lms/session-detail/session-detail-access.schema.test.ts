@@ -26,7 +26,9 @@ const BLOCKS = [
   },
 ];
 
-const CLOSED_SESSION = { access: "CLOSED", planTitle: "Strength Cycle" };
+const PLAN_ID = "clz00000000000000000pln1";
+
+const CLOSED_SESSION = { access: "CLOSED", planId: PLAN_ID, planTitle: "Strength Cycle" };
 
 const isAccepted = (body: Record<string, unknown>): boolean =>
   sessionDetailResponseSchema.safeParse(body).success;
@@ -42,7 +44,7 @@ describe("sessionDetailResponseSchema access", () => {
     });
   });
 
-  it("accepts a closed session of a plan title alone", () => {
+  it("accepts a closed session of a plan's id and title alone", () => {
     expect(sessionDetailResponseSchema.parse(CLOSED_SESSION)).toEqual(CLOSED_SESSION);
   });
 
@@ -58,7 +60,7 @@ describe("sessionDetailResponseSchema access", () => {
 
   it("rejects a body without access", () => {
     expect(isAccepted({ session: SESSION_WIRE, blocks: BLOCKS })).toBe(false);
-    expect(isAccepted({ planTitle: "Strength Cycle" })).toBe(false);
+    expect(isAccepted({ planId: PLAN_ID, planTitle: "Strength Cycle" })).toBe(false);
   });
 
   it("rejects an open body without blocks", () => {

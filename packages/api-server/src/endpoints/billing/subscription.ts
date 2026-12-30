@@ -19,11 +19,14 @@ import { type OwnRetry, readOwnRetry } from "./own-charge-rules";
 import {
   canPay,
   currentPriceOf,
+  type EnrolledPlanRow,
   ownPriceOf,
   type OwnSubscriptionRow,
+  readEnrolledPlans,
   readOwnSubscriptions,
 } from "./own-subscriptions";
 import { lockAthletePurchases, START_LOCK_WAIT_MS } from "./purchase-claim";
+import { closedReasonOf } from "./subscription-closed-reason";
 import { isSubscriptionOpen, settleSubscription, toSubscriptionState } from "./subscription-now";
 import { applySubscriptionEvent } from "./subscription-state-machine";
 import { type SubscriptionState } from "./subscription-state-machine.types";
@@ -46,20 +49,23 @@ const canCancel = ({ status, autoRenew }: SubscriptionState): boolean =>
 const canRetryCharge = ({ offer, isBehindCharge }: OwnRetry): boolean =>
   offer.kind === "offered" && !isBehindCharge;
 
+type OwnRows = { ownSubscriptions: OwnSubscriptionRow[]; enrolledPlans: EnrolledPlanRow[] };
+
 const answerFor = (
   subscription: OwnSubscriptionRow,
   { state, retry }: { state: SubscriptionState; retry: OwnRetry | null },
-  ownSubscriptions: OwnSubscriptionRow[],
+  { ownSubscriptions, enrolledPlans }: OwnRows,
   now: Date,
 ): AthleteSubscription => {
   const settled = settleSubscription(state, now);
   const graceTerms = retry?.grace.terms ?? null;
   const currentPrice = graceTerms === null ? currentPriceOf(subscription) : ownPriceOf(graceTerms);
+  const isAccessOpen = isSubscriptionOpen(settled, now);
 
   return mapToAthleteSubscription(subscription, {
     state: settled,
     currentPrice,
-    isAccessOpen: isSubscriptionOpen(settled, now),
+    isAccessOpen,
     canCancel: canCancel(settled),
     canPay: canPay(
       { subscription, state: settled, currentPrice, graceTerms },
@@ -68,18 +74,23 @@ const answerFor = (
     ),
     canRetryCharge: retry !== null && canRetryCharge(retry),
     retriesLeft: retry?.retriesLeft ?? 0,
+    closedReason: isAccessOpen ? null : closedReasonOf(settled),
+    enrolledPlanIds: enrolledPlans
+      .filter(({ subscriptionId }) => subscriptionId === subscription.id)
+      .map(({ planId }) => planId),
   });
 };
 
 const listOwn = async (userId: string, now: Date): Promise<AthleteSubscription[]> => {
   const ownSubscriptions = await readOwnSubscriptions(prisma, userId);
+  const enrolledPlans = await readEnrolledPlans(prisma, userId);
 
   return Promise.all(
     ownSubscriptions.map(async (subscription) => {
       const state = toSubscriptionState(subscription);
       const retry = await withMappedErrors(readOwnRetry(prisma, subscription, now), "Subscription");
 
-      return answerFor(subscription, { state, retry }, ownSubscriptions, now);
+      return answerFor(subscription, { state, retry }, { ownSubscriptions, enrolledPlans }, now);
     }),
   );
 };
@@ -190,7 +201,7 @@ const cancelInTx = async (
   write: CancelWrite,
   isShared: boolean,
   now: Date,
-): Promise<boolean> => {
+): Promise<EnrolledPlanRow[] | null> => {
   if (isShared) {
     await lockAthletePurchases(tx, write.userId, START_LOCK_WAIT_MS);
   }
@@ -198,7 +209,7 @@ const cancelInTx = async (
   const isWritten = await updateCanceled(tx, write);
 
   if (!isWritten) {
-    return false;
+    return null;
   }
 
   if (isShared) {
@@ -207,15 +218,26 @@ const cancelInTx = async (
 
   await oweEmailOfCancel(tx, write, now);
 
-  return true;
+  return readEnrolledPlans(tx, write.userId);
 };
 
-const isStillAsRead = async ({ userId, id, read }: CancelWrite): Promise<boolean> =>
-  (await prisma.subscription.count({ where: { id, userId, ...read } })) === 1;
+const readPlansIfUnchanged = async ({
+  userId,
+  id,
+  read,
+}: CancelWrite): Promise<EnrolledPlanRow[] | null> => {
+  const count = await prisma.subscription.count({ where: { id, userId, ...read } });
 
-const writeCancel = (write: CancelWrite, isShared: boolean, now: Date): Promise<boolean> =>
+  return count === 1 ? readEnrolledPlans(prisma, userId) : null;
+};
+
+const writeCancel = (
+  write: CancelWrite,
+  isShared: boolean,
+  now: Date,
+): Promise<EnrolledPlanRow[] | null> =>
   isSameCancel(write.read, write.next)
-    ? isStillAsRead(write)
+    ? readPlansIfUnchanged(write)
     : prisma.$transaction((tx) => cancelInTx(tx, write, isShared, now), TX_BUDGET_DEFAULT);
 
 const cancelSubscription = async (
@@ -236,9 +258,15 @@ const cancelSubscription = async (
     const write = { userId, id: subscriptionId, read: state, next };
 
     const writing = writeCancel(write, isPlanShared(subscription, ownSubscriptions), now);
+    const enrolledPlans = await withMappedErrors(writing, "Subscription");
 
-    if (await withMappedErrors(writing, "Subscription")) {
-      return answerFor(subscription, { state: next, retry: null }, ownSubscriptions, now);
+    if (enrolledPlans !== null) {
+      return answerFor(
+        subscription,
+        { state: next, retry: null },
+        { ownSubscriptions, enrolledPlans },
+        now,
+      );
     }
   }
 

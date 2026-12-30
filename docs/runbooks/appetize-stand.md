@@ -172,8 +172,8 @@ What actually keeps the stand's content honest is narrower, and worth stating pl
   link of their own against it. What they would publish is nothing: the plan carries no weeks and no
   days. The 64 days the stand serves are written straight into `MobilePublishedDay` by the seed and
   never pass through the plan's structure.
-- The shim's read path never joins the plan at all, which is why archiving it is invisible to the
-  athlete.
+- The shim asks which enrollments the athlete has on the plans published to him, and never what
+  status the plan itself has, which is why archiving it is invisible to the athlete.
 
 Three standing constraints:
 
@@ -184,6 +184,20 @@ Three standing constraints:
   seeding at once would fork the universe into two plans and two links.
 - The window only ever grows. Days scheduled before an earlier run's window are never removed, so
   "64 days" describes a fresh seed, not the steady state.
+
+The seed gives the athlete no enrollment on the demo plan, and the shim serves the days of a plan to
+an athlete who has none on it. So the stand always shows the seeded days, and never the text of a
+closed program (a block `Subscription inactive`).
+
+A closed, a paid or a two-program state is set by hand, with SQL on the **local** database, through
+`task stack:psql`: a product that is not on sale, a subscription in the state you want, and an
+enrollment of the demo athlete on the demo plan that points at it. The ready commands are in
+`initiatives/storefront-billing/step-1.4-hand-check.md`. Two programs also take a second plan with an
+`INDIVIDUAL` link on 990001, and the seed refuses to run beside a second link, so remove it before the
+next `task stack:demo`. An open screen of the app does not refresh: turn the day after every change.
+
+Such rows are never written to production, so a build whose `base_url` is production never shows
+these states.
 
 ## Verifying the seed
 

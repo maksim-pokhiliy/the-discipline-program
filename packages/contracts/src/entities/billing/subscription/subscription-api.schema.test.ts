@@ -29,6 +29,8 @@ const SUBSCRIPTION = {
   canPay: true,
   canRetryCharge: true,
   retriesLeft: 5,
+  closedReason: null,
+  enrolledPlanIds: ["clz00000000000000000pln1"],
 };
 
 const WITHOUT_DATES = {

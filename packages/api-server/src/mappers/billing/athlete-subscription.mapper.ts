@@ -22,7 +22,13 @@ export type AthleteSubscriptionPriceRow = Prisma.PriceGetPayload<{
 
 export type AthleteSubscriptionAnswers = Pick<
   AthleteSubscription,
-  "isAccessOpen" | "canCancel" | "canPay" | "canRetryCharge" | "retriesLeft"
+  | "isAccessOpen"
+  | "canCancel"
+  | "canPay"
+  | "canRetryCharge"
+  | "retriesLeft"
+  | "closedReason"
+  | "enrolledPlanIds"
 > & {
   state: Pick<
     AthleteSubscription,
@@ -55,6 +61,8 @@ export const mapToAthleteSubscription = (
     canPay,
     canRetryCharge,
     retriesLeft,
+    closedReason,
+    enrolledPlanIds,
   }: AthleteSubscriptionAnswers,
 ): AthleteSubscription => ({
   id: subscription.id,
@@ -73,4 +81,6 @@ export const mapToAthleteSubscription = (
   canPay,
   canRetryCharge,
   retriesLeft,
+  closedReason,
+  enrolledPlanIds,
 });

@@ -45,3 +45,6 @@ export const resolveEnrollmentAccess = (
       return EnrollmentAccess.CLOSED;
   }
 };
+
+export const isSubscriptionBacked = ({ subscription }: EnrollmentAccessInput): boolean =>
+  subscription !== null;
