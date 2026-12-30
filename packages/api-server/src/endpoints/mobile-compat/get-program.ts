@@ -27,6 +27,14 @@ export type GetProgramApi = {
   ) => Promise<LegacyProgramOutcome<LegacyProgramDto>>;
 };
 
+const isIndividual = ({ legacyPlanId }: LegacyShimIdentity): boolean =>
+  legacyPlanId === LEGACY_PLAN_INDIVIDUAL;
+
+const linkOf = (identity: LegacyShimIdentity): Prisma.MobilePublishLinkWhereInput =>
+  isIndividual(identity)
+    ? { channel: "INDIVIDUAL", legacyUserId: identity.legacyUserId }
+    : { channel: "GENERAL", legacyLevelId: identity.legacyLevelId };
+
 const readServedDay = (
   link: Prisma.MobilePublishLinkWhereInput,
   withheldPlanIds: string[],
@@ -47,6 +55,14 @@ const readServedDay = (
     },
   });
 
+const assembleProgramDto = (
+  identity: LegacyShimIdentity,
+  row: ProgramSnapshotRow,
+): LegacyProgramDto =>
+  isIndividual(identity)
+    ? assembleIndividualProgramDto(row, identity.legacyUserId)
+    : assembleGeneralProgramDto(row, identity.legacyLevelId);
+
 export const createGetProgramApi = ({
   now = () => new Date(),
 }: GetProgramDeps = {}): GetProgramApi => ({
@@ -60,24 +76,22 @@ export const createGetProgramApi = ({
       return { kind: "not-found" };
     }
 
-    const isIndividual = identity.legacyPlanId === LEGACY_PLAN_INDIVIDUAL;
-    const link: Prisma.MobilePublishLinkWhereInput = isIndividual
-      ? { channel: "INDIVIDUAL", legacyUserId: identity.legacyUserId }
-      : { channel: "GENERAL", legacyLevelId: identity.legacyLevelId };
+    const link = linkOf(identity);
     const scheduledDateValue = new Date(`${scheduledDate}T00:00:00.000Z`);
 
     const { withheldPlanIds, isClosed } = await resolveProgramAccess(identity.userId, link, now());
     const served = await readServedDay(link, withheldPlanIds, scheduledDateValue);
-    const row = served ?? (isClosed ? closedDayRow(scheduledDateValue) : null);
 
-    if (!row) {
-      return { kind: "not-found" };
+    if (served) {
+      return { kind: "ok-json", payload: assembleProgramDto(identity, served) };
     }
 
-    const payload = isIndividual
-      ? assembleIndividualProgramDto(row, identity.legacyUserId)
-      : assembleGeneralProgramDto(row, identity.legacyLevelId);
+    if (isClosed) {
+      const closedDay = assembleProgramDto(identity, closedDayRow(scheduledDateValue));
 
-    return { kind: "ok-json", payload: served ? payload : { ...payload, scheduledDate } };
+      return { kind: "ok-json", payload: { ...closedDay, scheduledDate } };
+    }
+
+    return { kind: "not-found" };
   },
 });
