@@ -12,6 +12,7 @@ import {
   BASKET_QUANTITY,
   BASKET_UNIT,
   CCY_BY_CURRENCY,
+  INITIATION_KIND_CLIENT,
   INITIATION_KIND_MERCHANT,
   type InvoiceCreateRequest,
   invoiceCreateRequestSchema,
@@ -83,15 +84,27 @@ const buildInvoiceRequest = (input: CreatePurchaseInput): InvoiceCreateRequest =
   }),
 });
 
-const buildChargeRequest = (input: ChargeStoredCardInput): WalletPaymentRequest => ({
-  cardToken: input.cardToken,
-  amount: input.amountCents,
-  ccy: CCY_BY_CURRENCY[input.currency],
-  initiationKind: INITIATION_KIND_MERCHANT,
-  merchantPaymInfo: buildMerchantPaymInfo(input),
-  paymentType: PAYMENT_TYPE_DEBIT,
-  webHookUrl: input.webhookUrl,
-});
+const buildChargeRequest = (input: ChargeStoredCardInput): WalletPaymentRequest => {
+  const request: WalletPaymentRequest = {
+    cardToken: input.cardToken,
+    amount: input.amountCents,
+    ccy: CCY_BY_CURRENCY[input.currency],
+    initiationKind: INITIATION_KIND_MERCHANT,
+    merchantPaymInfo: buildMerchantPaymInfo(input),
+    paymentType: PAYMENT_TYPE_DEBIT,
+    webHookUrl: input.webhookUrl,
+  };
+
+  if (input.customerReturnUrl === undefined) {
+    return request;
+  }
+
+  return {
+    ...request,
+    initiationKind: INITIATION_KIND_CLIENT,
+    redirectUrl: input.customerReturnUrl,
+  };
+};
 
 const buildStatementQuery = ({ from, to }: StatementPeriod): { from: string; to: string } => ({
   from: String(Math.floor(from.getTime() / MS_PER_SECOND)),

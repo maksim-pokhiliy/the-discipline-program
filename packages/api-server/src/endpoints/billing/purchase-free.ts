@@ -14,15 +14,10 @@ import { type TxClient } from "../../db/tx";
 
 import { throwServerError } from "./billing-report";
 import { applyPayment } from "./paid-period";
-import {
-  decideSale,
-  findPaymentOf,
-  lockAthletePurchases,
-  readSaleInputs,
-  START_LOCK_WAIT_MS,
-} from "./purchase-claim";
+import { findPaymentOf, lockAthletePurchases, START_LOCK_WAIT_MS } from "./purchase-claim";
 import { deliverPurchase } from "./purchase-delivery";
 import { findAlreadyPaidPlans, isFreePrice } from "./purchase-rules";
+import { decideSale, readSaleInputs } from "./purchase-sale";
 
 type FreeGrant = { purchaseId: string; alreadyPaid: AlreadyPaidPlan[] };
 

@@ -1,27 +1,17 @@
 import { type Prisma, type Purchase, type Transaction, type TransactionKind } from "@prisma/client";
 
 import { type AlreadyPaidPlan, type StartPurchaseRequest } from "@repo/contracts/billing/purchase";
-import {
-  AlreadyCoveredError,
-  AlreadySubscribedError,
-  NotForSaleError,
-  PaymentProcessingError,
-  PurchaseInProgressError,
-} from "@repo/errors";
+import { PaymentProcessingError, PurchaseInProgressError } from "@repo/errors";
 
 import { prisma } from "../../db/client";
 import { TX_BUDGET_DEFAULT } from "../../db/transaction-config";
 import { type TxClient } from "../../db/tx";
-import { findOrThrow, handlePrismaError, withMappedErrors } from "../../utils";
+import { handlePrismaError, withMappedErrors } from "../../utils";
 
+import { readGraceTerms } from "./grace-terms";
 import { type OpenPurchase, readPurchasesInTheWay, toOpenPurchase } from "./purchase-in-the-way";
-import {
-  isFreePrice,
-  priceForSaleSelect,
-  productForSaleSelect,
-  saleDecisionOf,
-} from "./purchase-rules";
-import { subscriptionStateSelect, toSubscriptionState } from "./subscription-now";
+import { isFreePrice } from "./purchase-rules";
+import { decideSale, type PurchaseTerms, readSaleInputs, TERM_FIELDS } from "./purchase-sale";
 
 const MS_PER_SECOND = 1_000;
 
@@ -32,48 +22,19 @@ export const INVOICE_VALIDITY_SECONDS = 3_600;
 
 const PAGE_LIFE_MS = INVOICE_VALIDITY_SECONDS * MS_PER_SECOND;
 
-const TERM_FIELDS = [
-  "productId",
-  "priceId",
-  "kind",
-  "autoRenew",
-  "amountCents",
-  "currency",
-  "periodCount",
-  "periodUnit",
-] as const;
-
-type PurchaseTerms = Pick<Purchase, (typeof TERM_FIELDS)[number]>;
-
-export type ClaimedPurchase = Pick<Purchase, "id" | "userId" | "expiresAt"> &
+export type ClaimedPurchase = Pick<Purchase, "id" | "userId" | "expiresAt" | "startedBy"> &
   PurchaseTerms & { productTitle: string };
+
+type PagesInTheWay = {
+  confirmations: Purchase[];
+  same: OpenPurchase | null;
+  different: OpenPurchase[];
+};
 
 export type ClaimOutcome = { alreadyPaid: AlreadyPaidPlan[] } & (
   | { kind: "claimed"; purchase: ClaimedPurchase }
-  | { kind: "open-in-the-way"; same: OpenPurchase | null; different: OpenPurchase[] }
+  | ({ kind: "open-in-the-way" } & PagesInTheWay)
 );
-
-const priceToBuySelect = {
-  ...priceForSaleSelect,
-  productId: true,
-  product: { select: productForSaleSelect },
-} satisfies Prisma.PriceSelect;
-
-type PriceToBuy = Prisma.PriceGetPayload<{ select: typeof priceToBuySelect }>;
-
-const buyerSubscriptionSelect = {
-  ...subscriptionStateSelect,
-  id: true,
-  productId: true,
-  provider: true,
-  product: { select: { title: true, plans: { select: { planId: true } } } },
-} satisfies Prisma.SubscriptionSelect;
-
-type BuyerSubscription = Prisma.SubscriptionGetPayload<{ select: typeof buyerSubscriptionSelect }>;
-
-type SaleInputs = { price: PriceToBuy; subscriptions: BuyerSubscription[] };
-
-type Sale = { terms: PurchaseTerms; alreadyPaid: AlreadyPaidPlan[] };
 
 export const lockAthletePurchases = async (
   tx: Pick<Prisma.TransactionClient, "$executeRaw">,
@@ -84,68 +45,35 @@ export const lockAthletePurchases = async (
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`billing-purchase:${userId}`}))`;
 };
 
-export const readSaleInputs = async (
-  tx: TxClient,
-  userId: string,
-  priceId: string,
-): Promise<SaleInputs> => ({
-  price: await findOrThrow(
-    tx.price.findUnique({ where: { id: priceId }, select: priceToBuySelect }),
-    "Price",
-  ),
-  subscriptions: await tx.subscription.findMany({
-    where: { userId },
-    select: buyerSubscriptionSelect,
-  }),
-});
-
-export const decideSale = (
-  { price, subscriptions }: SaleInputs,
-  autoRenew: boolean,
-  now: Date,
-): Sale => {
-  const { id: priceId, productId, amountCents, currency, periodCount, periodUnit } = price;
-  const own = subscriptions.find((subscription) => subscription.productId === productId);
-  const ownState = own === undefined ? null : toSubscriptionState(own);
-  const decision = saleDecisionOf({ price, productId, autoRenew, ownState, subscriptions }, now);
-
-  switch (decision.kind) {
-    case "already-subscribed":
-      throw new AlreadySubscribedError(undefined, { subscriptionId: own?.id });
-    case "not-for-sale":
-      throw new NotForSaleError(undefined, { reason: decision.reason });
-    case "already-covered":
-      throw new AlreadyCoveredError(undefined, { coveredBy: decision.coveredBy });
-    case "for-sale": {
-      const { purchaseKind: kind, alreadyPaid } = decision;
-      const terms = { amountCents, currency, periodCount, periodUnit };
-
-      return { terms: { productId, priceId, kind, autoRenew, ...terms }, alreadyPaid };
-    }
-  }
-};
-
-const splitOpenInTheWay = (
+export const sortInTheWay = (
   inTheWay: Purchase[],
-  terms: PurchaseTerms,
-): { same: OpenPurchase | null; different: OpenPurchase[] } => {
-  const claimed = inTheWay.filter(({ stage }) => stage === "CLAIMED");
+): { confirmations: Purchase[]; open: Purchase[] } => {
+  const confirmations = inTheWay.filter(
+    ({ kind, stage }) => stage === "CLAIMED" && kind === "RENEWAL",
+  );
+  const open = inTheWay.filter(({ stage }) => stage === "OPEN");
 
-  if (claimed.some(({ kind }) => kind === "RENEWAL")) {
+  if (confirmations.some(({ pageUrl }) => pageUrl === null)) {
     throw new PaymentProcessingError();
   }
 
-  if (claimed.length > 0) {
+  if (confirmations.length + open.length < inTheWay.length) {
     throw new PurchaseInProgressError();
   }
 
-  const same = inTheWay.find((purchase) =>
+  return { confirmations, open };
+};
+
+const splitInTheWay = (inTheWay: Purchase[], terms: PurchaseTerms): PagesInTheWay => {
+  const { confirmations, open } = sortInTheWay(inTheWay);
+  const same = open.find((purchase) =>
     TERM_FIELDS.every((field) => purchase[field] === terms[field]),
   );
 
   return {
+    confirmations,
     same: same === undefined ? null : toOpenPurchase(same),
-    different: inTheWay.filter((purchase) => purchase !== same).map(toOpenPurchase),
+    different: open.filter((purchase) => purchase !== same).map(toOpenPurchase),
   };
 };
 
@@ -165,7 +93,7 @@ const hasUndeliveredPayment = async (
 export const insertClaim = (
   tx: TxClient,
   userId: string,
-  terms: PurchaseTerms,
+  terms: PurchaseTerms & Partial<Pick<Purchase, "startedBy">>,
   now: Date,
   lifeMs: number,
 ): Promise<Purchase> =>
@@ -195,15 +123,17 @@ const claimInTx = async (
     throw new PaymentProcessingError();
   }
 
-  if (isFreePrice(inputs.price)) {
+  const graceTerms = await readGraceTerms(tx, { userId, productId }, decidedAt);
+
+  if (graceTerms === null && isFreePrice(inputs.price)) {
     throw new PurchaseInProgressError();
   }
 
-  const { terms, alreadyPaid } = decideSale(inputs, autoRenew, decidedAt);
+  const { terms, alreadyPaid } = decideSale({ ...inputs, graceTerms }, autoRenew, decidedAt);
   const inTheWay = await readPurchasesInTheWay(tx, userId, productId, product.plans, decidedAt);
 
   if (inTheWay.length > 0) {
-    return { kind: "open-in-the-way", alreadyPaid, ...splitOpenInTheWay(inTheWay, terms) };
+    return { kind: "open-in-the-way", alreadyPaid, ...splitInTheWay(inTheWay, terms) };
   }
 
   const purchase = await insertClaim(tx, userId, terms, decidedAt, PAGE_LIFE_MS);

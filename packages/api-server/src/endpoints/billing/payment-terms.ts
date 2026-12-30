@@ -7,6 +7,7 @@ import type { PurchaseState } from "../../infrastructure/payment";
 
 import { encryptCardToken } from "./card-token-cipher";
 import { readRefund } from "./payment-refund";
+import { isBuyerDeleted } from "./subscription-now";
 import { type SubscriptionState } from "./subscription-state-machine.types";
 
 type PaidTerms = Pick<
@@ -50,9 +51,6 @@ export const paidTermsOf = (
     cardToken: isCanceled ? null : (encryptStoredCard(state, purchase) ?? keptCardToken),
   };
 };
-
-export const isBuyerDeleted = async (tx: TxClient, id: string): Promise<boolean> =>
-  (await tx.user.findUnique({ where: { id }, select: { id: true } })) === null;
 
 export const fillMissingCard = async (
   tx: TxClient,

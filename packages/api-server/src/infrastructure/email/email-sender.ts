@@ -40,7 +40,7 @@ export function resolveEmailConfig(options: { required: boolean }): ResolvedEmai
 let cachedService: EmailPort | null = null;
 let cachedApiKey: string | null = null;
 
-const getEmailService = (config: ResolvedEmailConfig): EmailPort => {
+export const getEmailService = (config: ResolvedEmailConfig): EmailPort => {
   if (cachedService && cachedApiKey === config.apiKey) {
     return cachedService;
   }

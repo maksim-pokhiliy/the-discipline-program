@@ -1,4 +1,4 @@
-import { type Prisma, type Subscription } from "@prisma/client";
+import { type Subscription } from "@prisma/client";
 
 import { logger } from "@repo/shared";
 
@@ -9,18 +9,18 @@ import { withMappedErrors } from "../../utils";
 
 import { reportBillingProblem } from "./billing-report";
 import { moveEnrollmentsToLaterCover } from "./enrollment-cover";
+import { oweClosed } from "./owed-email-events";
 import { lockAthletePurchases, START_LOCK_WAIT_MS } from "./purchase-claim";
+import { holdingChargeWhere } from "./renewal-rules";
 import { lockSubscription, settleSubscription, toSubscriptionState } from "./subscription-now";
 
 const MAX_ENDS = 300;
-
-const CLAIMED_CHARGE = { kind: "RENEWAL", stage: "CLAIMED" } satisfies Prisma.PurchaseWhereInput;
 
 type DueSubscription = Pick<Subscription, "id" | "userId" | "productId">;
 
 const readDueSubscriptions = async (now: Date): Promise<DueSubscription[]> => {
   const charged = await prisma.purchase.findMany({
-    where: CLAIMED_CHARGE,
+    where: holdingChargeWhere(now),
     select: { userId: true, productId: true },
   });
 
@@ -39,12 +39,13 @@ const readDueSubscriptions = async (now: Date): Promise<DueSubscription[]> => {
   });
 };
 
-export const hasClaimedCharge = async (
+const hasHoldingCharge = async (
   tx: TxClient,
-  { userId, productId }: Pick<DueSubscription, "userId" | "productId">,
+  { userId, productId }: DueSubscription,
+  now: Date,
 ): Promise<boolean> =>
   (await tx.purchase.findFirst({
-    where: { ...CLAIMED_CHARGE, userId, productId },
+    where: { ...holdingChargeWhere(now), userId, productId },
     select: { id: true },
   })) !== null;
 
@@ -55,7 +56,7 @@ const endInTx = async (tx: TxClient, due: DueSubscription, now: Date): Promise<b
 
   const subscription = await lockSubscription(tx, userId, productId);
 
-  if (subscription === null || (await hasClaimedCharge(tx, due))) {
+  if (subscription === null || (await hasHoldingCharge(tx, due, now))) {
     return false;
   }
 
@@ -71,6 +72,7 @@ const endInTx = async (tx: TxClient, due: DueSubscription, now: Date): Promise<b
     where: { id: subscription.id },
     data: { ...ended, cardToken: null, nextChargeAt: null },
   });
+  await oweClosed(tx, subscription, ended, now);
 
   return true;
 };

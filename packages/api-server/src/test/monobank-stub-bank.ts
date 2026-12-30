@@ -22,20 +22,19 @@ import {
   payInvoice,
 } from "./fake-payment";
 import { toWireBody } from "./fake-payment-wire";
+import { jsonReply, type StubReply, type StubRequest } from "./local-ports";
 import {
   isPayable,
-  jsonReply,
   type NextCharge,
   pageReply,
+  readChargeInput,
+  readInvoiceInput,
   readNextCharge,
   readPageOutcome,
-  readPaymentInput,
   readRemovedInvoiceId,
   redirectReply,
   refusal,
   statementReply,
-  type StubReply,
-  type StubRequest,
 } from "./monobank-stub-wire";
 
 export type StubBank = {
@@ -44,7 +43,6 @@ export type StubBank = {
 };
 
 type BankState = {
-  url: string;
   ledger: FakePayment;
   privateKey: KeyObject;
   publicKey: KeyObject;
@@ -68,8 +66,8 @@ const NOT_FOUND = 404;
 const wireBodyOf = (invoice: LedgerInvoice): Record<string, unknown> =>
   toWireBody(invoiceStateOf(invoice));
 
-const pageUrlOf = ({ url }: BankState, { providerRef }: LedgerInvoice): string =>
-  `${url}${PAGE_PATH}?invoiceId=${providerRef}`;
+const pageUrlOf = ({ url }: StubRequest, { providerRef }: LedgerInvoice): string =>
+  `${url.origin}${PAGE_PATH}?invoiceId=${providerRef}`;
 
 const sendMessage = async (
   { privateKey }: BankState,
@@ -105,10 +103,10 @@ const withInvoice = (
   return invoice === undefined ? refusal(NOT_FOUND, "invoice not found") : toReply(invoice);
 };
 
-const createInvoice: Handler = (bank, { body }) => {
-  const invoice = bank.ledger.addInvoice(readPaymentInput(body));
+const createInvoice: Handler = (bank, request) => {
+  const invoice = bank.ledger.addInvoice(readInvoiceInput(request.body));
 
-  return jsonReply({ invoiceId: invoice.providerRef, pageUrl: pageUrlOf(bank, invoice) });
+  return jsonReply({ invoiceId: invoice.providerRef, pageUrl: pageUrlOf(request, invoice) });
 };
 
 const readInvoice: Handler = (bank, { url }) =>
@@ -121,8 +119,8 @@ const removeInvoice: Handler = (bank, { body }) =>
     return jsonReply({});
   });
 
-const chargeCard: Handler = (bank, { body }) => {
-  const input = readPaymentInput(body);
+const chargeCard: Handler = (bank, request) => {
+  const input = readChargeInput(request.body);
   const outcome = bank.nextCharge;
 
   bank.nextCharge = DEFAULT_CHARGE;
@@ -134,7 +132,7 @@ const chargeCard: Handler = (bank, { body }) => {
   const invoice = bank.ledger.addInvoice(input, "PROCESSING");
 
   if (outcome.kind === "CHALLENGE") {
-    return jsonReply({ ...wireBodyOf(invoice), tdsUrl: pageUrlOf(bank, invoice) });
+    return jsonReply({ ...wireBodyOf(invoice), tdsUrl: pageUrlOf(request, invoice) });
   }
 
   if (outcome.kind === "DECLINED") {
@@ -157,9 +155,9 @@ const chargeCard: Handler = (bank, { body }) => {
 const listPayments: Handler = ({ ledger }, request) =>
   statementReply(ledger.invoices.map(invoiceStateOf), request);
 
-const showPage: Handler = (bank, { url }) =>
-  withInvoice(bank, url.searchParams.get("invoiceId"), (invoice) =>
-    pageReply(invoiceStateOf(invoice), pageUrlOf(bank, invoice)),
+const showPage: Handler = (bank, request) =>
+  withInvoice(bank, request.url.searchParams.get("invoiceId"), (invoice) =>
+    pageReply(invoiceStateOf(invoice), pageUrlOf(request, invoice)),
   );
 
 const payOnPage = (invoice: LedgerInvoice): void => {
@@ -191,7 +189,7 @@ const settlePage: Handler = (bank, request) =>
       tell(bank, invoice);
     }
 
-    return redirectReply(invoice.input.redirectUrl || pageUrlOf(bank, invoice));
+    return redirectReply(invoice.input.redirectUrl || pageUrlOf(request, invoice));
   });
 
 const HANDLERS: Record<string, Handler> = {
@@ -210,9 +208,8 @@ const HANDLERS: Record<string, Handler> = {
   },
 };
 
-export const createStubBank = (url: string): StubBank => {
+export const createStubBank = (): StubBank => {
   const bank: BankState = {
-    url,
     ledger: createFakePayment(() => new Date()),
     ...generateSigningKey(),
     nextCharge: DEFAULT_CHARGE,

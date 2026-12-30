@@ -79,6 +79,7 @@ type SaleRequest = {
   autoRenew: boolean;
   ownState: SubscriptionState | null;
   subscriptions: CoverCandidate[];
+  graceTerms?: (Pick<PriceForSale, "currency"> & { refusal: SaleRefusal | null }) | null;
 };
 
 export type SaleDecision =
@@ -124,6 +125,9 @@ const isDeliverable = ({ delivery, plan }: BoundPlan): boolean => {
 export const isFreePrice = ({ amountCents }: Pick<PriceForSale, "amountCents">): boolean =>
   amountCents === 0;
 
+const isCurrencySupported = ({ currency }: Pick<PriceForSale, "currency">): boolean =>
+  currency === "UAH";
+
 export const saleRefusalOf = (price: PriceForSale, autoRenew: boolean): SaleRefusal | null => {
   const { product } = price;
 
@@ -143,7 +147,7 @@ export const saleRefusalOf = (price: PriceForSale, autoRenew: boolean): SaleRefu
     return "PRICE_INACTIVE";
   }
 
-  if (price.currency !== "UAH") {
+  if (!isCurrencySupported(price)) {
     return "CURRENCY_NOT_SUPPORTED";
   }
 
@@ -151,6 +155,9 @@ export const saleRefusalOf = (price: PriceForSale, autoRenew: boolean): SaleRefu
 
   return autoRenew && !isAutoRenewOffered ? "AUTO_RENEW_NOT_OFFERED" : null;
 };
+
+const graceRefusalOf = (graceTerms: NonNullable<SaleRequest["graceTerms"]>): SaleRefusal | null =>
+  graceTerms.refusal ?? (isCurrencySupported(graceTerms) ? null : "CURRENCY_NOT_SUPPORTED");
 
 export const findAlreadyPaidPlans = (
   plans: ProductPlanToPay[],
@@ -184,7 +191,7 @@ const isEveryPlanPaid = (
 ): boolean => plans.every(({ planId }) => alreadyPaid.some((paid) => paid.planId === planId));
 
 export const saleDecisionOf = (
-  { price, productId, autoRenew, ownState, subscriptions }: SaleRequest,
+  { price, productId, autoRenew, ownState, subscriptions, graceTerms = null }: SaleRequest,
   now: Date,
 ): SaleDecision => {
   const purchaseKind = purchaseKindOf(ownState, now);
@@ -193,11 +200,11 @@ export const saleDecisionOf = (
     return { kind: "already-subscribed" };
   }
 
-  if (ownState !== null && isFreePrice(price)) {
+  if (graceTerms === null && ownState !== null && isFreePrice(price)) {
     return { kind: "not-for-sale", reason: "FREE_ALREADY_USED" };
   }
 
-  const reason = saleRefusalOf(price, autoRenew);
+  const reason = graceTerms === null ? saleRefusalOf(price, autoRenew) : graceRefusalOf(graceTerms);
 
   if (reason !== null) {
     return { kind: "not-for-sale", reason };

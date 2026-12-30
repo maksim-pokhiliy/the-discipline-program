@@ -295,22 +295,26 @@ personal data, and compare it with "Returned money" in `packages/api-server/src/
 Afterwards set `NEXT_PUBLIC_PLATFORM_URL` back to `http://localhost:4711`: password reset and invite
 links are built from it too.
 
-## Trying a renewal and a decline by hand (a local Monobank)
+## Trying a renewal and a decline by hand (a local Monobank and mailbox)
 
 Monobank's test mode cannot decline a card. `packages/api-server/src/test/monobank-stub.ts` is a small
 server that stands in for it: it creates and reads invoices, serves a page with "Pay" and "Decline",
-charges a stored card, answers the statement and sends signed messages. Nothing in the product knows of
-it, only `MONOBANK_API_URL` points at it. It listens on `127.0.0.1` alone, refuses `NODE_ENV=production`,
-needs no tunnel and no real token. Its invoices live in its memory: after a restart begin again with a
-new purchase.
+charges a stored card, answers the statement and sends signed messages. `resend-stub.ts` beside it
+stands in for Resend: it takes the emails and shows them, so none leaves the machine. Nothing in the
+product knows of either, only `MONOBANK_API_URL` and `RESEND_BASE_URL` point at them. Both listen on
+`127.0.0.1` alone, refuse `NODE_ENV=production`, need no tunnel, no real token and no real key. Invoices
+and emails live in their memory: after a restart of the local Monobank begin again with a new purchase.
 
-**1. Start it** in a terminal of its own (port 4714; another one goes after the file's name):
+**1. Start them**, each in a terminal of its own (ports 4714 and 4715; another one goes after the file's
+name):
 
 ```bash
 pnpm --filter @repo/api-server exec tsx src/test/monobank-stub.ts
+pnpm --filter @repo/api-server exec tsx src/test/resend-stub.ts
 ```
 
-It prints two lines, its address and the address that chooses the next charge.
+The first prints its address and the address that chooses the next charge, the second its address, where
+a browser lists the emails, the newest first.
 
 **2. Variables**, all in `apps/platform/.env.local`. Then start the platform with
 `pnpm --filter platform dev`, or restart it:
@@ -322,6 +326,9 @@ It prints two lines, its address and the address that chooses the next charge.
 | `BILLING_ENCRYPTION_KEY`   | a key of your own: `openssl rand -base64 32` |
 | `NEXT_PUBLIC_PLATFORM_URL` | `http://localhost:4711`                      |
 | `CRON_SECRET`              | any word, `local-cron-secret` below          |
+| `RESEND_BASE_URL`          | `http://127.0.0.1:4715`                      |
+| `RESEND_API_KEY`           | any word, `local`; never a real key          |
+| `EMAIL_FROM`               | any address, `no-reply@example.com`          |
 
 **3. A product to buy.** `task stack:migrate`, `task stack:demo`, then once in `task stack:psql`. It makes
 a product of 1 UAH for four weeks over the demo plan and prints the id of its price:
@@ -346,28 +353,60 @@ SELECT id AS "priceId" FROM price;
 
 **4. Buy it.** Sign in at `http://localhost:4711` as `demo-athlete@thedisciplineprogram.com`, run the
 request of "Pay" above in the browser's console with that price id and `autoRenew: true`, open the
-`pageUrl` of the answer and press "Pay".
+`pageUrl` of the answer and press "Pay". The mailbox holds "Payment received: Local renewal".
 
 **5. Look at the rows** after this and after every later step:
 
 ```sql
 SELECT status, "currentPeriodEnd", "graceEndsAt", "nextChargeAt", "endedAt", "cardToken" IS NOT NULL AS "hasCard" FROM app_subscriptions;
-SELECT kind, stage, "failureCode" FROM app_purchases ORDER BY "createdAt";
+SELECT kind, stage, "startedBy", "failureCode", "expiresAt" FROM app_purchases ORDER BY "createdAt";
+SELECT kind, outcome, "failureCode", "createdAt", "lapsesAt" FROM app_billing_emails ORDER BY "createdAt";
 ```
 
-Now: `ACTIVE` with a card and an end four weeks ahead, one purchase `NEW`, `PAID`.
+Now: `ACTIVE` with a card and an end four weeks ahead, one purchase `NEW`, `PAID`, one email `ACTIVE`,
+`SENT`.
 
-**6. The two moves** that the next steps repeat. Time passes when the dates of the row go back, all of
-them together:
+**6. The two moves** that the next steps repeat. Time passes when the dates go back, all of them
+together: those of the subscription, of its payments, of the purchases and of the emails, whose keys and
+facts hold dates as well. Set `gap` in the first line and paste the whole block into `task stack:psql`:
 
 ```sql
+\set gap '25 hours'
+BEGIN;
 UPDATE app_subscriptions
-SET "currentPeriodStart" = "currentPeriodStart" - gap,
-    "currentPeriodEnd" = "currentPeriodEnd" - gap,
-    "graceEndsAt" = "graceEndsAt" - gap,
-    "nextChargeAt" = "nextChargeAt" - gap
-FROM (SELECT interval '25 hours' AS gap) AS passed
+SET "currentPeriodStart" = "currentPeriodStart" - :'gap'::interval,
+    "currentPeriodEnd" = "currentPeriodEnd" - :'gap'::interval,
+    "graceEndsAt" = "graceEndsAt" - :'gap'::interval,
+    "nextChargeAt" = "nextChargeAt" - :'gap'::interval,
+    "canceledAt" = "canceledAt" - :'gap'::interval,
+    "endedAt" = "endedAt" - :'gap'::interval
 WHERE provider = 'MONOBANK';
+UPDATE app_transactions
+SET "periodStart" = "periodStart" - :'gap'::interval,
+    "periodEnd" = "periodEnd" - :'gap'::interval,
+    "paidAt" = "paidAt" - :'gap'::interval
+WHERE provider = 'MONOBANK';
+UPDATE app_purchases
+SET "createdAt" = "createdAt" - :'gap'::interval,
+    "expiresAt" = "expiresAt" - :'gap'::interval,
+    "deliveredAt" = "deliveredAt" - :'gap'::interval,
+    "checkedAt" = "checkedAt" - :'gap'::interval;
+UPDATE app_billing_emails
+SET "createdAt" = "createdAt" - :'gap'::interval,
+    "lapsesAt" = "lapsesAt" - :'gap'::interval,
+    "firstTriedAt" = "firstTriedAt" - :'gap'::interval,
+    "triedAt" = "triedAt" - :'gap'::interval,
+    "settledAt" = "settledAt" - :'gap'::interval,
+    "eventKey" = CASE WHEN "eventKey" LIKE '%Z'
+      THEN left("eventKey", -24) || to_char(right("eventKey", 24)::timestamp - :'gap'::interval, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+      ELSE "eventKey" END,
+    facts = (
+      SELECT jsonb_object_agg(key, CASE WHEN key LIKE '%At' AND jsonb_typeof(value) = 'string'
+        THEN to_jsonb(to_char((value #>> '{}')::timestamp - :'gap'::interval, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+        ELSE value END)
+      FROM jsonb_each(facts)
+    );
+COMMIT;
 ```
 
 The hourly run is one call; Vercel makes it in production and nobody makes it here:
@@ -378,27 +417,82 @@ curl -sS -H "Authorization: Bearer local-cron-secret" http://localhost:4711/api/
 
 It answers the counts of the run. A 401 means that `CRON_SECRET` differs or is not set.
 
-**7. A decline.** Choose the outcome of the next charge, let `interval '4 weeks 2 hours'` pass, call the
-run:
+**7. A decline.** Choose the outcome of the next charge, let `4 weeks 2 hours` pass, call the run:
 
 ```bash
 curl -sS -X POST http://127.0.0.1:4714/stub/next-charge -d '{"kind":"DECLINED","failureCode":"59"}'
 ```
 
 `charges.declined` is 1. The row is `PAST_DUE`, `graceEndsAt` is 48 hours and `nextChargeAt` 24 hours after
-the call; a purchase `RENEWAL`, `CLOSED`, `59` was added.
+the call; a purchase `RENEWAL`, `CLOSED`, `59`, started by `RUN`, was added. The run sent the email
+"Payment failed: Local renewal", which names both hours.
 
-**8. The repeat.** Choose the same decline again, let `interval '25 hours'` pass, call the run. One more
-`RENEWAL`, `CLOSED`, `59`; the row is still `PAST_DUE` and its `graceEndsAt` did not move by the call. With
-`{"kind":"PAID"}` in place of the decline the row is `ACTIVE` again, and its end is four weeks after the
-old end, not after the call.
+**8. "Try again with this card".** No screen has the button yet. Choose the same decline again and run this
+in the browser's console:
 
-**9. The end**, after a declined repeat. Let `interval '25 hours'` pass again and call the run. `ended` is
-1, no charge is made, the row is `EXPIRED` with `endedAt` equal to its former `graceEndsAt`, and it has no
-card. A further call changes nothing.
+```js
+const read = async () =>
+  (await (await fetch("/api/platform/athlete/subscriptions")).json()).subscriptions.find(
+    ({ productTitle }) => productTitle === "Local renewal",
+  );
+const post = async (action) => {
+  const { id } = await read();
+  const response = await fetch(`/api/platform/athlete/subscriptions/${id}/${action}`, {
+    method: "POST",
+    headers: { "Idempotency-Key": crypto.randomUUID() },
+  });
+  return response.json();
+};
+await post("retry");
+```
 
-**The other outcomes** go to the same address. A choice holds for one charge, and a charge without a
-choice is paid.
+The answer is `DECLINED`. `(await read()).retriesLeft` went from 5 to 4. The purchase is `RENEWAL`, `CLOSED`,
+`59`, started by `ATHLETE`; the dates of the row did not move and no email came. Choose the decline and
+repeat the last line once more: 3 are left.
+
+**9. A confirmation.** Choose `{"kind":"CHALLENGE"}` and repeat the line: `CONFIRM`, with the `pageUrl` of the
+local Monobank and `expiresAt` an hour ahead. Once more hands the same page back. Open it in another tab and
+press "Pay": the row is `ACTIVE` again, its end is four weeks after the old end, `nextChargeAt` is empty, and
+the mailbox holds "Renewed: Local renewal". "Decline" there counts as one more declined attempt.
+
+**10. A page past its hour.** Repeat step 7: a new grace begins, with 5 attempts. Choose
+`{"kind":"CHALLENGE"}`, try again as in step 8 and leave the page alone. A run now changes nothing: the
+purchase is `CLAIMED`. Let `61 minutes` pass and call the run: the purchase is `CLOSED`, `CHALLENGE`, 4 attempts
+are left, and nothing was charged, because the automatic repeat is not due yet.
+
+**11. The repeat.** Choose the decline, let `25 hours` pass, call the run. One more `RENEWAL`, `CLOSED`, `59`
+of the `RUN`; the row is still `PAST_DUE` and its `graceEndsAt` did not move by the call. The email is "Your
+access is about to close: Local renewal". With `{"kind":"PAID"}` in place of the decline the row is `ACTIVE`
+again, its end is four weeks after the old end, not after the call, and the email is "Renewed".
+
+**12. The end**, after a declined repeat. Let `25 hours` pass again and call the run. `ended` is 1, no charge is
+made, the row is `EXPIRED` with `endedAt` equal to its former `graceEndsAt`, and it has no card. The email is
+"Your access is closed: Local renewal". A further call changes nothing.
+
+The local Monobank does not remove a charge that waits for its confirmation, so the page of step 10 can still
+be paid now: the row is `ACTIVE` from the payment on, for four weeks and without a card.
+
+**The other emails** of the same product:
+
+- `await post("cancel")` on a row that renews: "Cancelled: Local renewal". Such a row takes no new purchase
+  before its cancel;
+- "Ending on" with the date: buy with `autoRenew: false`, let the time pass until `currentPeriodEnd` is two days
+  ahead (`26 days` for one period) and call the run. `reminders` is 1;
+- "No more renewals: Local renewal": buy with `autoRenew: true`, let the same time pass and archive the plan:
+
+  ```sql
+  UPDATE lms_training_plans SET status = 'ARCHIVED' WHERE name = 'Shim Stand Demo Plan';
+  ```
+
+  Call the run. `notices` is 1, the row no longer renews and has no card. Set the plan back to `ACTIVE`
+  afterwards:
+
+  ```sql
+  UPDATE lms_training_plans SET status = 'ACTIVE' WHERE name = 'Shim Stand Demo Plan';
+  ```
+
+**The other outcomes** go to the same address. A choice holds for one charge, of the run or of step 8, and
+a charge without a choice is paid.
 
 | Body                                     | What the local Monobank does                                                          |
 | ---------------------------------------- | ------------------------------------------------------------------------------------- |
@@ -410,9 +504,12 @@ choice is paid.
 | `{"kind":"PAID_MESSAGE_LOST"}`           | takes the money and answers, and sends no message                                     |
 
 A message that the platform did not take is a warning `monobank_stub.message_refused` or
-`monobank_stub.message_not_delivered` in the terminal of the local Monobank; it is not sent again.
+`monobank_stub.message_not_delivered` in the terminal of the local Monobank; it is not sent again. An email
+that the mailbox did not take stays in `app_billing_emails` without an outcome, and a run ten minutes later
+sends it.
 
-Afterwards stop it and take `MONOBANK_API_URL` out of `apps/platform/.env.local`.
+Afterwards stop both and take `MONOBANK_API_URL` and the three email variables out of
+`apps/platform/.env.local`.
 
 ## Troubleshooting
 

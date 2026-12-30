@@ -28,6 +28,8 @@ export const athleteSubscriptionSchema = z.object({
   isAccessOpen: z.boolean(),
   canCancel: z.boolean(),
   canPay: z.boolean(),
+  canRetryCharge: z.boolean(),
+  retriesLeft: z.number().int().nonnegative(),
 });
 
 export const athleteSubscriptionsResponseSchema = z.object({

@@ -8,6 +8,9 @@ import type { PaymentPort } from "../../infrastructure/payment";
 import { withMappedErrors } from "../../utils";
 
 import { failureCodeOf, reportBillingProblem } from "./billing-report";
+import { type RenewalObstacle } from "./charge-call";
+import { type SendBillingEmail } from "./email-sender-lazy";
+import { type EmailSendingDeps, sendOwedEmails } from "./email-sending";
 import { type SettlementDeps } from "./payment-settlement";
 import {
   askOpenQuestions,
@@ -16,19 +19,18 @@ import {
   type RunBudget,
   type RunStop,
 } from "./reconciliation";
-import {
-  attemptRenewal,
-  type RenewalAttempt,
-  type RenewalObstacle,
-  type RenewalOutcome,
-} from "./renewal";
+import { attemptRenewal, type RenewalAttempt, type RenewalOutcome } from "./renewal";
 import { putOff, SOON_MS } from "./renewal-claim";
 import { chargeDueWhere } from "./renewal-rules";
 import { endDueSubscriptions, stopDeletedAthletes } from "./subscription-end";
+import { remindOfEnds, tellClosedPrograms } from "./upcoming-ends";
 
 const RUN_MS = 150_000;
 const QUESTIONS_MS = 100_000;
+const EMAILS_MS = 60_000;
+const LAST_EMAIL_MS = 270_000;
 const MAX_CHARGES = 100;
+const MAX_EMAILS = 100;
 const MAX_REFUSALS = 5;
 
 type ChargeCount = "paid" | "declined" | "notTaken" | "unanswered" | "notCharged";
@@ -42,10 +44,14 @@ export type BillingRunReport = {
   questions: ListResult;
   charges: ChargeList;
   refundChecks: ListResult;
+  notices: number;
+  reminders: number;
+  emails: ListResult;
 };
 
 export type BillingRunDeps = {
   getPayment: () => PaymentPort;
+  sendEmail: SendBillingEmail;
   now?: (() => Date) | undefined;
 };
 
@@ -224,20 +230,45 @@ const workWithProvider = async (deps: SettlementDeps, startedAt: Date): Promise<
   return { questions, charges, refundChecks };
 };
 
-const runBilling = async (
-  getPayment: BillingRunDeps["getPayment"],
-  now: () => Date,
-): Promise<BillingRunReport> => {
+const sendEmails = async (deps: EmailSendingDeps, startedAt: Date): Promise<ListResult> => {
+  const deadline = new Date(
+    Math.min(deps.now().getTime() + EMAILS_MS, startedAt.getTime() + LAST_EMAIL_MS),
+  );
+
+  try {
+    return await sendOwedEmails(deps, { limit: MAX_EMAILS, deadline, isFirstTryOnly: false });
+  } catch (error) {
+    reportBillingProblem("billing.email.failed", {}, error);
+
+    return NOTHING_DONE;
+  }
+};
+
+const runBilling = async ({
+  getPayment,
+  sendEmail,
+  now,
+}: Pick<BillingRunDeps, "getPayment"> & EmailSendingDeps): Promise<BillingRunReport> => {
   const startedAt = now();
   const stopped = await stopDeletedAthletes(now());
+  const notices = await tellClosedPrograms(now());
   const ended = await endDueSubscriptions(now());
+  const reminders = await remindOfEnds(now());
   const payment = findPayment(getPayment);
 
   const work =
     payment === null
       ? await skipProvider(now())
       : await workWithProvider({ payment, now }, startedAt);
-  const report = { isPaymentsAvailable: payment !== null, stopped, ended, ...work };
+  const report = {
+    isPaymentsAvailable: payment !== null,
+    stopped,
+    notices,
+    ended,
+    reminders,
+    ...work,
+    emails: await sendEmails({ sendEmail, now }, startedAt),
+  };
 
   logger.info("billing.run.completed", report);
 
@@ -246,7 +277,8 @@ const runBilling = async (
 
 export const createBillingRunApi = ({
   getPayment,
+  sendEmail,
   now = () => new Date(),
 }: BillingRunDeps): BillingRunApi => ({
-  run: () => runBilling(getPayment, now),
+  run: () => runBilling({ getPayment, sendEmail, now }),
 });

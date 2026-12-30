@@ -20,6 +20,7 @@ export const BASKET_QUANTITY = 1;
 export const BASKET_UNIT = "шт.";
 export const PAYMENT_TYPE_DEBIT = "debit";
 export const INITIATION_KIND_MERCHANT = "merchant";
+export const INITIATION_KIND_CLIENT = "client";
 
 export const CCY_BY_CURRENCY: Record<Currency, number> = {
   [Currency.UAH]: 980,
@@ -181,7 +182,7 @@ export const invoiceCreateRequestSchema = z
 
 export type InvoiceCreateRequest = z.infer<typeof invoiceCreateRequestSchema>;
 
-export const walletPaymentRequestSchema = z
+const merchantPaymentRequestSchema = z
   .object({
     cardToken: z.string().min(1),
     amount: z.number().int().positive().safe(),
@@ -192,6 +193,16 @@ export const walletPaymentRequestSchema = z
     webHookUrl: z.string().url(),
   })
   .strict();
+
+const clientPaymentRequestSchema = merchantPaymentRequestSchema.extend({
+  initiationKind: z.literal(INITIATION_KIND_CLIENT),
+  redirectUrl: z.string().url(),
+});
+
+export const walletPaymentRequestSchema = z.discriminatedUnion("initiationKind", [
+  merchantPaymentRequestSchema,
+  clientPaymentRequestSchema,
+]);
 
 export type WalletPaymentRequest = z.infer<typeof walletPaymentRequestSchema>;
 

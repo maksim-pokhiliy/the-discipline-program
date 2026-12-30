@@ -5,7 +5,7 @@ import { findOrThrow } from "../../utils";
 
 import { type GivenProgram } from "./renewal-rules";
 
-type SoldTerms = Pick<
+export type SoldTerms = Pick<
   Purchase,
   "priceId" | "amountCents" | "currency" | "periodCount" | "periodUnit"
 >;
@@ -81,11 +81,11 @@ const programGivenBy = ({ delivery, plan }: RenewedProduct["plans"][number]): Gi
 };
 
 export const readRenewed = async (
-  tx: TxClient,
-  { id, userId }: Subscription,
+  client: Pick<TxClient, "subscription">,
+  { id, userId }: Pick<Subscription, "id" | "userId">,
 ): Promise<RenewedSubscription> => {
   const { user, product } = await findOrThrow(
-    tx.subscription.findUnique({
+    client.subscription.findUnique({
       where: { id },
       select: {
         user: { select: { deletedAt: true } },
@@ -104,27 +104,33 @@ export const readRenewed = async (
   };
 };
 
-export const findDoubtfulCharge = (
+export const doubtfulChargeWhere = ({
+  userId,
+  productId,
+  currentPeriodEnd,
+}: Pick<Subscription, "userId" | "productId" | "currentPeriodEnd">): Prisma.PurchaseWhereInput => ({
+  userId,
+  productId,
+  kind: "RENEWAL",
+  stage: "UNCONFIRMED",
+  createdAt: { gte: currentPeriodEnd },
+});
+
+export const findDoubtfulCharges = (
   tx: TxClient,
-  { userId, productId, currentPeriodEnd }: Subscription,
-): Promise<Pick<Purchase, "id"> | null> =>
-  tx.purchase.findFirst({
-    where: {
-      userId,
-      productId,
-      kind: "RENEWAL",
-      stage: "UNCONFIRMED",
-      createdAt: { gte: currentPeriodEnd },
-    },
+  subscription: Subscription,
+): Promise<Pick<Purchase, "id" | "startedBy">[]> =>
+  tx.purchase.findMany({
+    where: doubtfulChargeWhere(subscription),
     orderBy: NEWEST_FIRST,
-    select: { id: true },
+    select: { id: true, startedBy: true },
   });
 
 export const findSoldTerms = (
-  tx: TxClient,
-  { userId, productId }: Subscription,
+  client: Pick<TxClient, "purchase">,
+  { userId, productId }: Pick<Subscription, "userId" | "productId">,
 ): Promise<SoldTerms | null> =>
-  tx.purchase.findFirst({
+  client.purchase.findFirst({
     where: { userId, productId, stage: "PAID", autoRenew: true },
     orderBy: NEWEST_FIRST,
     select: {

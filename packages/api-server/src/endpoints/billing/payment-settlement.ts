@@ -7,13 +7,20 @@ import type { PaymentPort, PurchaseState, PurchaseStatus } from "../../infrastru
 import { withMappedErrors } from "../../utils";
 
 import { failureCodeOf } from "./billing-report";
+import { CHALLENGE } from "./charge-verdict";
 import { recordPayment } from "./payment-record";
 import { readRefund } from "./payment-refund";
 import { closeOpenPurchase } from "./purchase-claim";
 import { deliverPurchase } from "./purchase-delivery";
 import { isPastItsLife } from "./purchase-invoice";
 import { findMismatch, refuseInvoice } from "./purchase-mismatch";
-import { closeExpiredCharge, isChargeAwaited, settleFailedCharge } from "./renewal-outcome";
+import { declineChallengedCharge } from "./renewal-decline";
+import {
+  closeExpiredCharge,
+  closeLatePage,
+  isChargeAwaited,
+  settleFailedCharge,
+} from "./renewal-outcome";
 import { finishEventsOfPurchase, readUnfinishedMessages } from "./webhook-ledger";
 
 export const NOT_CONFIRMED = "NOT_CONFIRMED";
@@ -64,19 +71,23 @@ const closeUnpaidCharge = async (
   charge: Purchase,
   { status, failureCode }: PurchaseState,
 ): Promise<SettlementOutcome> => {
-  if (status === "FAILED") {
+  if (status !== "FAILED" && status !== "EXPIRED") {
+    return "NOTHING_DUE";
+  }
+
+  const isEndedWithoutReason = status === "EXPIRED" || failureCode === null;
+
+  if (charge.stage === "CLOSED" && charge.failureCode === CHALLENGE) {
+    await closeLatePage(charge);
+  } else if (charge.pageUrl !== null && isEndedWithoutReason) {
+    await declineChallengedCharge(charge, now);
+  } else if (status === "FAILED") {
     await settleFailedCharge(charge, failureCode, now);
-
-    return "CLOSED";
-  }
-
-  if (status === "EXPIRED") {
+  } else {
     await closeExpiredCharge(charge);
-
-    return "CLOSED";
   }
 
-  return "NOTHING_DUE";
+  return "CLOSED";
 };
 
 const closeUnpaidPage = async (

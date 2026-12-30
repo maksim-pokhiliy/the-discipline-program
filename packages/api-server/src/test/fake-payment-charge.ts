@@ -10,8 +10,13 @@ export type StatementPeriod = { from: Date; to: Date };
 
 export const chargedInputOf = ({
   cardToken: _cardToken,
+  customerReturnUrl,
   ...input
-}: ChargeStoredCardInput): CreatePurchaseInput => ({ ...input, redirectUrl: "", storeCard: null });
+}: ChargeStoredCardInput): CreatePurchaseInput => ({
+  ...input,
+  redirectUrl: customerReturnUrl ?? "",
+  storeCard: null,
+});
 
 export const chargeOutcomeOf = (
   { providerRef, status, amountCents, currency, modifiedAt }: PurchaseState,

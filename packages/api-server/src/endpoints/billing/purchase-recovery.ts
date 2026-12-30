@@ -14,6 +14,7 @@ import {
   type Work,
   type WorkResult,
 } from "./purchase-work";
+import { latePageWhere } from "./renewal-rules";
 import { readUnfinishedMessages, type UnfinishedMessage } from "./webhook-ledger";
 
 const MAX_PURCHASES = 5;
@@ -22,6 +23,7 @@ const readUnappliedPurchases = async (
   userId: string,
   askedProductId: string,
   unfinished: UnfinishedMessage[],
+  now: Date,
 ): Promise<Purchase[]> => {
   const inTheWay = await readProductsInTheWay(askedProductId);
 
@@ -32,6 +34,7 @@ const readUnappliedPurchases = async (
         OR: [
           { stage: "PAID", deliveredAt: null },
           { stage: "OPEN", productId: { notIn: inTheWay } },
+          { ...latePageWhere(now), productId: askedProductId },
           { stage: { not: "OPEN" }, id: { in: unfinished.map(({ purchaseId }) => purchaseId) } },
         ],
       },
@@ -43,10 +46,10 @@ const readUnappliedPurchases = async (
 
 const urgencyOf = ({ purchase, told }: Work, askedProductId: string): number => {
   if (purchase.productId === askedProductId) {
-    return 0;
+    return told === undefined ? 1 : 0;
   }
 
-  return told === undefined ? 2 : 1;
+  return told === undefined ? 3 : 2;
 };
 
 const planWork = async (
@@ -69,7 +72,7 @@ const planWork = async (
   return [
     ...work.filter(({ kind }) => kind === "deliver"),
     ...work.filter(({ kind }) => kind === "settle"),
-  ].slice(0, MAX_PURCHASES);
+  ].filter(({ purchase }, place) => place < MAX_PURCHASES || purchase.productId === askedProductId);
 };
 
 const doWork = async (deps: SettlementDeps, work: Work): Promise<WorkResult> => {
@@ -109,7 +112,7 @@ export const recoverUnappliedPurchases = async (
   askedProductId: string,
 ): Promise<{ isAskedPaymentProcessing: boolean }> => {
   const unfinished = await readUnfinishedMessages(userId);
-  const purchases = await readUnappliedPurchases(userId, askedProductId, unfinished);
+  const purchases = await readUnappliedPurchases(userId, askedProductId, unfinished, deps.now());
   let isAskedPaymentProcessing = false;
 
   for (const work of await planWork(purchases, unfinished, askedProductId)) {

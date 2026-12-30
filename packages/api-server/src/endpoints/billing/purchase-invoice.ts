@@ -19,7 +19,7 @@ import { type OpenPurchase } from "./purchase-in-the-way";
 export const BILLING_WEBHOOK_PATH = "/api/billing/monobank/webhook";
 export const EXPIRY_MARGIN_MS = 30_000;
 
-const RETURN_PATH = "/athlete/profile";
+const PROFILE_PATH = "/athlete/profile";
 const DESCRIPTION_LOCALE = "en";
 const MIN_TIME_TO_PAY_MS = 60_000;
 
@@ -42,6 +42,8 @@ const READING_BY_STATUS: Record<PurchaseStatus, InvoiceReading> = {
 const platformUrl = (path: string): string =>
   new URL(path, baseEnv.NEXT_PUBLIC_PLATFORM_URL).toString();
 
+export const athleteProfileUrl = (): string => platformUrl(PROFILE_PATH);
+
 const toPaymentInput = (purchase: ClaimedPurchase): Omit<ChargeStoredCardInput, "cardToken"> => {
   const { periodCount, periodUnit, productTitle } = purchase;
   const period = formatPeriod(periodSchema.parse({ periodCount, periodUnit }), DESCRIPTION_LOCALE);
@@ -58,7 +60,7 @@ const toPaymentInput = (purchase: ClaimedPurchase): Omit<ChargeStoredCardInput, 
 
 const toInvoiceInput = (purchase: ClaimedPurchase): CreatePurchaseInput => ({
   ...toPaymentInput(purchase),
-  redirectUrl: platformUrl(RETURN_PATH),
+  redirectUrl: athleteProfileUrl(),
   validitySeconds: INVOICE_VALIDITY_SECONDS,
   storeCard: purchase.autoRenew ? { walletId: purchase.userId } : null,
 });
@@ -66,7 +68,11 @@ const toInvoiceInput = (purchase: ClaimedPurchase): CreatePurchaseInput => ({
 export const toChargeInput = (
   purchase: ClaimedPurchase,
   cardToken: string,
-): ChargeStoredCardInput => ({ ...toPaymentInput(purchase), cardToken });
+): ChargeStoredCardInput => ({
+  ...toPaymentInput(purchase),
+  cardToken,
+  ...(purchase.startedBy === "ATHLETE" ? { customerReturnUrl: athleteProfileUrl() } : {}),
+});
 
 export const createInvoice = async (
   payment: PaymentPort,

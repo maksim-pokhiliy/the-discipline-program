@@ -337,6 +337,7 @@ model Subscription {
   updatedAt              DateTime           @updatedAt
   transactions           Transaction[]
   enrollments            PlanEnrollment[]
+  emails                 BillingEmail[]
 
   @@unique([userId, productId])
   @@index([createdAt])
@@ -387,6 +388,7 @@ model Purchase {
   periodCount   Int
   periodUnit    PeriodUnit
   stage         PurchaseStage
+  startedBy     ChargeStarter?
   providerRef   String?               @unique
   pageUrl       String?
   expiresAt     DateTime
@@ -421,6 +423,27 @@ model BillingWebhookEvent {
   @@map("app_billing_webhook_events")
 }
 
+model BillingEmail {
+  id             String               @id @default(cuid())
+  eventKey       String               @unique
+  kind           BillingEmailKind
+  subscriptionId String
+  subscription   Subscription         @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  facts          Json
+  createdAt      DateTime
+  lapsesAt       DateTime
+  firstTriedAt   DateTime?
+  triedAt        DateTime?
+  attempts       Int                  @default(0)
+  settledAt      DateTime?
+  outcome        BillingEmailOutcome?
+  failureCode    String?
+
+  @@index([settledAt, triedAt])
+  @@index([subscriptionId])
+  @@map("app_billing_emails")
+}
+
 enum BillingProvider {
   MONOBANK
   MANUAL
@@ -440,6 +463,28 @@ enum PurchaseStage {
   UNCONFIRMED
   CLOSED
   PAID
+}
+
+enum ChargeStarter {
+  RUN
+  ATHLETE
+}
+
+enum BillingEmailKind {
+  ACTIVE
+  RENEWED
+  CHARGE_FAILED
+  LAST_DAY
+  CLOSED
+  CANCELED
+  ENDS_SOON
+  PROGRAM_CLOSED
+}
+
+enum BillingEmailOutcome {
+  SENT
+  LAPSED
+  GIVEN_UP
 }
 
 enum PlanDelivery {

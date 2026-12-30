@@ -19,6 +19,7 @@ import { prisma } from "../../db/client";
 import type { CreatePurchaseResult, PaymentPort } from "../../infrastructure/payment";
 import { withMappedErrors } from "../../utils";
 
+import { readGraceTerms } from "./grace-terms";
 import { type SettlementDeps } from "./payment-settlement";
 import {
   type ClaimedPurchase,
@@ -29,7 +30,7 @@ import {
 import { grantFreeProduct } from "./purchase-free";
 import { readOpenPurchasesInTheWay } from "./purchase-in-the-way";
 import { createInvoice, removeInvoice } from "./purchase-invoice";
-import { settlePages } from "./purchase-page-settlement";
+import { settlePages, settlePurchasesInTheWay } from "./purchase-page-settlement";
 import { recoverUnappliedPurchases } from "./purchase-recovery";
 import { isFreePrice } from "./purchase-rules";
 
@@ -136,6 +137,20 @@ const readPrice = (priceId: string): Promise<Pick<Price, "amountCents" | "produc
     "Price",
   );
 
+const isGranted = async (
+  userId: string,
+  price: Pick<Price, "amountCents" | "productId">,
+  now: Date,
+): Promise<boolean> => {
+  const { productId } = price;
+
+  return (
+    isFreePrice(price) &&
+    (await withMappedErrors(readGraceTerms(prisma, { userId, productId }, now), "Subscription")) ===
+      null
+  );
+};
+
 const startPricedPurchase = async (
   deps: SettlementDeps,
   userId: string,
@@ -149,12 +164,7 @@ const startPricedPurchase = async (
       return openPage(deps.payment, claim.purchase, claim.alreadyPaid);
     }
 
-    const { isSamePayable, problems } = await settlePages(deps, claim);
-    const [firstProblem] = problems;
-
-    if (firstProblem !== undefined) {
-      throw firstProblem.error;
-    }
+    const { isSamePayable } = await settlePurchasesInTheWay(deps, claim);
 
     if (claim.same !== null && isSamePayable) {
       const { pageUrl, expiresAt } = claim.same;
@@ -173,7 +183,7 @@ export const createBillingPurchaseApi = ({
   start: async (userId, request) => {
     const price = await readPrice(request.priceId);
 
-    if (price !== null && isFreePrice(price)) {
+    if (price !== null && (await isGranted(userId, price, now()))) {
       return grantFreeProduct(userId, request, now());
     }
 

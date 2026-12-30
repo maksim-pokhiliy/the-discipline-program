@@ -27,6 +27,8 @@ const SUBSCRIPTION = {
   isAccessOpen: true,
   canCancel: true,
   canPay: true,
+  canRetryCharge: true,
+  retriesLeft: 5,
 };
 
 const WITHOUT_DATES = {

@@ -27,6 +27,8 @@ export const ATHLETE_SUBSCRIPTION: AthleteSubscription = {
   isAccessOpen: true,
   canCancel: false,
   canPay: true,
+  canRetryCharge: false,
+  retriesLeft: 0,
 };
 
 export const ATHLETE_SUBSCRIPTION_AS_JSON = {

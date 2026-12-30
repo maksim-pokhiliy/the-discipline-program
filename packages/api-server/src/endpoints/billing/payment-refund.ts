@@ -7,10 +7,11 @@ import type { PurchaseState } from "../../infrastructure/payment";
 import { findOrThrow } from "../../utils";
 
 import { moveEnrollmentsToLaterCover } from "./enrollment-cover";
+import { oweClosed } from "./owed-email-events";
 import { findPaymentOf } from "./purchase-claim";
 import { lockSubscription, settleSubscription, toSubscriptionState } from "./subscription-now";
 import { applySubscriptionEvent } from "./subscription-state-machine";
-import { type PaidPeriod } from "./subscription-state-machine.types";
+import { type PaidPeriod, type SubscriptionState } from "./subscription-state-machine.types";
 
 export type RefundReading = { kind: "NONE" } | { kind: "PARTIAL" | "FULL"; returnedCents: number };
 
@@ -79,11 +80,11 @@ const takenPeriodOf = (
 
 const shortenSubscription = async (
   tx: TxClient,
-  subscription: Subscription,
+  { id }: Pick<Subscription, "id">,
+  state: SubscriptionState,
   takenMs: number,
   now: Date,
 ): Promise<void> => {
-  const state = settleSubscription(toSubscriptionState(subscription), now);
   const transition = applySubscriptionEvent(state, {
     kind: "payment-refunded",
     refundedAt: now,
@@ -92,13 +93,13 @@ const shortenSubscription = async (
 
   if (transition.kind === "refused") {
     throw new InternalServerError("Refund cannot be applied to the subscription", {
-      subscriptionId: subscription.id,
+      subscriptionId: id,
       reason: transition.reason,
     });
   }
 
   await tx.subscription.update({
-    where: { id: subscription.id },
+    where: { id },
     data: { ...transition.next, cardToken: null },
   });
 };
@@ -154,6 +155,10 @@ const takeBack = async (
     return null;
   }
 
+  const state = settleSubscription(toSubscriptionState(subscription), now);
+
+  await oweClosed(tx, subscription, state, now);
+
   if (payment.periodEnd === null) {
     await tx.subscription.update({
       where: { id: subscription.id },
@@ -167,7 +172,7 @@ const takeBack = async (
   const taken = takenPeriodOf(payment, now);
   const takenMs = taken === null ? 0 : taken.periodEnd.getTime() - taken.periodStart.getTime();
 
-  await shortenSubscription(tx, subscription, takenMs, now);
+  await shortenSubscription(tx, subscription, state, takenMs, now);
 
   if (taken !== null) {
     await moveLaterPayments(tx, subscription.id, payment.periodEnd, takenMs);

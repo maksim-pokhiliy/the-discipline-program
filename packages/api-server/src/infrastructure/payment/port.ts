@@ -41,6 +41,7 @@ export type ChargeStoredCardInput = {
   description: string;
   basketLine: BasketLine;
   webhookUrl: string;
+  customerReturnUrl?: string | undefined;
 };
 
 export type ChargeOutcome = {
