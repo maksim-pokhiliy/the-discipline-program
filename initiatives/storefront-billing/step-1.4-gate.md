@@ -64,15 +64,17 @@ Stages before it: one research agent, one agent for design and plan, both fresh;
 
 ## The handoff
 
-Sent to him on 2026-12-31, soon after midnight in Kyiv, with the checklist of `step-1.4-hand-check.md`. #535 waits for his check and his word. The app on the Appetize stand is built against the tunnel (`https://mono-dev.thedisciplineprogram.com`) and answers only while his local platform and `task stack:tunnel` run; the same workflow with the platform's address as `base_url` brings it back to production.
+Sent to him on 2026-12-31, soon after midnight in Kyiv, with the checklist of `step-1.4-hand-check.md`. #535 waited for his check and his word. For the check the app on the Appetize stand was built against the tunnel (`https://mono-dev.thedisciplineprogram.com`), which answers only while his local platform and `task stack:tunnel` run.
 
-- [ ] As now: trainings
-- [ ] Paid: trainings, nothing changes
-- [ ] In the grace: trainings
-- [ ] The grace is over: "Subscription inactive" on every date, a rest day too
-- [ ] Closed, the profile and the sign-in work
-- [ ] The site's list of subscriptions gives the reason and the plan
-- [ ] Paid again: the trainings are back
-- [ ] Paused by the coach: "There is no program for today"
-- [ ] Closed, then removed by the coach: "There is no program for today"
-- [ ] Two programs, one closed: the other one's days alone
+- [x] As now: trainings
+- [x] Paid: trainings, nothing changes
+- [x] In the grace: trainings
+- [x] The grace is over: "Subscription inactive" on every date, a rest day too
+- [x] Closed, the profile and the sign-in work
+- [x] The site's list of subscriptions gives the reason and the plan
+- [x] Paid again: the trainings are back
+- [x] Paused by the coach: "There is no program for today"
+- [x] Closed, then removed by the coach: "There is no program for today"
+- [x] Two programs, one closed: the other one's days alone
+
+**His check, 2026-12-31.** «чек-лист прошёл, смержил, всё круто». He walked the ten items and merged #535 himself: squash `039c8a25`. Outside `initiatives/` the tree of `main` is the one verified at `c7714eb2`. Nothing is released by it: the projects have no Git link. After his check a build of the app for the stand was started with `https://platform.thedisciplineprogram.com`, the address that `docs/runbooks/appetize-stand.md` gives (run 52863428806 in the fork).

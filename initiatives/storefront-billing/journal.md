@@ -1211,3 +1211,10 @@ The owner asked for the next step in the same session, on top of #512, with the 
 - **Dropped with a reason:** the date that the text day takes and then gets overwritten by the requested string (the row type wants one, a test of the year 1 holds the echo); one request in the gap of a coach's link and publish may serve a day (the next one heals it); a reason of an expired row that changes when he cancels later (both words stay true).
 - **New:** SB-178; words in SB-176.
 - **Next:** the owner's check.
+
+## 2026-12-31 — 1.4: closed (claude)
+
+- The owner walked the ten items of the hand check on the real app and merged #535 himself (`039c8a25`): «чек-лист прошёл, смержил, всё круто». No defect came out of his check. No migration, no release.
+- The stand of Appetize has one slot, so the app looked at his tunnel for the check and goes back to production after it. The first of these builds found no free Mac at GitHub and passed on the second attempt. The check used up the free minutes of the month; the limits are in `docs/runbooks/appetize-stand.md` now.
+- SB-176 stays with 4.1, SB-177 and SB-178 stay open.
+- P1 is over. The order of what follows is the owner's: 2.1 is proposed, then 0.4f2 before 2.2.
