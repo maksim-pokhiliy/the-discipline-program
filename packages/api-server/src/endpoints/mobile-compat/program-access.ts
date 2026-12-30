@@ -15,6 +15,7 @@ const LIVE_AND_REMOVED = {} satisfies Prisma.DateTimeNullableFilter;
 const linkedEnrollmentSelect = {
   planId: true,
   status: true,
+  deletedAt: true,
   ...enrollmentAccessSelect,
 } satisfies Prisma.PlanEnrollmentSelect;
 
@@ -31,7 +32,7 @@ const IS_WITHHELD: Record<PlanStanding, boolean> = {
 
 export type ProgramAccess = { withheldPlanIds: string[]; isClosed: boolean };
 
-const loadNewestEnrollments = (
+const loadDecidingEnrollments = (
   athleteId: string,
   link: Prisma.MobilePublishLinkWhereInput,
 ): Promise<LinkedEnrollment[]> =>
@@ -41,13 +42,16 @@ const loadNewestEnrollments = (
       deletedAt: LIVE_AND_REMOVED,
       plan: { mobilePublishLinks: { some: link } },
     },
-    orderBy: [{ createdAt: "desc" }, { deletedAt: { sort: "desc", nulls: "first" } }],
+    orderBy: { deletedAt: { sort: "desc", nulls: "first" } },
     distinct: ["planId"],
     select: linkedEnrollmentSelect,
   });
 
+const isActive = ({ status, deletedAt }: LinkedEnrollment): boolean =>
+  ENROLLMENT_STATUS_MAP[status] === EnrollmentStatus.ACTIVE && deletedAt === null;
+
 const standingOf = (enrollment: LinkedEnrollment, now: Date): PlanStanding => {
-  if (ENROLLMENT_STATUS_MAP[enrollment.status] !== EnrollmentStatus.ACTIVE) {
+  if (!isActive(enrollment)) {
     return isSubscriptionBacked(enrollment) ? "withdrawn" : "ungated";
   }
 
@@ -59,7 +63,7 @@ export const resolveProgramAccess = async (
   link: Prisma.MobilePublishLinkWhereInput,
   now: Date,
 ): Promise<ProgramAccess> => {
-  const enrollments = await loadNewestEnrollments(athleteId, link);
+  const enrollments = await loadDecidingEnrollments(athleteId, link);
   const plans = enrollments.map((enrollment) => ({
     planId: enrollment.planId,
     standing: standingOf(enrollment, now),
