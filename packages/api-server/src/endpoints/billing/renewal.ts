@@ -180,8 +180,3 @@ export const attemptRenewal = async (
     ? renewAfterPage(deps, subscription, claim.page)
     : settleClaim(deps, subscription, claim);
 };
-
-export const renewSubscription = async (
-  deps: SettlementDeps,
-  subscription: { userId: string; productId: string },
-): Promise<RenewalOutcome> => (await attemptRenewal(deps, subscription)).outcome;
