@@ -69,6 +69,22 @@ export const createPendingAthleteInTx = async (
   return { userId: owner.userId, isCreated: false };
 };
 
+export const holdLiveLinksInTx = async (
+  tx: Pick<TxClient, "$executeRaw">,
+  userId: string,
+): Promise<void> => {
+  await tx.$executeRaw`
+    SELECT 1 FROM app_user_invite_tokens
+    WHERE "userId" = ${userId} AND "consumedAt" IS NULL
+    ORDER BY id FOR UPDATE
+  `;
+  await tx.$executeRaw`
+    SELECT 1 FROM app_password_reset_tokens
+    WHERE "userId" = ${userId} AND "consumedAt" IS NULL
+    ORDER BY id FOR UPDATE
+  `;
+};
+
 export const moveAddressInTx = async (
   tx: TxClient,
   { userId, from, to }: { userId: string; from: string; to: string },

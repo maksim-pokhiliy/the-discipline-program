@@ -24,13 +24,17 @@ export type BecomePurchase = Pick<Purchase, "id" | "userId" | "productId"> & {
   isNotAthlete: boolean;
 };
 
-const lockOrder = async (tx: TxClient, id: string): Promise<PurchaseOrder> => {
+export const lockOrder = async (
+  tx: TxClient,
+  id: string,
+  waitMs: number,
+): Promise<PurchaseOrder> => {
   const { email } = await findOrThrow(
     tx.purchaseOrder.findUnique({ where: { id }, select: { email: true } }),
     "Purchase",
   );
 
-  await takeLock(tx, `billing-address:${email}`, PAYMENT_LOCK_WAIT_MS);
+  await takeLock(tx, `billing-address:${email}`, waitMs);
   await tx.$executeRaw`SELECT 1 FROM app_purchase_orders WHERE id = ${id} FOR UPDATE`;
 
   return findOrThrow(tx.purchaseOrder.findUnique({ where: { id } }), "Purchase");
@@ -90,7 +94,7 @@ export const becomePurchaseInTx = async (
   input: BecomeInput,
 ): Promise<BecomePurchase | null> => {
   const { orderId: id, providerRef } = input;
-  const order = await lockOrder(tx, id);
+  const order = await lockOrder(tx, id, PAYMENT_LOCK_WAIT_MS);
 
   if (order.stage === "PAID") {
     return null;

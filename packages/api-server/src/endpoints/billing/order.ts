@@ -11,6 +11,7 @@ import type { PaymentPort } from "../../infrastructure/payment";
 import { notImplemented } from "../../utils";
 
 import { askBankAbout, readOrderStatus } from "./order-answers";
+import { fixOrderEmail, sendOrderLetter, sendOrderLetterByLink } from "./order-email-fix";
 import { startOrder } from "./order-start";
 
 export type BillingOrderDeps = {
@@ -36,8 +37,8 @@ export const createBillingOrderApi = ({
   start: (request) => startOrder({ getPayment, now }, request),
   readStatus: (secret) => readOrderStatus(secret, now()),
   askBank: (secret) => askBankAbout({ getPayment, now }, secret),
-  fixEmail: async () => notImplemented("billingOrderApi.fixEmail"),
-  sendLetter: async () => notImplemented("billingOrderApi.sendLetter"),
-  sendLetterByLink: async () => notImplemented("billingOrderApi.sendLetterByLink"),
+  fixEmail: (request) => fixOrderEmail(request, now()),
+  sendLetter: (secret) => sendOrderLetter(secret, now()),
+  sendLetterByLink: (inviteToken) => sendOrderLetterByLink(inviteToken, now()),
   openForAthlete: async () => notImplemented("billingOrderApi.openForAthlete"),
 });
