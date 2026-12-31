@@ -94,3 +94,12 @@ export const markRefunded = (id: string, providerRef: string): Promise<boolean> 
     { id, stage: { notIn: ["PAID", "REFUNDED"] } },
     { stage: "REFUNDED", providerRef, failureCode: null },
   );
+
+export const takeQuestion = (id: string, now: Date, pauseMs: number): Promise<boolean> =>
+  moveOrder(
+    {
+      id,
+      OR: [{ checkedAt: null }, { checkedAt: { lte: new Date(now.getTime() - pauseMs) } }],
+    },
+    { checkedAt: now },
+  );

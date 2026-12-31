@@ -10,6 +10,7 @@ import {
 import type { PaymentPort } from "../../infrastructure/payment";
 import { notImplemented } from "../../utils";
 
+import { askBankAbout, readOrderStatus } from "./order-answers";
 import { startOrder } from "./order-start";
 
 export type BillingOrderDeps = {
@@ -33,8 +34,8 @@ export const createBillingOrderApi = ({
   now = () => new Date(),
 }: BillingOrderDeps): BillingOrderApi => ({
   start: (request) => startOrder({ getPayment, now }, request),
-  readStatus: async () => notImplemented("billingOrderApi.readStatus"),
-  askBank: async () => notImplemented("billingOrderApi.askBank"),
+  readStatus: (secret) => readOrderStatus(secret, now()),
+  askBank: (secret) => askBankAbout({ getPayment, now }, secret),
   fixEmail: async () => notImplemented("billingOrderApi.fixEmail"),
   sendLetter: async () => notImplemented("billingOrderApi.sendLetter"),
   sendLetterByLink: async () => notImplemented("billingOrderApi.sendLetterByLink"),

@@ -9,7 +9,7 @@ import {
 
 import { eventKeyOf } from "./owed-email";
 import { type CanceledFacts, type OwedContent, readOwedContent } from "./owed-email-facts";
-import { accessEndOf } from "./paid-period";
+import { accessEndOf, accessNowOf } from "./paid-period";
 import { before } from "./reconciliation-lists";
 import { settleSubscription, toSubscriptionState } from "./subscription-now";
 import { type SubscriptionState } from "./subscription-state-machine.types";
@@ -110,17 +110,18 @@ const newcomerFactsOf = (
   { subscription }: ClaimedEmail,
   now: Date,
 ): NewcomerNoticeFacts => {
-  const state = settleSubscription(toSubscriptionState(subscription), now);
-  const { status, currentPeriodEnd } = state;
-  const accessEnd = accessEndOf(state);
-  const accessEndsAt = accessEnd ?? currentPeriodEnd;
+  const {
+    settled: { status },
+    endsAt: accessEndsAt,
+    nextChargeAt,
+  } = accessNowOf(toSubscriptionState(subscription), now);
 
   return {
     productTitle,
     amountCents,
     currency,
     accessEndsAt,
-    nextChargeAt: accessEnd === null ? currentPeriodEnd : null,
+    nextChargeAt,
     isCanceled: status === SubscriptionStatus.CANCELED,
     isInGrace: status === SubscriptionStatus.PAST_DUE,
     isAccessOver: accessEndsAt <= now,
