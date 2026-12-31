@@ -1,242 +1,278 @@
-import { formatAmount, formatKyivDate, formatKyivHour } from "../format";
+import { fillWords } from "@repo/shared";
 
+import { formatAmount, formatKyivDay, formatKyivMoment, paragraphOf } from "../format";
+import { letterSetOf } from "../words";
+import { type LetterSet } from "../words/en";
+
+import {
+  type PaidNoticeFacts,
+  type ChargeFailedNoticeFacts,
+  type LastDayNoticeFacts,
+  type ClosedNoticeFacts,
+  type CanceledNoticeFacts,
+  type EndsSoonNoticeFacts,
+  type ProgramClosedNoticeFacts,
+  type NoPasswordNoticeFacts,
+  type NewcomerNoticeFacts,
+} from "./subscription-facts";
 import { type SubscriptionNotice } from "./subscription-notice";
 
-type NoticeFacts = { productTitle: string };
-
-export type PaidNoticeFacts = NoticeFacts & {
-  amountCents: number;
-  currency: string;
-  accessEndsAt: Date;
-  nextChargeAt: Date | null;
-  isCanceled: boolean;
-};
-
-export type ChargeFailedNoticeFacts = NoticeFacts & {
-  graceEndsAt: Date;
-  repeatAt: Date;
-  hasCard: boolean;
-};
-
-export type LastDayNoticeFacts = NoticeFacts & {
-  graceEndsAt: Date;
-  hasCard: boolean;
-  hasRetryLeft: boolean;
-};
-
-export type ClosedNoticeFacts = NoticeFacts & { canBuyAgain: boolean };
-
-export type CanceledNoticeFacts = NoticeFacts & {
-  accessEndsAt: Date;
-  isAccessOver: boolean;
-};
-
-export type EndsSoonNoticeFacts = NoticeFacts & {
-  accessEndsAt: Date;
-  canBuyAgain: boolean;
-};
-
-export type ProgramClosedNoticeFacts = NoticeFacts & {
-  accessEndsAt: Date;
-  isInGrace: boolean;
-  isAccessOver: boolean;
-};
-
-export type NoPasswordNoticeFacts = NoticeFacts & {
-  accessEndsAt: Date;
-  isInGrace: boolean;
-  isAccessOver: boolean;
-  canBuyAgain: boolean;
-};
-
-export type NewcomerNoticeFacts = PaidNoticeFacts & { isInGrace: boolean; isAccessOver: boolean };
+export type * from "./subscription-facts";
 
 export type SubscriptionWording = Pick<SubscriptionNotice, "subject" | "paragraphs">;
 
-const TRY_AGAIN_OR_NEW_CARD =
-  "To keep your access, open your profile and try the card again, or pay with a new one.";
-const NEW_CARD_ONLY = "To keep your access, open your profile and pay with a new card.";
-const SET_YOUR_PASSWORD =
-  "Your account has no password yet. Set it with the button below, and you can sign in.";
-const STAYS_CANCELLED = "Your subscription stays cancelled, so there will be no further charge.";
+const activeRenewalOf = ({ isCanceled, nextChargeAt }: PaidNoticeFacts, set: LetterSet): string => {
+  const { lines } = set.texts;
 
-const activeRenewalOf = ({ isCanceled, nextChargeAt }: PaidNoticeFacts): string => {
   if (isCanceled) {
-    return STAYS_CANCELLED;
+    return lines.staysCancelled;
   }
 
   return nextChargeAt === null
-    ? "It does not renew by itself."
-    : `It renews by itself, and the next charge is on ${formatKyivDate(nextChargeAt)}.`;
+    ? lines.doesNotRenew
+    : fillWords(lines.renewsItself, { date: formatKyivDay(nextChargeAt, set) });
 };
 
-const renewedRenewalOf = ({ isCanceled, nextChargeAt }: PaidNoticeFacts): string => {
+const renewedRenewalOf = (
+  { isCanceled, nextChargeAt }: PaidNoticeFacts,
+  set: LetterSet,
+): string => {
+  const { lines } = set.texts;
+
   if (isCanceled) {
-    return STAYS_CANCELLED;
+    return lines.staysCancelled;
   }
 
   return nextChargeAt === null
-    ? "There will be no further charge."
-    : `The next charge is on ${formatKyivDate(nextChargeAt)}.`;
+    ? lines.noFurtherCharge
+    : fillWords(lines.nextCharge, { date: formatKyivDay(nextChargeAt, set) });
 };
 
-const paymentReceivedOf = ({ amountCents, currency, productTitle }: PaidNoticeFacts): string =>
-  `We received your payment of ${formatAmount(amountCents, currency)} for ${productTitle}.`;
+const paymentReceivedOf = (
+  { amountCents, currency, productTitle }: PaidNoticeFacts,
+  set: LetterSet,
+): string =>
+  fillWords(set.texts.lines.paid, {
+    amount: formatAmount(amountCents, currency, set),
+    program: productTitle,
+  });
 
-const activeAccessOf = (facts: PaidNoticeFacts): string =>
-  `Your access lasts until ${formatKyivDate(facts.accessEndsAt)}. ${activeRenewalOf(facts)}`;
+const accessUntilOf = (
+  { accessEndsAt, isInGrace }: { accessEndsAt: Date; isInGrace: boolean },
+  set: LetterSet,
+): string =>
+  fillWords(set.texts.lines.accessUntil, {
+    end: isInGrace ? formatKyivMoment(accessEndsAt, set) : formatKyivDay(accessEndsAt, set),
+  });
 
-const newcomerAccessOf = (facts: NewcomerNoticeFacts): string => {
+const accessEndedOnOf = (accessEndsAt: Date, set: LetterSet): string =>
+  fillWords(set.texts.lines.accessEndedOn, { date: formatKyivDay(accessEndsAt, set) });
+
+const activeAccessOf = (facts: PaidNoticeFacts, set: LetterSet): string =>
+  paragraphOf(
+    accessUntilOf({ accessEndsAt: facts.accessEndsAt, isInGrace: false }, set),
+    activeRenewalOf(facts, set),
+  );
+
+const newcomerAccessOf = (facts: NewcomerNoticeFacts, set: LetterSet): string => {
   if (facts.isAccessOver) {
-    return `Your access ended on ${formatKyivDate(facts.accessEndsAt)}.`;
+    return accessEndedOnOf(facts.accessEndsAt, set);
   }
 
-  return facts.isInGrace
-    ? `Your access lasts until ${formatKyivHour(facts.accessEndsAt)}.`
-    : activeAccessOf(facts);
+  return facts.isInGrace ? accessUntilOf(facts, set) : activeAccessOf(facts, set);
 };
 
-const remainingAccessOf = (facts: ProgramClosedNoticeFacts): string => {
-  if (facts.isAccessOver) {
-    return "Your access has ended.";
+const passwordDeadlineOf = (facts: NewcomerNoticeFacts, set: LetterSet): string[] => {
+  const { nextChargeAt, isCanceled, isInGrace, isAccessOver } = facts;
+
+  if (nextChargeAt === null || isCanceled || isInGrace || isAccessOver) {
+    return [];
   }
 
-  const end = facts.isInGrace
-    ? formatKyivHour(facts.accessEndsAt)
-    : formatKyivDate(facts.accessEndsAt);
-
-  return `Your access lasts until ${end}.`;
+  return [
+    fillWords(set.texts.lines.noPasswordNoRenewal, { date: formatKyivDay(nextChargeAt, set) }),
+  ];
 };
 
-export const activeWording = (facts: PaidNoticeFacts, _language?: string): SubscriptionWording => ({
-  subject: `Payment received: ${facts.productTitle}`,
-  paragraphs: [paymentReceivedOf(facts), activeAccessOf(facts)],
-});
+export const activeWording = (facts: PaidNoticeFacts, language?: string): SubscriptionWording => {
+  const set = letterSetOf(language);
+
+  return {
+    subject: fillWords(set.texts.subjects.paid, { program: facts.productTitle }),
+    paragraphs: [paymentReceivedOf(facts, set), activeAccessOf(facts, set)],
+  };
+};
 
 export const newcomerWording = (
   facts: NewcomerNoticeFacts,
-  _language?: string,
-): SubscriptionWording => ({
-  subject: `Payment received: ${facts.productTitle}`,
-  paragraphs: [paymentReceivedOf(facts), newcomerAccessOf(facts), SET_YOUR_PASSWORD],
-});
+  language?: string,
+): SubscriptionWording => {
+  const set = letterSetOf(language);
 
-export const renewedWording = (
-  facts: PaidNoticeFacts,
-  _language?: string,
-): SubscriptionWording => ({
-  subject: `Renewed: ${facts.productTitle}`,
-  paragraphs: [
-    `We charged ${formatAmount(facts.amountCents, facts.currency)} to your card for ${facts.productTitle}.`,
-    `Your access now lasts until ${formatKyivDate(facts.accessEndsAt)}. ${renewedRenewalOf(facts)}`,
-  ],
-});
+  return {
+    subject: fillWords(set.texts.subjects.paid, { program: facts.productTitle }),
+    paragraphs: [
+      paymentReceivedOf(facts, set),
+      newcomerAccessOf(facts, set),
+      set.texts.lines.setPassword,
+      ...passwordDeadlineOf(facts, set),
+    ],
+  };
+};
+
+export const renewedWording = (facts: PaidNoticeFacts, language?: string): SubscriptionWording => {
+  const set = letterSetOf(language);
+  const { lines, subjects } = set.texts;
+  const { amountCents, currency, productTitle: program, accessEndsAt } = facts;
+
+  return {
+    subject: fillWords(subjects.renewed, { program }),
+    paragraphs: [
+      fillWords(lines.charged, { amount: formatAmount(amountCents, currency, set), program }),
+      paragraphOf(
+        fillWords(lines.accessNowUntil, { date: formatKyivDay(accessEndsAt, set) }),
+        renewedRenewalOf(facts, set),
+      ),
+    ],
+  };
+};
 
 export const chargeFailedWording = (
-  facts: ChargeFailedNoticeFacts,
-  _language?: string,
+  { productTitle: program, graceEndsAt, repeatAt, hasCard }: ChargeFailedNoticeFacts,
+  language?: string,
 ): SubscriptionWording => {
-  const subject = `Payment failed: ${facts.productTitle}`;
-  const accessEnd = `Your access stays open for 48 hours until ${formatKyivHour(facts.graceEndsAt)}.`;
+  const set = letterSetOf(language);
+  const { lines, subjects } = set.texts;
+  const subject = fillWords(subjects.chargeFailed, { program });
+  const accessEnd = fillWords(lines.openInGrace, { moment: formatKyivMoment(graceEndsAt, set) });
 
-  if (!facts.hasCard) {
+  if (!hasCard) {
     return {
       subject,
-      paragraphs: [
-        `We could not take the payment for ${facts.productTitle}, because we have no card for it.`,
-        accessEnd,
-        NEW_CARD_ONLY,
-      ],
+      paragraphs: [fillWords(lines.noCardForPayment, { program }), accessEnd, lines.payWithNewCard],
     };
   }
 
   return {
     subject,
     paragraphs: [
-      `We could not charge your card for ${facts.productTitle}.`,
-      `${accessEnd} We will try the same card once more after ${formatKyivHour(facts.repeatAt)}.`,
-      TRY_AGAIN_OR_NEW_CARD,
+      fillWords(lines.cardNotCharged, { program }),
+      paragraphOf(
+        accessEnd,
+        fillWords(lines.willTryAgain, { moment: formatKyivMoment(repeatAt, set) }),
+      ),
+      lines.tryAgainOrNewCard,
     ],
   };
 };
 
 export const lastDayWording = (
-  facts: LastDayNoticeFacts,
-  _language?: string,
+  { productTitle: program, graceEndsAt, hasCard, hasRetryLeft }: LastDayNoticeFacts,
+  language?: string,
 ): SubscriptionWording => {
-  const subject = `Your access is about to close: ${facts.productTitle}`;
-  const accessEnd = `Your access closes on ${formatKyivHour(facts.graceEndsAt)}.`;
+  const set = letterSetOf(language);
+  const { lines, subjects } = set.texts;
+  const subject = fillWords(subjects.lastDay, { program });
+  const accessEnd = fillWords(lines.closesOn, { moment: formatKyivMoment(graceEndsAt, set) });
 
-  if (!facts.hasCard) {
+  if (!hasCard) {
     return {
       subject,
-      paragraphs: [`We still have no card for ${facts.productTitle}.`, accessEnd, NEW_CARD_ONLY],
+      paragraphs: [fillWords(lines.stillNoCard, { program }), accessEnd, lines.payWithNewCard],
     };
   }
 
   return {
     subject,
     paragraphs: [
-      `We tried your card again for ${facts.productTitle}, and the payment did not go through.`,
-      `${accessEnd} We will not charge this card again on our own.`,
-      facts.hasRetryLeft ? TRY_AGAIN_OR_NEW_CARD : NEW_CARD_ONLY,
+      fillWords(lines.triedAgain, { program }),
+      paragraphOf(accessEnd, lines.noMoreTries),
+      hasRetryLeft ? lines.tryAgainOrNewCard : lines.payWithNewCard,
     ],
   };
 };
 
 export const closedWording = (
-  { productTitle, canBuyAgain }: ClosedNoticeFacts,
-  _language?: string,
-): SubscriptionWording => ({
-  subject: `Your access is closed: ${productTitle}`,
-  paragraphs: [
-    `We did not receive the payment for ${productTitle}, so your access is closed.`,
-    ...(canBuyAgain ? ["To come back, open your profile and buy it again."] : []),
-  ],
-});
-
-export const canceledWording = (
-  facts: CanceledNoticeFacts,
-  _language?: string,
-): SubscriptionWording => ({
-  subject: `Cancelled: ${facts.productTitle}`,
-  paragraphs: [
-    `You cancelled ${facts.productTitle}. There will be no further charge.`,
-    facts.isAccessOver
-      ? "Your access ended when you cancelled."
-      : `Your access lasts until ${formatKyivDate(facts.accessEndsAt)}.`,
-  ],
-});
-
-export const endsSoonWording = (
-  facts: EndsSoonNoticeFacts,
-  _language?: string,
+  { productTitle: program, canBuyAgain }: ClosedNoticeFacts,
+  language?: string,
 ): SubscriptionWording => {
-  const date = formatKyivDate(facts.accessEndsAt);
+  const { lines, subjects } = letterSetOf(language).texts;
 
   return {
-    subject: `Ending on ${date}: ${facts.productTitle}`,
+    subject: fillWords(subjects.closed, { program }),
     paragraphs: [
-      `Your access to ${facts.productTitle} ends on ${date}. It does not renew by itself.`,
-      ...(facts.canBuyAgain ? ["To continue, open your profile and pay for the next period."] : []),
+      fillWords(lines.closedUnpaid, { program }),
+      ...(canBuyAgain ? [lines.buyAgainInProfile] : []),
+    ],
+  };
+};
+
+export const canceledWording = (
+  { productTitle: program, accessEndsAt, isAccessOver }: CanceledNoticeFacts,
+  language?: string,
+): SubscriptionWording => {
+  const set = letterSetOf(language);
+  const { lines, subjects } = set.texts;
+
+  return {
+    subject: fillWords(subjects.canceled, { program }),
+    paragraphs: [
+      paragraphOf(fillWords(lines.youCancelled, { program }), lines.noFurtherCharge),
+      isAccessOver
+        ? lines.accessEndedAtCancel
+        : accessUntilOf({ accessEndsAt, isInGrace: false }, set),
+    ],
+  };
+};
+
+export const endsSoonWording = (
+  { productTitle: program, accessEndsAt, canBuyAgain }: EndsSoonNoticeFacts,
+  language?: string,
+): SubscriptionWording => {
+  const set = letterSetOf(language);
+  const { lines, subjects } = set.texts;
+  const date = formatKyivDay(accessEndsAt, set);
+
+  return {
+    subject: fillWords(subjects.endsSoon, { date, program }),
+    paragraphs: [
+      paragraphOf(fillWords(lines.programEndsOn, { program, date }), lines.doesNotRenew),
+      ...(canBuyAgain ? [lines.payNextPeriod] : []),
     ],
   };
 };
 
 export const programClosedWording = (
   facts: ProgramClosedNoticeFacts,
-  _language?: string,
-): SubscriptionWording => ({
-  subject: `No more renewals: ${facts.productTitle}`,
-  paragraphs: [
-    `${facts.productTitle} is no longer available to you, so your subscription will not renew. There will be no further charge.`,
-    remainingAccessOf(facts),
-  ],
-});
+  language?: string,
+): SubscriptionWording => {
+  const set = letterSetOf(language);
+  const { lines, subjects } = set.texts;
+  const program = facts.productTitle;
+
+  return {
+    subject: fillWords(subjects.programClosed, { program }),
+    paragraphs: [
+      paragraphOf(fillWords(lines.programUnavailable, { program }), lines.noFurtherCharge),
+      facts.isAccessOver ? lines.accessEnded : accessUntilOf(facts, set),
+    ],
+  };
+};
 
 export const noPasswordWording = (
-  _facts: NoPasswordNoticeFacts,
-  _language?: string,
+  facts: NoPasswordNoticeFacts,
+  language?: string,
 ): SubscriptionWording => {
-  throw new Error("noPasswordWording is not implemented");
+  const set = letterSetOf(language);
+  const { lines, subjects } = set.texts;
+  const program = facts.productTitle;
+
+  return {
+    subject: fillWords(subjects.noPassword, { program }),
+    paragraphs: [
+      paragraphOf(fillWords(lines.notRenewedNoPassword, { program }), lines.noMoneyTaken),
+      facts.isAccessOver ? accessEndedOnOf(facts.accessEndsAt, set) : accessUntilOf(facts, set),
+      ...(facts.canBuyAgain ? [lines.buyAgainOnSite] : []),
+    ],
+  };
 };

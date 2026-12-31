@@ -24,7 +24,9 @@ export const renderEmail = async <P,>(
   props: P,
 ): Promise<RenderedEmail> => {
   const element = (
-    <EmailLayout preview={template.preview(props)}>{template.Body(props)}</EmailLayout>
+    <EmailLayout preview={template.preview(props)} language={template.language?.(props)}>
+      {template.Body(props)}
+    </EmailLayout>
   );
 
   const [html, text] = await Promise.all([render(element), render(element, { plainText: true })]);

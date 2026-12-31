@@ -1,5 +1,8 @@
+import { Fragment } from "react";
+
 import { EmailLayout } from "../src/components/email-layout";
 import { invitationEmail, type InvitationEmailProps } from "../src/templates/invitation";
+import { LETTER_SETS } from "../src/words/sets";
 
 const exampleProps: InvitationEmailProps = {
   inviteUrl: "https://app.thedisciplineprogram.com/invite/example-token-123",
@@ -9,7 +12,9 @@ const exampleProps: InvitationEmailProps = {
 
 const InvitationPreview = () => (
   <EmailLayout preview={invitationEmail.preview(exampleProps)}>
-    {invitationEmail.Body(exampleProps)}
+    {Object.keys(LETTER_SETS).map((language) => (
+      <Fragment key={language}>{invitationEmail.Body({ ...exampleProps, language })}</Fragment>
+    ))}
   </EmailLayout>
 );
 
