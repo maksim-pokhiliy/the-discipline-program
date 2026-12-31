@@ -7,6 +7,7 @@ import { useCurrentUserRole } from "@repo/auth/client";
 import { type AdminUserView } from "@repo/contracts/coaching/admin-user-view";
 import { UserRole } from "@repo/contracts/iam/auth";
 import { updateUserSchema, type UpdateUserData } from "@repo/contracts/iam/user";
+import { notifyError } from "@repo/query";
 import { FormView } from "@repo/ui";
 
 import { useUpdateUser } from "@app/lib/hooks";
@@ -38,7 +39,10 @@ export const UserDetailForm: React.FC<UserDetailFormProps> = ({ user }) => {
         ? { ...data, coachIds: undefined }
         : data;
 
-    updateUser({ user, data: payload });
+    updateUser(
+      { user, data: payload },
+      { onError: (error) => notifyError(error, "Failed to update user") },
+    );
   };
 
   return (

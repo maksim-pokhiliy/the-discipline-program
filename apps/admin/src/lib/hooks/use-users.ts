@@ -1,8 +1,10 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { AUTH_ROUTES } from "@repo/auth";
+import { signOut, useCurrentUserId } from "@repo/auth/client";
 import { type AdminUserView } from "@repo/contracts/coaching/admin-user-view";
 import { type ResendInviteResponse } from "@repo/contracts/iam/invite-token";
 import type {
@@ -20,6 +22,9 @@ import { api } from "../api";
 import { adminKeys } from "../api/keys";
 
 import { useNavigate } from "./use-navigate";
+
+const WARNING_MS = 10_000;
+const USER_UPDATED = "User updated successfully";
 
 const userHooks = createCrudHooks<GetUsersPageDataResponse, User, CreateUserData>({
   entityName: "User",
@@ -53,9 +58,40 @@ export const useCoachesList = () =>
     staleTime: STALE_TIMES.FIVE_MINUTES,
   });
 
+const readUserAgain = (queryClient: QueryClient, id: string): void => {
+  queryClient.invalidateQueries({ queryKey: adminKeys.users.page() });
+  queryClient.invalidateQueries({ queryKey: adminKeys.users.byId(id) });
+  queryClient.invalidateQueries({ queryKey: adminKeys.users.coaches() });
+  queryClient.invalidateQueries({ queryKey: adminKeys.dashboard() });
+};
+
+const tellOfUpdate = ({ email, letter }: UpdateUserResponse, hasPassword: boolean): void => {
+  switch (letter) {
+    case "NOT_DUE":
+      toast.success(USER_UPDATED);
+
+      return;
+    case "SENT":
+      toast.success(`${USER_UPDATED}. A letter went to ${email}.`);
+
+      return;
+    case "NOT_CONFIRMED": {
+      const whatToDo = hasPassword
+        ? "Tell the person yourself to sign in with this address."
+        : "Open the user and press “Resend invite”.";
+
+      toast.warning(
+        `The email is changed, but we could not confirm that the letter to ${email} went out. ${whatToDo}`,
+        { duration: WARNING_MS },
+      );
+    }
+  }
+};
+
 export const useUpdateUser = () => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const currentUserId = useCurrentUserId();
 
   return useMutation<
     UpdateUserResponse,
@@ -64,17 +100,16 @@ export const useUpdateUser = () => {
   >({
     mutationFn: ({ user, data }) => api.users.update(user.id, data),
 
-    onSuccess: ({ id }) => {
-      toast.success("User updated successfully");
-      queryClient.invalidateQueries({ queryKey: adminKeys.users.page() });
-      queryClient.invalidateQueries({ queryKey: adminKeys.dashboard() });
-      queryClient.invalidateQueries({ queryKey: adminKeys.users.coaches() });
-      queryClient.invalidateQueries({ queryKey: adminKeys.users.byId(id) });
-      navigate("/users");
-    },
+    onSuccess: (updated, { user }) => {
+      if (updated.letter !== "NOT_DUE" && user.id === currentUserId) {
+        void signOut({ callbackUrl: AUTH_ROUTES.LOGIN });
 
-    onError: (error) => {
-      notifyError(error, "Failed to update user");
+        return;
+      }
+
+      tellOfUpdate(updated, user.hasPassword);
+      readUserAgain(queryClient, updated.id);
+      navigate("/users");
     },
   });
 };
@@ -87,11 +122,8 @@ export const useUpdateUserRole = () => {
       api.users.updateRole(id, data),
 
     onSuccess: (_, { id }) => {
-      toast.success("User updated successfully");
-      queryClient.invalidateQueries({ queryKey: adminKeys.users.page() });
-      queryClient.invalidateQueries({ queryKey: adminKeys.users.byId(id) });
-      queryClient.invalidateQueries({ queryKey: adminKeys.users.coaches() });
-      queryClient.invalidateQueries({ queryKey: adminKeys.dashboard() });
+      toast.success(USER_UPDATED);
+      readUserAgain(queryClient, id);
     },
 
     onError: (error: Error) => {
@@ -110,7 +142,15 @@ export const useResendInvite = () => {
       const expiresAt =
         result.expiresAt instanceof Date ? result.expiresAt : new Date(result.expiresAt);
 
-      toast.success(`Invite resent — expires at ${formatDate(expiresAt, "medium")}`);
+      if (result.letter === "SENT") {
+        toast.success(`Invite resent — expires at ${formatDate(expiresAt, "medium")}`);
+      } else {
+        toast.warning(
+          "A new invite link is ready, but we could not confirm that the letter went out. Wait a minute, then press “Resend invite” again.",
+          { duration: WARNING_MS },
+        );
+      }
+
       queryClient.invalidateQueries({ queryKey: adminKeys.users.byId(id) });
       queryClient.invalidateQueries({ queryKey: adminKeys.users.page() });
     },
