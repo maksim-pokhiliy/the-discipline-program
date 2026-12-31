@@ -539,7 +539,7 @@ next_page() { curl -sS -X POST http://127.0.0.1:4714/stub/next-page -d '{"kind":
 run() { curl -sS -H 'Authorization: Bearer local-cron-secret' http://localhost:4711/api/cron/billing; echo; }
 ```
 
-The platform takes these requests only from the site's own address, so without the `Origin` line it
+The `Origin` line is what a browser on the site sends. With the address of any other page the platform
 answers 403. The limits by caller and by email address need the Redis store of a deployment and do not
 apply here.
 
