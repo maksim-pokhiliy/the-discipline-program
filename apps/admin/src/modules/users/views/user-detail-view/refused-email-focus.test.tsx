@@ -1,3 +1,4 @@
+import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -52,6 +53,32 @@ describe("the focus after a refused email", () => {
     await settle();
 
     expect(name).toHaveFocus();
+  });
+
+  it("waits for the field, which is still locked when the refusal is told", async () => {
+    let endSave: () => void = () => undefined;
+    const saveEnd = new Promise<void>((resolve) => {
+      endSave = resolve;
+    });
+    const slowEnd = new QueryClient({
+      mutationCache: new MutationCache({ onSettled: () => saveEnd }),
+    });
+
+    render(
+      <QueryClientProvider client={slowEnd}>
+        <UserDetailForm user={makeUserView()} />
+      </QueryClientProvider>,
+    );
+    typeEmail(NEW_ADDRESS);
+    await save();
+    await waitFor(() => expect(emailField()).toHaveAttribute("aria-invalid", "true"));
+    await settle();
+    expect(emailField()).toBeDisabled();
+    endSave();
+
+    await waitFor(() => expect(emailField()).toBeEnabled());
+    await settle();
+    expect(emailField()).toHaveFocus();
   });
 
   it("comes back to the field when the same email is refused again", async () => {
