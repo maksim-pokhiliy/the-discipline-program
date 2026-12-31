@@ -43,7 +43,10 @@ const byRun: Door = (stand) => runOf(stand);
 
 const openAsHolder = async () => {
   const stand = await createOrderStand(ids);
-  const started = await startAsHolder(stand, await createHolder(ids), { autoRenew: true });
+  const started = await startAsHolder(stand, await createHolder(ids), {
+    autoRenew: true,
+    locale: "uk",
+  });
 
   return { stand, started, opened: await openCheckout(stand, started) };
 };
@@ -174,7 +177,7 @@ describe("a declined card of an account holder within the hour of his page", () 
 describe("a declined card of a buyer without an account within the hour of his page", () => {
   it("is told also when the bank names no code for it, and the page can still be paid", async () => {
     const stand = await createOrderStand(ids);
-    const opened = await openOrder(stand, { autoRenew: true });
+    const opened = await openOrder(stand, { autoRenew: true, locale: "uk" });
 
     failInvoice(opened.invoice, stand.clock.now(), null);
     await stand.orders.askBank(opened.secret);

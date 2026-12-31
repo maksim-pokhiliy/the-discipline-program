@@ -93,7 +93,7 @@ const sendToSignIn = async (terms: OrderTerms, now: Date): Promise<StartOrderRes
 
   logger.info("billing.order.started", { orderId, productId });
 
-  return { outcome: "SIGN_IN", signInUrl: signInUrlOf(orderId) };
+  return { outcome: "SIGN_IN", signInUrl: signInUrlOf(orderId, terms.locale) };
 };
 
 const hasChargeWithoutOutcome = async (

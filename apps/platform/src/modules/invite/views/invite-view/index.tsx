@@ -6,11 +6,15 @@ import { alpha } from "@mui/material/styles";
 import { type InviteToken } from "@repo/contracts/iam/invite-token";
 import { Logo } from "@repo/ui";
 
+import { type SignInFrameProps } from "@app/lib/components";
+import { type PageWords } from "@app/lib/words/words.types";
+
 import { SetPasswordForm } from "../../components";
 
-type InviteViewProps = {
+type InviteViewProps = Pick<SignInFrameProps, "language" | "languages"> & {
   token: string;
   invite: InviteToken;
+  words: Pick<PageWords, "frame" | "fields" | "newPassword" | "invite">;
 };
 
 const formatExpiry = (expiresAt: Date): string => {

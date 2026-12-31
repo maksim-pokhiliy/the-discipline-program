@@ -9,6 +9,7 @@ export type InvitationEmailProps = {
   inviteUrl: string;
   recipientName?: string | null;
   expiresInHours: number;
+  language?: string;
 };
 
 export const invitationEmail = defineEmail<InvitationEmailProps>({

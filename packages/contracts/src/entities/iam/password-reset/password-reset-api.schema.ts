@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { localeCodeSchema } from "../../../common";
 import { AUTH_CONSTANTS } from "../auth";
 
 import { PASSWORD_RESET_CONSTANTS } from "./password-reset.constants";
@@ -14,6 +15,7 @@ const passwordResetTokenParamSchema = z.object({
 
 export const requestPasswordResetRequestSchema = z.object({
   email: z.string().email(),
+  language: localeCodeSchema.optional().catch(undefined),
 });
 
 export const requestPasswordResetResponseSchema = z.object({

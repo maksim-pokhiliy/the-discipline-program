@@ -35,7 +35,7 @@ afterEach(async () => {
 
 type Words = { subject: (title: string) => string; lines: (title: string) => string[] };
 
-const WORDS: Record<BillingEmailKind, Words> = {
+const WORDS: Record<Exclude<BillingEmailKind, "NO_PASSWORD">, Words> = {
   ACTIVE: {
     subject: (title) => `Payment received: ${title}`,
     lines: (title) => [

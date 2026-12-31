@@ -6,6 +6,7 @@ import {
   cleanupOrderFixtures,
   createLink,
   createOrderStand,
+  createOrderStandWithoutPassword,
   findAccount,
   listLinksOf,
   listOrdersFor,
@@ -47,7 +48,7 @@ describe("two starts for one address at the same time", () => {
   });
 
   it("bring one letter to an athlete who cannot be sold to, when two are left of the day", async () => {
-    const stand = await createOrderStand(ids);
+    const stand = await createOrderStandWithoutPassword(ids);
     const { buyer, clock } = stand;
 
     await createRenewingSubscription(stand, { form: "running" });

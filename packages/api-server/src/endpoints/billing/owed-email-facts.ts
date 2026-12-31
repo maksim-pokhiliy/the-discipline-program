@@ -48,6 +48,13 @@ export const programClosedFactsSchema = factsSchema.extend({
   isAccessOver: z.boolean(),
 });
 
+export const noPasswordFactsSchema = factsSchema.extend({
+  accessEndsAt: z.coerce.date(),
+  isInGrace: z.boolean(),
+  isAccessOver: z.boolean(),
+  canBuyAgain: z.boolean(),
+});
+
 const owedContentSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("ACTIVE"), facts: paidFactsSchema }),
   z.object({ kind: z.literal("RENEWED"), facts: paidFactsSchema }),
@@ -57,6 +64,7 @@ const owedContentSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("CANCELED"), facts: canceledFactsSchema }),
   z.object({ kind: z.literal("ENDS_SOON"), facts: endsSoonFactsSchema }),
   z.object({ kind: z.literal("PROGRAM_CLOSED"), facts: programClosedFactsSchema }),
+  z.object({ kind: z.literal("NO_PASSWORD"), facts: noPasswordFactsSchema }),
 ]);
 
 export type OwedContent = z.infer<typeof owedContentSchema>;
@@ -76,6 +84,7 @@ export type ClosedFacts = FactsOfEvent<typeof closedFactsSchema>;
 export type CanceledFacts = FactsOfEvent<typeof canceledFactsSchema>;
 export type EndsSoonFacts = FactsOfEvent<typeof endsSoonFactsSchema>;
 export type ProgramClosedFacts = FactsOfEvent<typeof programClosedFactsSchema>;
+export type NoPasswordFacts = FactsOfEvent<typeof noPasswordFactsSchema>;
 
 export const paidFactsOf = (
   { status, autoRenew, currentPeriodEnd: accessEndsAt }: Subscription,

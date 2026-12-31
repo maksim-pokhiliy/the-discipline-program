@@ -8,7 +8,7 @@ import { cleanupRaw } from "../../test/helpers";
 import {
   cleanupOrderFixtures,
   createInvitingCoach,
-  createOrderStand,
+  createOrderStandWithoutPassword,
   listLinksOf,
   type OrderStand,
   useUpLetters,
@@ -42,7 +42,7 @@ const owedKindsOf = async (userId: string) =>
 
 describe("a letter asked for again", () => {
   it("takes the place of an unsent letter about a payment and of no other letter", async () => {
-    const stand = await createOrderStand(ids);
+    const stand = await createOrderStandWithoutPassword(ids);
     const { buyer, clock } = stand;
     const { purchase } = await buyAsAthlete(stand);
     const subscription = await cleanupRaw.subscription.findFirstOrThrow({
@@ -66,7 +66,7 @@ describe("a letter asked for again", () => {
   });
 
   it("goes out as today's when an invitation has replaced its link", async () => {
-    const stand = await createOrderStand(ids);
+    const stand = await createOrderStandWithoutPassword(ids);
     const { purchase } = await buyAsAthlete(stand);
     const coach = await createInvitingCoach(ids);
 
@@ -82,7 +82,7 @@ describe("a letter asked for again", () => {
   });
 
   it("writes nothing when the letters of the day are used up", async () => {
-    const stand = await createOrderStand(ids);
+    const stand = await createOrderStandWithoutPassword(ids);
     const { buyer, clock } = stand;
     const { purchase } = await buyAsAthlete(stand);
 

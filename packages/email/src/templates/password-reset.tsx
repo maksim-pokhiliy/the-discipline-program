@@ -9,6 +9,7 @@ export type PasswordResetEmailProps = {
   resetUrl: string;
   recipientName?: string | null;
   expiresInHours: number;
+  language?: string;
 };
 
 export const passwordResetEmail = defineEmail<PasswordResetEmailProps>({

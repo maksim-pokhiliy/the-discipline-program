@@ -5,6 +5,7 @@ import { Toaster as Sonner, type ToasterProps } from "sonner";
 
 export type ToasterComponentProps = {
   position?: ToasterProps["position"];
+  regionLabel?: string;
 };
 
 export const Toaster = ({ position = "bottom-right" }: ToasterComponentProps) => {

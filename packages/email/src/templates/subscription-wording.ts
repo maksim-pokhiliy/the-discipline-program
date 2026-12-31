@@ -42,9 +42,16 @@ export type ProgramClosedNoticeFacts = NoticeFacts & {
   isAccessOver: boolean;
 };
 
+export type NoPasswordNoticeFacts = NoticeFacts & {
+  accessEndsAt: Date;
+  isInGrace: boolean;
+  isAccessOver: boolean;
+  canBuyAgain: boolean;
+};
+
 export type NewcomerNoticeFacts = PaidNoticeFacts & { isInGrace: boolean; isAccessOver: boolean };
 
-export type SubscriptionWording = Omit<SubscriptionNotice, "profileUrl" | "passwordLink">;
+export type SubscriptionWording = Pick<SubscriptionNotice, "subject" | "paragraphs">;
 
 const TRY_AGAIN_OR_NEW_CARD =
   "To keep your access, open your profile and try the card again, or pay with a new one.";
@@ -101,17 +108,23 @@ const remainingAccessOf = (facts: ProgramClosedNoticeFacts): string => {
   return `Your access lasts until ${end}.`;
 };
 
-export const activeWording = (facts: PaidNoticeFacts): SubscriptionWording => ({
+export const activeWording = (facts: PaidNoticeFacts, _language?: string): SubscriptionWording => ({
   subject: `Payment received: ${facts.productTitle}`,
   paragraphs: [paymentReceivedOf(facts), activeAccessOf(facts)],
 });
 
-export const newcomerWording = (facts: NewcomerNoticeFacts): SubscriptionWording => ({
+export const newcomerWording = (
+  facts: NewcomerNoticeFacts,
+  _language?: string,
+): SubscriptionWording => ({
   subject: `Payment received: ${facts.productTitle}`,
   paragraphs: [paymentReceivedOf(facts), newcomerAccessOf(facts), SET_YOUR_PASSWORD],
 });
 
-export const renewedWording = (facts: PaidNoticeFacts): SubscriptionWording => ({
+export const renewedWording = (
+  facts: PaidNoticeFacts,
+  _language?: string,
+): SubscriptionWording => ({
   subject: `Renewed: ${facts.productTitle}`,
   paragraphs: [
     `We charged ${formatAmount(facts.amountCents, facts.currency)} to your card for ${facts.productTitle}.`,
@@ -119,7 +132,10 @@ export const renewedWording = (facts: PaidNoticeFacts): SubscriptionWording => (
   ],
 });
 
-export const chargeFailedWording = (facts: ChargeFailedNoticeFacts): SubscriptionWording => {
+export const chargeFailedWording = (
+  facts: ChargeFailedNoticeFacts,
+  _language?: string,
+): SubscriptionWording => {
   const subject = `Payment failed: ${facts.productTitle}`;
   const accessEnd = `Your access stays open for 48 hours until ${formatKyivHour(facts.graceEndsAt)}.`;
 
@@ -144,7 +160,10 @@ export const chargeFailedWording = (facts: ChargeFailedNoticeFacts): Subscriptio
   };
 };
 
-export const lastDayWording = (facts: LastDayNoticeFacts): SubscriptionWording => {
+export const lastDayWording = (
+  facts: LastDayNoticeFacts,
+  _language?: string,
+): SubscriptionWording => {
   const subject = `Your access is about to close: ${facts.productTitle}`;
   const accessEnd = `Your access closes on ${formatKyivHour(facts.graceEndsAt)}.`;
 
@@ -165,10 +184,10 @@ export const lastDayWording = (facts: LastDayNoticeFacts): SubscriptionWording =
   };
 };
 
-export const closedWording = ({
-  productTitle,
-  canBuyAgain,
-}: ClosedNoticeFacts): SubscriptionWording => ({
+export const closedWording = (
+  { productTitle, canBuyAgain }: ClosedNoticeFacts,
+  _language?: string,
+): SubscriptionWording => ({
   subject: `Your access is closed: ${productTitle}`,
   paragraphs: [
     `We did not receive the payment for ${productTitle}, so your access is closed.`,
@@ -176,7 +195,10 @@ export const closedWording = ({
   ],
 });
 
-export const canceledWording = (facts: CanceledNoticeFacts): SubscriptionWording => ({
+export const canceledWording = (
+  facts: CanceledNoticeFacts,
+  _language?: string,
+): SubscriptionWording => ({
   subject: `Cancelled: ${facts.productTitle}`,
   paragraphs: [
     `You cancelled ${facts.productTitle}. There will be no further charge.`,
@@ -186,7 +208,10 @@ export const canceledWording = (facts: CanceledNoticeFacts): SubscriptionWording
   ],
 });
 
-export const endsSoonWording = (facts: EndsSoonNoticeFacts): SubscriptionWording => {
+export const endsSoonWording = (
+  facts: EndsSoonNoticeFacts,
+  _language?: string,
+): SubscriptionWording => {
   const date = formatKyivDate(facts.accessEndsAt);
 
   return {
@@ -198,10 +223,20 @@ export const endsSoonWording = (facts: EndsSoonNoticeFacts): SubscriptionWording
   };
 };
 
-export const programClosedWording = (facts: ProgramClosedNoticeFacts): SubscriptionWording => ({
+export const programClosedWording = (
+  facts: ProgramClosedNoticeFacts,
+  _language?: string,
+): SubscriptionWording => ({
   subject: `No more renewals: ${facts.productTitle}`,
   paragraphs: [
     `${facts.productTitle} is no longer available to you, so your subscription will not renew. There will be no further charge.`,
     remainingAccessOf(facts),
   ],
 });
+
+export const noPasswordWording = (
+  _facts: NoPasswordNoticeFacts,
+  _language?: string,
+): SubscriptionWording => {
+  throw new Error("noPasswordWording is not implemented");
+};

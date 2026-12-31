@@ -4,6 +4,7 @@ import { theme } from "../theme";
 
 type LinkFallbackProps = {
   url: string;
+  language?: string | undefined;
 };
 
 export const LinkFallback = ({ url }: LinkFallbackProps) => (

@@ -41,7 +41,13 @@ const CHARGE_OF_RUN = { kind: "RENEWAL", autoRenew: true, startedBy: "RUN" } as 
 export const NEXT_CHARGE_MS = MS_PER_DAY;
 export const SOON_MS = 30 * 60_000;
 
-export type NotCharged = "NOT_DUE" | "CLOSED_FOR_GOOD" | "ATHLETE_DELETED" | "IN_THE_WAY" | "HELD";
+export type NotCharged =
+  | "NOT_DUE"
+  | "CLOSED_FOR_GOOD"
+  | "ATHLETE_DELETED"
+  | "IN_THE_WAY"
+  | "HELD"
+  | "NO_PASSWORD";
 
 export type RenewalClaim =
   | { kind: "claimed"; purchase: ClaimedPurchase; encryptedCard: string }

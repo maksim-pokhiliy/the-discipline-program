@@ -16,7 +16,7 @@ import {
 } from "../infrastructure/payment/__fixtures__/monobank-fixtures";
 import { type PaymentPort } from "../infrastructure/payment/port";
 
-import { type BillingFixtureIds, createTrackedBuyer } from "./billing-helpers";
+import { type BillingFixtureIds, createTrackedBuyer, PASSWORD_HASH } from "./billing-helpers";
 import { type BillingObservers } from "./billing-observers";
 import { createFakeEmail, type FakeEmail } from "./fake-email";
 import { failInvoice, payInvoice } from "./fake-payment";
@@ -248,7 +248,12 @@ export const createDueCrowd = async (
 
   ids.buyerIds.push(...crowd.map(({ id }) => id));
   await cleanupRaw.user.createMany({
-    data: crowd.map(({ id }) => ({ id, email: `test-${id}@test.local`, name: "Test Crowd" })),
+    data: crowd.map(({ id }) => ({
+      id,
+      email: `test-${id}@test.local`,
+      name: "Test Crowd",
+      password: PASSWORD_HASH,
+    })),
   });
   await cleanupRaw.subscription.createMany({
     data: crowd.map(({ id: userId, periodEnd }) => ({

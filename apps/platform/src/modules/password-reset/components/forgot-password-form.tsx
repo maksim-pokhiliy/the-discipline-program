@@ -19,8 +19,8 @@ export const ForgotPasswordForm = ({ onSubmit, isLoading = false }: ForgotPasswo
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<RequestPasswordResetRequest>({
-    resolver: zodResolver(requestPasswordResetRequestSchema),
+  } = useForm<Pick<RequestPasswordResetRequest, "email">>({
+    resolver: zodResolver(requestPasswordResetRequestSchema.pick({ email: true })),
     defaultValues: {
       email: "",
     },

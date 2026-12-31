@@ -9,4 +9,6 @@ export { PlatformHeader } from "./platform-header";
 export { PlatformLayout } from "./platform-layout";
 export { PlatformSidebar } from "./platform-sidebar";
 export { ProfileAvatar } from "./profile-avatar";
+export { SignInFrame, type SignInFrameProps } from "./sign-in-frame";
 export { SubscriptionWall } from "./subscription-wall";
+export { ToastRegion, type ToastRegionProps } from "./toast-region";

@@ -28,6 +28,7 @@ export type BillingOrderApi = {
   sendLetter(secret: string): Promise<SendOrderLetterResponse>;
   sendLetterByLink(inviteToken: string): Promise<void>;
   openForAthlete(orderId: string, userId: string): Promise<{ location: string }>;
+  readLanguage(orderId: string): Promise<string | null>;
 };
 
 const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -45,4 +46,7 @@ export const createBillingOrderApi = ({
   sendLetterByLink: (inviteToken) => sendOrderLetterByLink(inviteToken, now()),
   openForAthlete: (orderId, userId) =>
     openOrderForAthlete({ getPayment, now, wait }, orderId, userId),
+  readLanguage: async () => {
+    throw new Error("billingOrderApi.readLanguage is not implemented");
+  },
 });

@@ -43,7 +43,11 @@ const createHolderStand = async (overrides: Parameters<typeof startAsHolder>[2] 
   const stand = await createOrderStand(ids);
   const holder = await createHolder(ids);
 
-  return { stand, holder, started: await startAsHolder(stand, holder, overrides) };
+  return {
+    stand,
+    holder,
+    started: await startAsHolder(stand, holder, { locale: "uk", ...overrides }),
+  };
 };
 
 const countPages = ({ payment }: OrderStand): number => payment.countCalls("createPurchase");

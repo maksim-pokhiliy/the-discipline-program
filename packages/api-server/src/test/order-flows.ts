@@ -40,7 +40,7 @@ export const requestOf = (
     autoRenew: false,
     name: BUYER_NAME,
     email: overrides.email ?? newEmail(),
-    locale: "uk",
+    locale: "en",
     ...overrides,
   });
 
@@ -250,7 +250,7 @@ export const orderDataOf = ({
   periodCount: price.periodCount,
   periodUnit: price.periodUnit,
   name: "Test Crowd",
-  locale: "uk",
+  locale: "en",
 });
 
 export type CrowdOrder = { id: string; email: string; invoice: LedgerInvoice };

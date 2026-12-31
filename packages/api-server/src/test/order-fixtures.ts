@@ -14,13 +14,19 @@ import { addPeriodInKyiv } from "../endpoints/billing/kyiv-calendar";
 import { type BillingOrderApi, createBillingOrderApi } from "../endpoints/billing/order";
 import { sha256Hex } from "../utils";
 
-import { type BillingFixtureIds, cleanupBillingFixtures } from "./billing-helpers";
+import {
+  type BillingFixtureIds,
+  cleanupBillingFixtures,
+  createTrackedBuyerWithoutPassword,
+  PASSWORD_HASH,
+} from "./billing-helpers";
 import { cleanupRaw, createTestCoach, createTestUser } from "./helpers";
 import { listEmailsOf } from "./owed-email-fixtures";
 import { createPurchaseStand, MS_PER_HOUR, type PurchaseStand } from "./purchase-stand";
 import { type ProductOnSale } from "./storefront-fixtures";
 
-export const PASSWORD_HASH = "synthetic-password-hash";
+export { PASSWORD_HASH };
+
 export const LINK_LIFE_MS = 72 * MS_PER_HOUR;
 
 const typedEmails: string[] = [];
@@ -65,6 +71,14 @@ export const createOrderStand = async (
     }),
   };
 };
+
+export const createOrderStandWithoutPassword = async (
+  ids: BillingFixtureIds,
+  onSale?: ProductOnSale,
+): Promise<OrderStand> => ({
+  ...(await createOrderStand(ids, onSale)),
+  buyer: await createTrackedBuyerWithoutPassword(ids),
+});
 
 export const cleanupOrderFixtures = async (ids: BillingFixtureIds): Promise<void> => {
   const accounts = await cleanupRaw.user.findMany({

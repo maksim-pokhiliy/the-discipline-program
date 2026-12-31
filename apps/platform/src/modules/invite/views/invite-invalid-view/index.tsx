@@ -6,7 +6,14 @@ import Link from "next/link";
 
 import { Logo } from "@repo/ui";
 
-export const InviteInvalidView = () => {
+import { type SignInFrameProps } from "@app/lib/components";
+import { type PageWords } from "@app/lib/words/words.types";
+
+type InviteInvalidViewProps = Pick<SignInFrameProps, "language" | "languages"> & {
+  words: Pick<PageWords, "frame" | "inviteInvalid">;
+};
+
+export const InviteInvalidView = (_props: InviteInvalidViewProps) => {
   return (
     <Stack
       justifyContent="center"

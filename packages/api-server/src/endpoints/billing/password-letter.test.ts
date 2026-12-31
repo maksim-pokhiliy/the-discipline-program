@@ -10,7 +10,7 @@ import {
   cleanupOrderFixtures,
   createInvitingCoach,
   createLink,
-  createOrderStand,
+  createOrderStandWithoutPassword,
   LINK_LIFE_MS,
   listLinksOf,
   listLiveLinksOf,
@@ -51,7 +51,7 @@ afterEach(async () => {
 
 describe("a payment of an account without a password", () => {
   it("owes one letter and one live link that ends with it, and kills the link of a coach", async () => {
-    const stand = await createOrderStand(ids);
+    const stand = await createOrderStandWithoutPassword(ids);
     const { buyer, clock } = stand;
     const coach = await createInvitingCoach(ids);
 
@@ -73,7 +73,7 @@ describe("a payment of an account without a password", () => {
   });
 
   it("sends the letter with the link, which sets the password", async () => {
-    const stand = await createOrderStand(ids);
+    const stand = await createOrderStandWithoutPassword(ids);
     const { buyer, onSale } = stand;
 
     await buyAsAthlete(stand);
@@ -96,7 +96,7 @@ describe("a payment of an account without a password", () => {
   });
 
   it("tells the amount, the end, the next charge and until when the link works", async () => {
-    const stand = await createOrderStand(ids);
+    const stand = await createOrderStandWithoutPassword(ids);
     const { onSale } = stand;
 
     await buyAsAthlete(stand, { autoRenew: true });
@@ -114,7 +114,7 @@ describe("a payment of an account without a password", () => {
   });
 
   it("sends the same letter byte for byte at every try", async () => {
-    const stand = await createOrderStand(ids);
+    const stand = await createOrderStandWithoutPassword(ids);
     const mail = createFakeEmail();
 
     await buyAsAthlete(stand);
@@ -137,7 +137,7 @@ describe("a payment of an account without a password", () => {
   });
 
   it("keeps the link out of the tables and of the log", async () => {
-    const stand = await createOrderStand(ids);
+    const stand = await createOrderStandWithoutPassword(ids);
     const { buyer } = stand;
     const { purchase } = await buyAsAthlete(stand);
     const [letter] = await sendLetters(stand, createFakeEmail());
@@ -161,7 +161,7 @@ describe("a payment of an account without a password", () => {
 
 describe("the letter of an account that has a password", () => {
   it("is today's and has no link", async () => {
-    const stand = await createOrderStand(ids);
+    const stand = await createOrderStandWithoutPassword(ids);
 
     await setPassword(stand.buyer.id);
     await buyAsAthlete(stand);
@@ -174,7 +174,7 @@ describe("the letter of an account that has a password", () => {
   });
 
   it("is today's when the password was set between the payment and the sending", async () => {
-    const stand = await createOrderStand(ids);
+    const stand = await createOrderStandWithoutPassword(ids);
 
     await buyAsAthlete(stand);
 
@@ -192,7 +192,7 @@ describe("the letter of an account that has a password", () => {
 
 describe("a renewal of an account without a password", () => {
   it("brings today's letter and no link", async () => {
-    const stand = await createOrderStand(ids);
+    const stand = await createOrderStandWithoutPassword(ids);
 
     await createRenewingSubscription(stand);
     payCharges(stand);
@@ -205,7 +205,7 @@ describe("a renewal of an account without a password", () => {
 
 describe("a second payment before the first letter has left", () => {
   it("sends both letters, the link in the second only, and that link works", async () => {
-    const stand = await createOrderStand(ids);
+    const stand = await createOrderStandWithoutPassword(ids);
     const first = await buyAsAthlete(stand);
 
     stand.clock.advance(MS_PER_MINUTE);
@@ -228,7 +228,7 @@ describe("a second payment before the first letter has left", () => {
 const ONE_DAY = { periodCount: 1, periodUnit: "DAY" } as const;
 
 const learnLate = async (password: string | null) => {
-  const stand = await createOrderStand(ids);
+  const stand = await createOrderStandWithoutPassword(ids);
 
   await cleanupRaw.user.update({ where: { id: stand.buyer.id }, data: { password } });
 
@@ -291,7 +291,7 @@ const LATER: Later[] = [
 
 describe("the letter with a link after the subscription has changed", () => {
   it.each(LATER)("tells it as it stands at the sending: %s", async (_name, data, sentence) => {
-    const stand = await createOrderStand(ids);
+    const stand = await createOrderStandWithoutPassword(ids);
 
     await buyAsAthlete(stand, { autoRenew: true });
     await cleanupRaw.subscription.updateMany({ where: { userId: stand.buyer.id }, data });
@@ -303,7 +303,7 @@ describe("the letter with a link after the subscription has changed", () => {
   });
 
   it("does not leave after a full refund", async () => {
-    const stand = await createOrderStand(ids);
+    const stand = await createOrderStandWithoutPassword(ids);
     const { invoice } = await buyAsAthlete(stand);
     const [link] = await listLiveLinksOf(stand.buyer.id);
 
@@ -316,7 +316,7 @@ describe("the letter with a link after the subscription has changed", () => {
   });
 
   it("does not leave when its link has ended before", async () => {
-    const stand = await createOrderStand(ids);
+    const stand = await createOrderStandWithoutPassword(ids);
 
     await buyAsAthlete(stand);
 
@@ -332,7 +332,7 @@ describe("the letter with a link after the subscription has changed", () => {
 
 describe("the letter of a stranger's payment", () => {
   it("goes to the address of the order and does not use the name that was typed", async () => {
-    const stand = await createOrderStand(ids);
+    const stand = await createOrderStandWithoutPassword(ids);
     const { email, account } = await buyAsStranger(stand, { name: "Zoreslava Typed" });
     const letters = await sendLetters(stand, createFakeEmail());
 

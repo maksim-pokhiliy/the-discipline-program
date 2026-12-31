@@ -16,6 +16,7 @@ type SendInvitationEmailInput = {
   recipientName: string | null;
   plainToken: string;
   expiresInHours: number;
+  language?: string;
 };
 
 export const sendInvitationEmail = async (input: SendInvitationEmailInput): Promise<void> => {

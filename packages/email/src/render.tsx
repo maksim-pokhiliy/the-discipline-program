@@ -13,6 +13,7 @@ export type RenderedEmail = {
 export type EmailTemplate<P> = {
   subject: (props: P) => string;
   preview: (props: P) => string;
+  language?: (props: P) => string | undefined;
   Body: (props: P) => ReactElement;
 };
 

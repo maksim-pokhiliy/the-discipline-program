@@ -67,7 +67,7 @@ const issueInTx = async (
 };
 
 export const iamPasswordResetApi = {
-  request: async (email: string): Promise<void> => {
+  request: async (email: string, _askedLanguage?: string): Promise<void> => {
     const normalizedEmail = email.toLowerCase().trim();
 
     const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });

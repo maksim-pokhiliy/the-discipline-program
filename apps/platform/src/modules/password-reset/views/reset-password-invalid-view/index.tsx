@@ -6,7 +6,14 @@ import NextLink from "next/link";
 
 import { Logo } from "@repo/ui";
 
-export const ResetPasswordInvalidView = () => {
+import { type SignInFrameProps } from "@app/lib/components";
+import { type PageWords } from "@app/lib/words/words.types";
+
+type ResetPasswordInvalidViewProps = Pick<SignInFrameProps, "language" | "languages"> & {
+  words: Pick<PageWords, "frame" | "resetInvalid">;
+};
+
+export const ResetPasswordInvalidView = (_props: ResetPasswordInvalidViewProps) => {
   return (
     <Stack
       justifyContent="center"

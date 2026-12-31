@@ -5,7 +5,7 @@ import { createBillingFixtureIds } from "../../test/billing-helpers";
 import { observeBilling } from "../../test/billing-observers";
 import {
   cleanupOrderFixtures,
-  createOrderStand,
+  createOrderStandWithoutPassword,
   listLinksOf,
   listLiveLinksOf,
   listOrdersFor,
@@ -94,7 +94,7 @@ describe("a start for an athlete without a password who cannot be sold to now", 
   it.each(NOT_TO_BE_SOLD)(
     "opens no page and sends his letter again when %s",
     async (_name, prepare) => {
-      const stand = await createOrderStand(ids);
+      const stand = await createOrderStandWithoutPassword(ids);
       const { buyer } = stand;
       const { asked, paidPurchaseId } = await prepare(stand);
 
@@ -109,7 +109,7 @@ describe("a start for an athlete without a password who cannot be sold to now", 
   );
 
   it("answers the same and sends nothing when the letters of the day are used up", async () => {
-    const stand = await createOrderStand(ids);
+    const stand = await createOrderStandWithoutPassword(ids);
     const { buyer, clock } = stand;
     const { asked } = await askWhatRenews(stand);
     const links = await useUpLetters(buyer.id, clock.now());
@@ -120,7 +120,7 @@ describe("a start for an athlete without a password who cannot be sold to now", 
   });
 
   it("answers to write to us when he has no payment to write a letter about", async () => {
-    const stand = await createOrderStand(ids);
+    const stand = await createOrderStandWithoutPassword(ids);
     const { buyer, clock, onSale } = stand;
 
     await createPaidSubscription(buyer.id, onSale, {
@@ -149,7 +149,7 @@ describe("a start for an athlete without a password who can be sold to", () => {
   it.each(CAN_BE_SOLD)(
     "gives him a page when his subscription %s",
     async (_name, form, subscription) => {
-      const stand = await createOrderStand(ids);
+      const stand = await createOrderStandWithoutPassword(ids);
 
       await createRenewingSubscription(stand, { form, subscription });
 

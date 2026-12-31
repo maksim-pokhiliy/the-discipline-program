@@ -10,6 +10,7 @@ import {
   type ClosedFacts,
   type EndsSoonFacts,
   type LastDayFacts,
+  type NoPasswordFacts,
   type PaidFacts,
   type ProgramClosedFacts,
 } from "./owed-email-facts";
@@ -24,7 +25,8 @@ export type BillingEmailEvent =
   | { kind: "CLOSED"; graceEndsAt: Date; facts: ClosedFacts }
   | { kind: "CANCELED"; periodEnd: Date; facts: CanceledFacts }
   | { kind: "ENDS_SOON"; periodEnd: Date; facts: EndsSoonFacts }
-  | { kind: "PROGRAM_CLOSED"; periodEnd: Date; facts: ProgramClosedFacts };
+  | { kind: "PROGRAM_CLOSED"; periodEnd: Date; facts: ProgramClosedFacts }
+  | { kind: "NO_PASSWORD"; periodEnd: Date; facts: NoPasswordFacts };
 
 type WithoutFacts<Owed> = Owed extends BillingEmailEvent ? Omit<Owed, "facts"> : never;
 
@@ -49,6 +51,8 @@ export const eventKeyOf = (
       return `ends-soon:${subscriptionId}:${event.periodEnd.toISOString()}`;
     case "PROGRAM_CLOSED":
       return `program-closed:${subscriptionId}:${event.periodEnd.toISOString()}`;
+    case "NO_PASSWORD":
+      throw new Error("The key of a NO_PASSWORD letter is not implemented");
   }
 };
 
@@ -76,6 +80,8 @@ const lapseOf = (event: BillingEmailEvent, now: Date): Date => {
 
       return accessEndsAt > lapsesAt ? accessEndsAt : lapsesAt;
     }
+    case "NO_PASSWORD":
+      throw new Error("The lapse of a NO_PASSWORD letter is not implemented");
   }
 };
 

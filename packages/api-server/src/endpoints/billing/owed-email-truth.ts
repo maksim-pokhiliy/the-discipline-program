@@ -96,6 +96,8 @@ const isStillTrue = (
         isEndStillAsTold(facts, state, now) &&
         eventKey === eventKeyOf(subscription.id, { kind, periodEnd })
       );
+    case "NO_PASSWORD":
+      throw new Error("The truth of a NO_PASSWORD letter is not implemented");
   }
 };
 

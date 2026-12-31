@@ -17,9 +17,17 @@ import {
 } from "@repo/contracts/iam/auth";
 import { LoginForm, Logo } from "@repo/ui";
 
+import { type SignInFrameProps } from "@app/lib/components";
+import { type PageWords } from "@app/lib/words/words.types";
+
 const PLATFORM_ALLOWED_ROLES = [UserRole.ATHLETE, UserRole.COACH, UserRole.HEAD_COACH] as const;
 
-export const PlatformLoginPage = () => {
+type PlatformLoginPageProps = Pick<SignInFrameProps, "language" | "languages"> & {
+  words: Pick<PageWords, "frame" | "fields" | "login">;
+  callbackUrl: string | null;
+};
+
+export const PlatformLoginPage = (_props: PlatformLoginPageProps) => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = validateCallbackUrl(searchParams.get("callbackUrl"), {

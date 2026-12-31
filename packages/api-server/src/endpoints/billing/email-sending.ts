@@ -80,6 +80,8 @@ const wordingOf = ({ kind, facts }: LetterContent): SubscriptionWording => {
       return endsSoonWording(facts);
     case "PROGRAM_CLOSED":
       return programClosedWording(facts);
+    case "NO_PASSWORD":
+      throw new Error("The wording of a NO_PASSWORD letter is not implemented");
   }
 };
 

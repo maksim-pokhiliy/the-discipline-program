@@ -11,9 +11,16 @@ import { toast } from "sonner";
 import { type RequestPasswordResetRequest } from "@repo/contracts/iam/password-reset";
 import { Logo } from "@repo/ui";
 
+import { type SignInFrameProps } from "@app/lib/components";
+import { type PageWords } from "@app/lib/words/words.types";
+
 import { ForgotPasswordForm } from "../../components";
 
-export const ForgotPasswordView = () => {
+type ForgotPasswordViewProps = Pick<SignInFrameProps, "language" | "languages"> & {
+  words: Pick<PageWords, "frame" | "fields" | "forgotPassword">;
+};
+
+export const ForgotPasswordView = (_props: ForgotPasswordViewProps) => {
   const [isSubmitted, setIsSubmitted] = useState(false);
 
   const requestMutation = useMutation({

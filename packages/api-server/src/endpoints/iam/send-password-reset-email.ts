@@ -9,6 +9,7 @@ type SendPasswordResetEmailInput = {
   recipientName: string | null;
   plainToken: string;
   expiresInHours: number;
+  language?: string;
 };
 
 export const sendPasswordResetEmail = async (input: SendPasswordResetEmailInput): Promise<void> => {

@@ -10,9 +10,23 @@ import { useForm } from "react-hook-form";
 
 import { type LoginFormData, loginFormSchema } from "@repo/contracts/iam/auth";
 
+export type LoginFormWords = {
+  email: string;
+  password: string;
+  showPassword: string;
+  hidePassword: string;
+  submit: string;
+  submitting: string;
+  emailInvalid: string;
+  passwordTooShort: string;
+  passwordTooLong: string;
+};
+
 export type LoginFormProps = {
   onSubmit: (data: LoginFormData) => void;
   isLoading?: boolean;
+  words?: LoginFormWords;
+  noValidate?: boolean;
 };
 
 export const LoginForm = ({ onSubmit, isLoading = false }: LoginFormProps) => {

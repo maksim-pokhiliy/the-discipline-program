@@ -8,11 +8,15 @@ import Link from "next/link";
 
 import { Logo } from "@repo/ui";
 
+import { type SignInFrameProps } from "@app/lib/components";
+import { type PageWords } from "@app/lib/words/words.types";
+
 import { SendLetterButton } from "../../components";
 import { InviteInvalidView } from "../invite-invalid-view";
 
-type LetterAgainViewProps = {
+type LetterAgainViewProps = Pick<SignInFrameProps, "language" | "languages"> & {
   token: string;
+  words: Pick<PageWords, "frame" | "letterAgain" | "inviteInvalid">;
 };
 
 const DEAD_LINK_WORDS = {
@@ -27,11 +31,11 @@ const SENT_WORDS = {
   text: "Open the link in it to set your password. If the letter does not come, look in your spam folder.",
 };
 
-export const LetterAgainView = ({ token }: LetterAgainViewProps) => {
+export const LetterAgainView = ({ token, language, languages, words }: LetterAgainViewProps) => {
   const [answer, setAnswer] = useState<"SENT" | "GONE" | null>(null);
 
   if (answer === "GONE") {
-    return <InviteInvalidView />;
+    return <InviteInvalidView language={language} languages={languages} words={words} />;
   }
 
   const isSent = answer === "SENT";

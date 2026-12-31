@@ -19,6 +19,7 @@ const FOOTER_TEXT = "The Discipline Program · This is an automated message.";
 
 type EmailLayoutProps = {
   preview: string;
+  language?: string | undefined;
   children: ReactNode;
 };
 

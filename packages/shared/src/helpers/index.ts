@@ -7,3 +7,4 @@ export * from "./locale";
 export * from "./math";
 export * from "./money";
 export * from "./slugify";
+export * from "./words";

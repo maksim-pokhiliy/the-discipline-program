@@ -11,7 +11,7 @@ import {
   cleanupOrderFixtures,
   createInvitingCoach,
   createLink,
-  createOrderStand,
+  createOrderStandWithoutPassword,
   deleteAccount,
   listLinksOf,
   listLiveLinksOf,
@@ -42,7 +42,7 @@ afterEach(async () => {
 type Bought = { stand: OrderStand; buyer: User; paid: InvoicedPurchase };
 
 const buyLongBefore = async (): Promise<Bought> => {
-  const stand = await createOrderStand(ids);
+  const stand = await createOrderStandWithoutPassword(ids);
   const paid = await buyAsAthlete(stand);
 
   stand.clock.advance(4 * MS_PER_DAY);
@@ -146,7 +146,7 @@ const REFUSED: [name: string, spoil: (bought: Bought) => Promise<string>][] = [
   [
     "an account that never paid",
     async () => {
-      const { buyer } = await createOrderStand(ids);
+      const { buyer } = await createOrderStandWithoutPassword(ids);
 
       return createCoachLink(buyer.id);
     },

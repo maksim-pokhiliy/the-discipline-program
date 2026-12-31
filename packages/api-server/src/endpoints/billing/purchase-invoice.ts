@@ -56,7 +56,7 @@ const READING_BY_STATUS: Record<PurchaseStatus, InvoiceReading> = {
 export const platformUrl = (path: string): string =>
   new URL(path, baseEnv.NEXT_PUBLIC_PLATFORM_URL).toString();
 
-export const athleteProfileUrl = (): string => platformUrl(PROFILE_PATH);
+export const athleteProfileUrl = (_language?: string): string => platformUrl(PROFILE_PATH);
 
 const toPaymentInput = (purchase: InvoiceSubject): Omit<ChargeStoredCardInput, "cardToken"> => {
   const { periodCount, periodUnit, productTitle } = purchase;

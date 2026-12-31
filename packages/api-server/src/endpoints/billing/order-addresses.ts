@@ -24,7 +24,8 @@ export const returnUrlOf = (secret: string): string => {
   return url.toString();
 };
 
-export const signInUrlOf = (orderId: string): string => platformUrl(`/athlete/checkout/${orderId}`);
+export const signInUrlOf = (orderId: string, _locale: string): string =>
+  platformUrl(`/athlete/checkout/${orderId}`);
 
 export const athleteHomeUrl = (): string => platformUrl(ATHLETE_HOME_PATH);
 
@@ -34,6 +35,10 @@ const siteDialogUrl = (params: Record<string, string>): string => {
   url.search = new URLSearchParams(params).toString();
 
   return url.toString();
+};
+
+export const programsUrlOf = (_language: string): string => {
+  throw new Error("programsUrlOf is not implemented");
 };
 
 export const unknownLinkUrl = (): string =>

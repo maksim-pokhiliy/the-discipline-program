@@ -5,11 +5,15 @@ import { alpha } from "@mui/material/styles";
 
 import { Logo } from "@repo/ui";
 
+import { type SignInFrameProps } from "@app/lib/components";
+import { type PageWords } from "@app/lib/words/words.types";
+
 import { ResetPasswordForm } from "../../components";
 
-type ResetPasswordViewProps = {
+type ResetPasswordViewProps = Pick<SignInFrameProps, "language" | "languages"> & {
   token: string;
   email: string;
+  words: Pick<PageWords, "frame" | "fields" | "newPassword" | "resetPassword">;
 };
 
 export const ResetPasswordView = ({ token, email }: ResetPasswordViewProps) => {
