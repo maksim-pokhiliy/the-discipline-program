@@ -136,7 +136,7 @@ const sendLetterAgain = async (
   try {
     await prisma.$transaction(async (tx) => {
       await lockAthletePurchases(tx, userId, START_LOCK_WAIT_MS);
-      await oweLetterAgainInTx(tx, purchaseId, now);
+      await oweLetterAgainInTx(tx, purchaseId, now, { isForStart: true });
     }, TX_BUDGET_DEFAULT);
   } catch (error) {
     if (!(error instanceof TooManyRequestsError)) {

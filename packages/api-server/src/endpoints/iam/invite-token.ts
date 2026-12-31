@@ -16,6 +16,7 @@ import { generatePlainToken, hashPlainToken } from "./plain-token";
 const MS_PER_HOUR = 3_600_000;
 const LIMIT_WINDOW_MS = 24 * MS_PER_HOUR;
 const MAX_LINKS_PER_WINDOW = 3;
+const MAX_LINKS_BEFORE_START = 2;
 const GENERIC_GONE_MESSAGE = "This invite link is no longer valid";
 
 type IssueInviteTokenInput = {
@@ -25,6 +26,8 @@ type IssueInviteTokenInput = {
   plainToken?: string;
   now?: Date;
 };
+
+type IssueWithinLimitInput = IssueInviteTokenInput & { isForStart?: boolean };
 
 type IssueInviteTokenResult = {
   plainToken: string;
@@ -103,7 +106,7 @@ const issueInTx = async (
 
 const issueWithinLimitInTx = async (
   tx: TxClient,
-  input: IssueInviteTokenInput,
+  { isForStart = false, ...input }: IssueWithinLimitInput,
 ): Promise<IssueInviteTokenResult> => {
   await lockAccountLinks(tx, input.userId);
 
@@ -115,7 +118,7 @@ const issueWithinLimitInTx = async (
     },
   });
 
-  if (recentLinkCount >= MAX_LINKS_PER_WINDOW) {
+  if (recentLinkCount >= (isForStart ? MAX_LINKS_BEFORE_START : MAX_LINKS_PER_WINDOW)) {
     throw new TooManyRequestsError("Too many resends in 24 hours");
   }
 
