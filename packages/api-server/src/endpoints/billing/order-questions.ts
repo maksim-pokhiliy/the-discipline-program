@@ -232,5 +232,13 @@ export const askOpenOrders = async (deps: SettlementDeps): Promise<ListResult> =
     reportFailure(failed, deps.now(), isOutageTold);
   }
 
+  if (stoppedBy === "LIMIT" || stoppedBy === "TIME") {
+    reportBillingProblem(
+      "billing.run.orders_left",
+      {},
+      new InternalServerError("The billing run left orders without a question"),
+    );
+  }
+
   return result;
 };
