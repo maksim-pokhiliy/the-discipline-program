@@ -4,6 +4,7 @@ import {
   type ConsumePasswordResetResponse,
   type PasswordResetInfo,
 } from "@repo/contracts/iam/password-reset";
+import { letterLanguageOf } from "@repo/email";
 import { GoneError } from "@repo/errors";
 import { logger } from "@repo/shared";
 
@@ -13,6 +14,7 @@ import { type TxClient } from "../../db/tx";
 import { iamAuthService } from "./auth-service";
 import { lockAccountLinks } from "./invite-token";
 import { generatePlainToken, hashPlainToken } from "./plain-token";
+import { recipientNameOf } from "./recipient-name";
 import { sendPasswordResetEmail } from "./send-password-reset-email";
 
 const MS_PER_HOUR = 3_600_000;
@@ -67,7 +69,7 @@ const issueInTx = async (
 };
 
 export const iamPasswordResetApi = {
-  request: async (email: string, _askedLanguage?: string): Promise<void> => {
+  request: async (email: string, askedLanguage?: string): Promise<void> => {
     const normalizedEmail = email.toLowerCase().trim();
 
     const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
@@ -91,12 +93,15 @@ export const iamPasswordResetApi = {
         return;
       }
 
+      const { recipient, plainToken } = issued;
+
       await sendPasswordResetEmail({
-        userId: issued.recipient.id,
-        recipientEmail: issued.recipient.email,
-        recipientName: issued.recipient.name,
-        plainToken: issued.plainToken,
+        userId: recipient.id,
+        recipientEmail: recipient.email,
+        recipientName: recipientNameOf(recipient),
+        plainToken,
         expiresInHours: RESET_TOKEN_TTL_HOURS,
+        language: letterLanguageOf(recipient.locale ?? askedLanguage),
       });
     } catch (error) {
       const reason = error instanceof Error ? error.message : "unknown error";

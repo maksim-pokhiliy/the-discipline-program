@@ -13,7 +13,9 @@ type SendPasswordResetEmailInput = {
 };
 
 export const sendPasswordResetEmail = async (input: SendPasswordResetEmailInput): Promise<void> => {
-  const resetUrl = `${baseEnv.NEXT_PUBLIC_PLATFORM_URL}/reset-password/${input.plainToken}`;
+  const { language } = input;
+  const query = language === undefined ? "" : `?lang=${encodeURIComponent(language)}`;
+  const resetUrl = `${baseEnv.NEXT_PUBLIC_PLATFORM_URL}/reset-password/${input.plainToken}${query}`;
 
   await sendTransactionalEmail({
     template: passwordResetEmail,
@@ -21,6 +23,7 @@ export const sendPasswordResetEmail = async (input: SendPasswordResetEmailInput)
       resetUrl,
       recipientName: input.recipientName,
       expiresInHours: input.expiresInHours,
+      ...(language === undefined ? {} : { language }),
     },
     to: { email: input.recipientEmail },
     required: true,
