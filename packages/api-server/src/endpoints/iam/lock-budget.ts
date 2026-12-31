@@ -39,10 +39,7 @@ export const startLockBudget = (tx: Pick<TxClient, "$executeRaw">, totalMs: numb
       await tx.$executeRaw`
         SELECT set_config(
           'statement_timeout',
-          COALESCE(
-            NULLIF(current_setting('lock_budget.statement_timeout_before', true), ''),
-            current_setting('statement_timeout')
-          ),
+          current_setting('lock_budget.statement_timeout_before'),
           true
         )
       `;
