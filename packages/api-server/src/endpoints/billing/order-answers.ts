@@ -96,22 +96,29 @@ const programOf = ({ product: { id, slug, title } }: AnsweredOrder): Received["p
   title,
 });
 
-const isAddedToPeriod = async (purchase: Purchase): Promise<boolean> => {
-  const payment = await findPaymentOf(prisma, purchase);
-
-  return payment?.periodStart?.getTime() !== payment?.paidAt?.getTime();
-};
-
-const readAccess = async (
-  order: AnsweredOrder,
+const readBoughtAccess = async (
+  { autoRenew }: AnsweredOrder,
   purchase: Purchase,
   now: Date,
 ): Promise<Received["access"]> => {
-  if (!isOfHolder(order) && (await isAddedToPeriod(purchase))) {
+  const payment = await findPaymentOf(prisma, purchase);
+
+  if (payment === null || payment.periodStart === null || payment.periodEnd === null) {
     return null;
   }
 
-  const { userId, productId } = purchase;
+  const { periodStart, periodEnd: endsAt, paidAt } = payment;
+  const isAddedToPeriod = periodStart.getTime() !== paidAt?.getTime();
+
+  return isAddedToPeriod
+    ? null
+    : { endsAt, nextChargeAt: autoRenew && endsAt > now ? endsAt : null };
+};
+
+const readHeldAccess = async (
+  { userId, productId }: Purchase,
+  now: Date,
+): Promise<Received["access"]> => {
   const subscription = await prisma.subscription.findUnique({
     where: { userId_productId: { userId, productId } },
   });
@@ -135,7 +142,9 @@ const toReceived = async (
   program: programOf(order),
   amountCents: purchase.amountCents,
   currency: CURRENCY_MAP[purchase.currency],
-  access: await readAccess(order, purchase, now),
+  access: isOfHolder(order)
+    ? await readHeldAccess(purchase, now)
+    : await readBoughtAccess(order, purchase, now),
   account: (await hasNoPassword(prisma, purchase.userId))
     ? { hasPassword: false, email: purchase.user.email }
     : { hasPassword: true },
