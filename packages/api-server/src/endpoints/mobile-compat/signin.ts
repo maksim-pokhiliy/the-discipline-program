@@ -26,7 +26,6 @@ export const createSigninApi = (): SigninApi => ({
     const user = await prisma.user.findUnique({
       where: { id: validated.id },
       select: {
-        tokenVersion: true,
         legacyIdentity: {
           select: {
             legacyUserId: true,
@@ -63,7 +62,7 @@ export const createSigninApi = (): SigninApi => ({
     const accessToken = await signMobileShimToken({
       sub: validated.id,
       legacyUserId: identity.legacyUserId,
-      tokenVersion: user.tokenVersion,
+      tokenVersion: validated.tokenVersion,
     });
 
     return {
