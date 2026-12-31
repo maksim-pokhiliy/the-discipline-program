@@ -6,6 +6,7 @@ export type PaidNoticeFacts = NoticeFacts & {
   accessEndsAt: Date;
   nextChargeAt: Date | null;
   isCanceled: boolean;
+  isPasswordMissing?: boolean;
 };
 
 export type ChargeFailedNoticeFacts = NoticeFacts & {

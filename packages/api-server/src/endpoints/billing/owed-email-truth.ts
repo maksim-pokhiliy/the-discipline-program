@@ -27,12 +27,13 @@ export type ClaimedEmail = Prisma.BillingEmailGetPayload<{ include: typeof claim
 export type PasswordLink = NonNullable<SubscriptionNotice["passwordLink"]>;
 
 export type LetterLink =
-  | { kind: "NONE" }
+  | { kind: "NONE"; isPasswordMissing: boolean }
   | { kind: "DEAD" }
   | { kind: "LIVE"; passwordLink: PasswordLink };
 
 export type LetterContent =
-  | OwedContent
+  | Exclude<OwedContent, { kind: "ACTIVE" }>
+  | { kind: "ACTIVE"; facts: PaidNoticeFacts }
   | { kind: "NEWCOMER"; facts: NewcomerNoticeFacts; passwordLink: PasswordLink };
 
 type EmailVerdict =
@@ -134,14 +135,21 @@ const contentNow = (
   email: ClaimedEmail,
   link: LetterLink,
   now: Date,
-): LetterContent =>
-  content.kind === "ACTIVE" && link.kind === "LIVE"
+): LetterContent => {
+  if (content.kind !== "ACTIVE" || link.kind === "DEAD") {
+    return content;
+  }
+
+  const { facts } = content;
+
+  return link.kind === "LIVE"
     ? {
         kind: "NEWCOMER",
-        facts: newcomerFactsOf(content.facts, email, now),
+        facts: newcomerFactsOf(facts, email, now),
         passwordLink: link.passwordLink,
       }
-    : content;
+    : { kind: "ACTIVE", facts: { ...facts, isPasswordMissing: link.isPasswordMissing } };
+};
 
 export const judgeEmail = (
   email: ClaimedEmail,

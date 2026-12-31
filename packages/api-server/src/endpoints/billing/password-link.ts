@@ -167,14 +167,16 @@ const lookUpLink = async (email: ClaimedEmail, now: Date): Promise<LetterLink> =
   } = email;
 
   if (kind !== "ACTIVE") {
-    return { kind: "NONE" };
+    return { kind: "NONE", isPasswordMissing: false };
   }
 
   const { purchaseId, isAgain } = readLetterName(eventKey);
   const passwordLink = await findLiveLink(email, now);
 
   if (passwordLink === null) {
-    return { kind: isAgain && !(await hasNoPassword(prisma, userId)) ? "DEAD" : "NONE" };
+    const isPasswordMissing = await hasNoPassword(prisma, userId);
+
+    return isAgain && !isPasswordMissing ? { kind: "DEAD" } : { kind: "NONE", isPasswordMissing };
   }
 
   return (await isPaymentReturned(purchaseId)) ? { kind: "DEAD" } : { kind: "LIVE", passwordLink };

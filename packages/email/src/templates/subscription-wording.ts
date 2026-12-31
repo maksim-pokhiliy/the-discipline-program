@@ -82,24 +82,24 @@ const newcomerAccessOf = (facts: NewcomerNoticeFacts, set: LetterSet): string =>
   return facts.isInGrace ? accessUntilOf(facts, set) : activeAccessOf(facts, set);
 };
 
-const passwordDeadlineOf = (facts: NewcomerNoticeFacts, set: LetterSet): string[] => {
-  const { nextChargeAt, isCanceled, isInGrace, isAccessOver } = facts;
-
-  if (nextChargeAt === null || isCanceled || isInGrace || isAccessOver) {
-    return [];
-  }
-
-  return [
-    fillWords(set.texts.lines.noPasswordNoRenewal, { date: formatKyivDay(nextChargeAt, set) }),
-  ];
-};
+const passwordDeadlineOf = (
+  { nextChargeAt, isCanceled }: Pick<PaidNoticeFacts, "nextChargeAt" | "isCanceled">,
+  set: LetterSet,
+): string[] =>
+  nextChargeAt === null || isCanceled
+    ? []
+    : [fillWords(set.texts.lines.noPasswordNoRenewal, { date: formatKyivDay(nextChargeAt, set) })];
 
 export const activeWording = (facts: PaidNoticeFacts, language?: string): SubscriptionWording => {
   const set = letterSetOf(language);
 
   return {
     subject: fillWords(set.texts.subjects.paid, { program: facts.productTitle }),
-    paragraphs: [paymentReceivedOf(facts, set), activeAccessOf(facts, set)],
+    paragraphs: [
+      paymentReceivedOf(facts, set),
+      activeAccessOf(facts, set),
+      ...(facts.isPasswordMissing ? passwordDeadlineOf(facts, set) : []),
+    ],
   };
 };
 
@@ -115,7 +115,7 @@ export const newcomerWording = (
       paymentReceivedOf(facts, set),
       newcomerAccessOf(facts, set),
       set.texts.lines.setPassword,
-      ...passwordDeadlineOf(facts, set),
+      ...(facts.isInGrace || facts.isAccessOver ? [] : passwordDeadlineOf(facts, set)),
     ],
   };
 };
