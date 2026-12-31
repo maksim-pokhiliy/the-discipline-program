@@ -10,6 +10,8 @@ import { type LoginFormData, loginFormSchema } from "@repo/contracts/iam/auth";
 
 import { PasswordEye } from "./password-eye";
 
+export { PasswordEye, type PasswordEyeProps } from "./password-eye";
+
 export type LoginFormWords = {
   email: string;
   password: string;

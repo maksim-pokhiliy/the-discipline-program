@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 
-import Visibility from "@mui/icons-material/Visibility";
-import VisibilityOff from "@mui/icons-material/VisibilityOff";
-import { IconButton, InputAdornment, TextField } from "@mui/material";
+import { TextField } from "@mui/material";
 import { type UseFormRegisterReturn } from "react-hook-form";
+
+import { PasswordEye } from "@repo/ui";
 
 import type { PageWords } from "../words/words.types";
 
@@ -41,17 +41,12 @@ export const NewPasswordField = ({
       slotProps={{
         input: {
           endAdornment: (
-            <InputAdornment position="end">
-              <IconButton
-                size="large"
-                onClick={() => setIsShown((prev) => !prev)}
-                edge="end"
-                disabled={isDisabled}
-                aria-label={isShown ? words.hidePassword : words.showPassword}
-              >
-                {isShown ? <VisibilityOff /> : <Visibility />}
-              </IconButton>
-            </InputAdornment>
+            <PasswordEye
+              isOpen={isShown}
+              label={isShown ? words.hidePassword : words.showPassword}
+              isDisabled={isDisabled}
+              onToggle={() => setIsShown((prev) => !prev)}
+            />
           ),
         },
       }}
