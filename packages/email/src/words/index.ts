@@ -1,9 +1,12 @@
-import { type LetterSet } from "./en";
+import { en, type LetterSet } from "./en";
+import { LETTER_SETS } from "./sets";
 
-export const letterLanguageOf = (_language: string | null | undefined): string => {
-  throw new Error("letterLanguageOf is not implemented");
-};
+const FALLBACK_LANGUAGE = "en";
 
-export const letterSetOf = (_language: string | null | undefined): LetterSet => {
-  throw new Error("letterSetOf is not implemented");
-};
+export const letterLanguageOf = (language: string | null | undefined): string =>
+  typeof language === "string" && Object.hasOwn(LETTER_SETS, language)
+    ? language
+    : FALLBACK_LANGUAGE;
+
+export const letterSetOf = (language: string | null | undefined): LetterSet =>
+  LETTER_SETS[letterLanguageOf(language)] ?? en;
