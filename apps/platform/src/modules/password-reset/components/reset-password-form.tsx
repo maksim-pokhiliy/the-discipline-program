@@ -99,7 +99,7 @@ export const ResetPasswordForm = ({ token, email, words, tag }: ResetPasswordFor
   });
 
   return (
-    <Stack component="form" onSubmit={handleSubmit(updatePassword)} spacing={3}>
+    <Stack component="form" method="post" onSubmit={handleSubmit(updatePassword)} spacing={3}>
       <TextField label={fields.email} value={email} fullWidth disabled type="email" />
 
       <NewPasswordFields

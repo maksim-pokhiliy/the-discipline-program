@@ -36,7 +36,7 @@ export const ForgotPasswordForm = ({
   });
 
   return (
-    <Stack component="form" onSubmit={handleSubmit(onSubmit)} noValidate spacing={3}>
+    <Stack component="form" method="post" onSubmit={handleSubmit(onSubmit)} noValidate spacing={3}>
       <TextField
         label={fields.email}
         type="email"

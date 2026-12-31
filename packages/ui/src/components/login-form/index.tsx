@@ -75,7 +75,13 @@ export const LoginForm = ({
   );
 
   return (
-    <Stack component="form" onSubmit={handleSubmit(onSubmit)} noValidate={noValidate} spacing={3}>
+    <Stack
+      component="form"
+      method="post"
+      onSubmit={handleSubmit(onSubmit)}
+      noValidate={noValidate}
+      spacing={3}
+    >
       <TextField
         label={labels.email}
         type="email"

@@ -122,6 +122,7 @@ export const SetPasswordForm = ({ token, email, words, tag }: SetPasswordFormPro
   return (
     <Stack
       component="form"
+      method="post"
       onSubmit={handleSubmit(({ password }) => setPassword(password, timezone))}
       spacing={3}
     >
