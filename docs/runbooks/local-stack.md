@@ -578,7 +578,7 @@ order /email '{"secret":"'"$SECRET"'","email":"right@example.com"}'
 ```
 
 `FIXED` with the new address. The letter comes there with a new link, and the link of the first letter
-opens "This link no longer works".
+opens "Invite no longer valid".
 
 **5. The letter again.**
 
