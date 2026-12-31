@@ -43,6 +43,7 @@ cross-initiative architecture calls go to `docs/adr/` (ADR-0044 is this initiati
 | D-31 | The athlete's own repeat, the emails around a charge, the notice of a closed program            | RATIFIED |
 | D-32 | What the iOS app shows when the coach pauses or removes an athlete who pays by subscription     | RATIFIED |
 | D-33 | The site sells, in the program's dialog; the account appears after the payment                  | RATIFIED |
+| D-34 | An account without a password by the end of the paid period is not charged again                | RATIFIED |
 
 ---
 
@@ -355,3 +356,12 @@ cross-initiative architecture calls go to `docs/adr/` (ADR-0044 is this initiati
 - **Rationale.** The cards, the texts and the direct links to a program are on the site. A separate host would be a fourth app that cannot see the platform's sign-in, and it adds no safety, since the card is typed on monobank's page. The platform's part is six thin routes, so moving later is cheap.
 - **Consequences.** What is "already paid" inside a bundle (D-27) has no screen before the payment; there are no bundles before 3.1, which decides it (SB-179). A free program is not sold to a stranger until then (SB-180).
 - **Links.** D-5, D-7, D-11, D-12, D-13, D-27; `design-2.2-purchase.md`; plan 0.4f2, 2.1, 2.2, 2.3.
+
+### D-34 — An account without a password by the end of the paid period is not charged again
+
+- **Status:** RATIFIED (owner 2026-12-31, the decision card of 2.1a, SB-183: «Остановить»).
+- **Fork.** (a) Stop the renewal of an account that still has no password when its paid period ends. (b) Go on charging, since "Forgot password" lets him in.
+- **Decision.** (a), by the example of the card: he bought on 1 January for 1000 UAH, there is no password by 29 January, so there is no second charge and a letter is sent.
+- **Rationale.** Since D-33 an account appears after the payment and gets its password from a letter. Whoever never opened that letter never opened the program, and a second charge for it ends in a refund.
+- **Consequences.** The renewal stops for good and the stored card is dropped; coming back is a new purchase. The letter after the purchase says that without a password the subscription will not renew. The rule holds for every subscription that renews by itself, however the account appeared (the planner's reading, 2.1b).
+- **Links.** D-3, D-29, D-33; SB-183; plan 2.1b.
