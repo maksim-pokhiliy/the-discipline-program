@@ -1,5 +1,10 @@
-import { notImplemented } from "../../utils";
+import crypto from "node:crypto";
 
-export const generatePlainToken = (): string => notImplemented("generatePlainToken");
+import { sha256Hex } from "../../utils";
 
-export const hashPlainToken = (_plainToken: string): string => notImplemented("hashPlainToken");
+const TOKEN_BYTES = 32;
+
+export const generatePlainToken = (): string =>
+  crypto.randomBytes(TOKEN_BYTES).toString("base64url");
+
+export const hashPlainToken = (plainToken: string): string => sha256Hex(plainToken);

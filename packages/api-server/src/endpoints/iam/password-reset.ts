@@ -1,5 +1,3 @@
-import crypto from "node:crypto";
-
 import { type PasswordResetToken } from "@prisma/client";
 
 import {
@@ -11,22 +9,17 @@ import { logger } from "@repo/shared";
 
 import { prisma } from "../../db/client";
 import { type TxClient } from "../../db/tx";
-import { sha256Hex } from "../../utils";
 
 import { iamAuthService } from "./auth-service";
+import { lockAccountLinks } from "./invite-token";
+import { generatePlainToken, hashPlainToken } from "./plain-token";
 import { sendPasswordResetEmail } from "./send-password-reset-email";
 
-const RESET_TOKEN_BYTES = 32;
 const MS_PER_HOUR = 3_600_000;
 const RESET_TOKEN_TTL_HOURS = 1;
 const GENERIC_GONE_MESSAGE = "This password reset link is no longer valid";
 
 type InvalidationReason = "NOT_FOUND" | "CONSUMED" | "EXPIRED" | "DELETED_USER";
-
-const hashToken = (plainToken: string): string => sha256Hex(plainToken);
-
-const generatePlainToken = (): string =>
-  crypto.randomBytes(RESET_TOKEN_BYTES).toString("base64url");
 
 const checkTokenValidity = (
   row: PasswordResetToken | null,
@@ -58,7 +51,7 @@ const issueInTx = async (
   userId: string,
 ): Promise<{ plainToken: string; expiresAt: Date }> => {
   const plainToken = generatePlainToken();
-  const tokenHash = hashToken(plainToken);
+  const tokenHash = hashPlainToken(plainToken);
   const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_HOURS * MS_PER_HOUR);
 
   await tx.passwordResetToken.updateMany({
@@ -84,13 +77,25 @@ export const iamPasswordResetApi = {
     }
 
     try {
-      const { plainToken } = await prisma.$transaction((tx) => issueInTx(tx, user.id));
+      const issued = await prisma.$transaction(async (tx) => {
+        await lockAccountLinks(tx, user.id);
+
+        const recipient = await tx.user.findUnique({
+          where: { id: user.id, email: normalizedEmail },
+        });
+
+        return recipient && { recipient, ...(await issueInTx(tx, recipient.id)) };
+      });
+
+      if (issued === null) {
+        return;
+      }
 
       await sendPasswordResetEmail({
-        userId: user.id,
-        recipientEmail: user.email,
-        recipientName: user.name,
-        plainToken,
+        userId: issued.recipient.id,
+        recipientEmail: issued.recipient.email,
+        recipientName: issued.recipient.name,
+        plainToken: issued.plainToken,
         expiresInHours: RESET_TOKEN_TTL_HOURS,
       });
     } catch (error) {
@@ -101,7 +106,7 @@ export const iamPasswordResetApi = {
   },
 
   validate: async (plainToken: string): Promise<PasswordResetInfo> => {
-    const tokenHash = hashToken(plainToken);
+    const tokenHash = hashPlainToken(plainToken);
 
     const row = await prisma.passwordResetToken.findUnique({ where: { tokenHash } });
 
@@ -124,7 +129,7 @@ export const iamPasswordResetApi = {
     plainToken: string,
     input: { password: string },
   ): Promise<ConsumePasswordResetResponse> => {
-    const tokenHash = hashToken(plainToken);
+    const tokenHash = hashPlainToken(plainToken);
     const passwordHash = await iamAuthService.hashPassword(input.password);
 
     return prisma.$transaction(async (tx) => {

@@ -1,26 +1,21 @@
 import { UserRole } from "@repo/contracts/iam/auth";
-import { BadRequestError, ConflictError, TooManyRequestsError } from "@repo/errors";
+import { BadRequestError, ConflictError } from "@repo/errors";
 
 import { resolveCoachId, verifyAthleteBelongsToCoach } from "../../../authz/guards";
 import { prisma } from "../../../db/client";
+import { type TxClient } from "../../../db/tx";
 import { ROLE_MAP } from "../../../mappers/iam";
 import { findOrThrow } from "../../../utils";
-import { iamInviteTokenApi } from "../../iam/invite-token";
+import { iamInviteTokenApi, lockAccountLinks } from "../../iam/invite-token";
 import { resolveInviteEmailConfig, sendInvitationEmail } from "../../iam/send-invitation-email";
 
 const MS_PER_HOUR = 3_600_000;
-const MAX_RESENDS_PER_DAY = 3;
 
-export const resend = async (
-  userId: string,
-  inviteeUserId: string,
-): Promise<{ expiresAt: Date }> => {
-  const coachId = await resolveCoachId(userId);
+type Invitee = { id: string; email: string; name: string | null };
 
-  await verifyAthleteBelongsToCoach(inviteeUserId, coachId);
-
-  const invitee = await findOrThrow(
-    prisma.user.findUnique({
+const readInvitee = async (tx: TxClient, inviteeUserId: string): Promise<Invitee> => {
+  const { role, password, ...invitee } = await findOrThrow(
+    tx.user.findUnique({
       where: { id: inviteeUserId, deletedAt: null },
       select: {
         id: true,
@@ -33,32 +28,38 @@ export const resend = async (
     "User",
   );
 
-  if (ROLE_MAP[invitee.role] !== UserRole.ATHLETE) {
+  if (ROLE_MAP[role] !== UserRole.ATHLETE) {
     throw new BadRequestError("User is not an athlete");
   }
 
-  if (invitee.password !== null) {
+  if (password !== null) {
     throw new ConflictError("User has already set a password — invite cannot be resent");
   }
 
-  resolveInviteEmailConfig();
+  return invitee;
+};
 
-  const { plainToken, expiresAt } = await prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`resend:${invitee.id}`}))`;
+export const resend = async (
+  userId: string,
+  inviteeUserId: string,
+): Promise<{ expiresAt: Date }> => {
+  const coachId = await resolveCoachId(userId);
 
-    const since = new Date(Date.now() - 24 * MS_PER_HOUR);
-    const recentTokenCount = await tx.userInviteToken.count({
-      where: { userId: invitee.id, createdAt: { gte: since } },
-    });
+  await verifyAthleteBelongsToCoach(inviteeUserId, coachId);
 
-    if (recentTokenCount >= MAX_RESENDS_PER_DAY) {
-      throw new TooManyRequestsError("Too many resends in 24 hours");
-    }
+  const { invitee, plainToken, expiresAt } = await prisma.$transaction(async (tx) => {
+    await lockAccountLinks(tx, inviteeUserId);
 
-    return iamInviteTokenApi.issueInTx(tx, {
-      userId: invitee.id,
+    const recipient = await readInvitee(tx, inviteeUserId);
+
+    resolveInviteEmailConfig();
+
+    const issued = await iamInviteTokenApi.issueWithinLimitInTx(tx, {
+      userId: recipient.id,
       createdByAdminId: userId,
     });
+
+    return { invitee: recipient, ...issued };
   });
 
   const expiresInHours = Math.max(1, Math.round((expiresAt.getTime() - Date.now()) / MS_PER_HOUR));
