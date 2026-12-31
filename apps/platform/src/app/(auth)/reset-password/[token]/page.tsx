@@ -1,4 +1,4 @@
-import { type Metadata } from "next";
+import type { Metadata } from "next";
 
 import { iamPasswordResetApi } from "@repo/api-server/iam";
 import { DEFAULT_LOCALE_CODE } from "@repo/contracts/common";

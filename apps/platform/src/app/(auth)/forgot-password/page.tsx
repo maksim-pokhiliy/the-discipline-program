@@ -1,4 +1,4 @@
-import { type Metadata } from "next";
+import type { Metadata } from "next";
 
 import { DEFAULT_LOCALE_CODE } from "@repo/contracts/common";
 
