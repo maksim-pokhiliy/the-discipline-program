@@ -15,7 +15,11 @@ import {
 } from "@repo/contracts/iam/invite-token";
 import { detectBrowserTimezone, fillWords } from "@repo/shared";
 
-import { type NewPasswordData, NewPasswordFields, newPasswordSchema } from "@app/lib/components";
+import {
+  type NewPasswordData,
+  NewPasswordFields,
+  newPasswordSchema,
+} from "@app/lib/components/new-password-fields";
 import type { PageWords } from "@app/lib/words/words.types";
 
 type SetPasswordFormProps = {

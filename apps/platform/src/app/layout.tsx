@@ -7,7 +7,8 @@ import { NextProvider } from "@repo/mui";
 import { fontVariables } from "@repo/mui/fonts";
 import { QueryProvider } from "@repo/query";
 
-import { DateLocalizationProvider, ToastRegion } from "@app/lib/components";
+import { DateLocalizationProvider } from "@app/lib/components/date-localization-provider";
+import { ToastRegion } from "@app/lib/components/toast-region";
 
 type RootLayoutProps = Readonly<{ children: React.ReactNode }>;
 
