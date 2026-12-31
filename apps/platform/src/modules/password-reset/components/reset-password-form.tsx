@@ -18,6 +18,7 @@ import {
   NewPasswordFields,
   newPasswordSchema,
 } from "@app/lib/components/new-password-fields";
+import { postWithTimeout } from "@app/lib/post-with-timeout";
 import type { PageLanguage, PageWords } from "@app/lib/words/words.types";
 
 type ResetPasswordFormProps = {
@@ -27,7 +28,6 @@ type ResetPasswordFormProps = {
   language: PageLanguage;
 };
 
-const CONSUME_TIMEOUT_MS = 10_000;
 const GONE = 410;
 
 const parseConsumeResponse = async (response: Response): Promise<ConsumePasswordResetResponse> => {
@@ -36,21 +36,8 @@ const parseConsumeResponse = async (response: Response): Promise<ConsumePassword
   return consumePasswordResetResponseSchema.parse(payload);
 };
 
-const consumeReset = async (token: string, password: string): Promise<Response> => {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), CONSUME_TIMEOUT_MS);
-
-  try {
-    return await fetch(`/api/auth/password-reset/${token}/consume`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password }),
-      signal: controller.signal,
-    });
-  } finally {
-    clearTimeout(timeoutId);
-  }
-};
+const consumeReset = (token: string, password: string): Promise<Response> =>
+  postWithTimeout(`/api/auth/password-reset/${token}/consume`, { password });
 
 const useResetPassword = ({ token, email, words, language }: ResetPasswordFormProps) => {
   const router = useRouter();

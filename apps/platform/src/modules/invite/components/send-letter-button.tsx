@@ -6,6 +6,7 @@ import { Button } from "@mui/material";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+import { postWithTimeout } from "@app/lib/post-with-timeout";
 import type { PageWords } from "@app/lib/words/words.types";
 
 type SendLetterButtonProps = {
@@ -15,23 +16,11 @@ type SendLetterButtonProps = {
   onGone: () => void;
 };
 
-const SEND_TIMEOUT_MS = 10_000;
 const GONE = 410;
 const TOO_MANY_REQUESTS = 429;
 
-const askForLetter = async (token: string): Promise<Response> => {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
-
-  try {
-    return await fetch(`/api/invite/${token}/letter`, {
-      method: "POST",
-      signal: controller.signal,
-    });
-  } finally {
-    clearTimeout(timeoutId);
-  }
-};
+const askForLetter = (token: string): Promise<Response> =>
+  postWithTimeout(`/api/invite/${token}/letter`);
 
 export const SendLetterButton = ({ token, words, onSent, onGone }: SendLetterButtonProps) => {
   const router = useRouter();

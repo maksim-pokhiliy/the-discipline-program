@@ -20,6 +20,7 @@ import {
   NewPasswordFields,
   newPasswordSchema,
 } from "@app/lib/components/new-password-fields";
+import { postWithTimeout } from "@app/lib/post-with-timeout";
 import type { PageLanguage, PageWords } from "@app/lib/words/words.types";
 
 type SetPasswordFormProps = {
@@ -29,7 +30,6 @@ type SetPasswordFormProps = {
   language: PageLanguage;
 };
 
-const CONSUME_TIMEOUT_MS = 10_000;
 const GONE = 410;
 
 const parseConsumeResponse = async (response: Response): Promise<ConsumeInviteResponse> => {
@@ -38,25 +38,15 @@ const parseConsumeResponse = async (response: Response): Promise<ConsumeInviteRe
   return consumeInviteResponseSchema.parse(payload);
 };
 
-const consumeInvite = async (
+const consumeInvite = (
   token: string,
   password: string,
   timezone: string | null,
-): Promise<Response> => {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), CONSUME_TIMEOUT_MS);
-
-  try {
-    return await fetch(`/api/invite/${token}/consume`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password, ...(timezone !== null && { timezone }) }),
-      signal: controller.signal,
-    });
-  } finally {
-    clearTimeout(timeoutId);
-  }
-};
+): Promise<Response> =>
+  postWithTimeout(`/api/invite/${token}/consume`, {
+    password,
+    ...(timezone !== null && { timezone }),
+  });
 
 const useSetPassword = ({ token, email, words, language }: SetPasswordFormProps) => {
   const router = useRouter();
