@@ -12,6 +12,7 @@ import type { PurchaseState } from "../../infrastructure/payment";
 import { findOrThrow } from "../../utils";
 
 import { reportBillingProblem, throwServerError } from "./billing-report";
+import { rememberBuyerLanguage } from "./buyer-language";
 import { moveEnrollmentsToRenewed } from "./enrollment-cover";
 import { type BecomePurchase, becomePurchaseInTx, reportBecamePurchase } from "./order-conversion";
 import { owePaid } from "./owed-email-events";
@@ -161,6 +162,10 @@ const recordFirstSight = async (
   });
 
   const isPeriodOver = bought !== null && bought.periodEnd <= now;
+
+  if (bought !== null && kind !== "RENEWAL") {
+    await rememberBuyerLanguage(tx, purchase);
+  }
 
   if (bought !== null) {
     await owePaid(tx, bought.subscription, purchase, isPeriodOver, now);
