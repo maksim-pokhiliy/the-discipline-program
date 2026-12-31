@@ -40,7 +40,11 @@ const unpaidOrdersWhere = (createdBefore: Date): Prisma.PurchaseOrderWhereInput 
     { stage: "SIGN_IN", purchase: { stage: "CLOSED", deliveredAt: null } },
     {
       stage: "SIGN_IN",
-      purchase: { stage: { in: ["CLAIMED", "UNCONFIRMED"] }, providerRef: null },
+      purchase: {
+        stage: { in: ["CLAIMED", "UNCONFIRMED"] },
+        providerRef: null,
+        createdAt: { lt: createdBefore },
+      },
     },
   ],
 });
