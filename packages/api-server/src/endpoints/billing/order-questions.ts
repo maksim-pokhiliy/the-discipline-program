@@ -48,9 +48,8 @@ const withoutEndWhere = (now: Date): OrderWhere => ({
 
 const listOrders = async (told: UnfinishedMessage[], now: Date): Promise<ListedOrder[]> => {
   const withoutEnd = withoutEndWhere(now);
-  const isTold = { id: { in: told.map(({ purchaseId }) => purchaseId) } };
   const groups: OrderWhere[] = [
-    { AND: [isTold, { OR: [OPEN_PAGE, withoutEnd] }] },
+    { stage: { not: "PAID" }, id: { in: told.map(({ purchaseId }) => purchaseId) } },
     { ...OPEN_PAGE, createdAt: { lte: before(now, PAGE_ASKED_AFTER_MS) } },
     withoutEnd,
   ];
@@ -149,11 +148,15 @@ const askOne = async (
   try {
     const order = await takeOrder(id, where, deps.now());
 
-    if (order === null || order.providerRef === null) {
+    if (order === null) {
       return "SKIPPED";
     }
 
-    return await askAbout(deps, { ...order, providerRef: order.providerRef }, told);
+    const providerRef = order.providerRef ?? findToldMessage(order, told)?.providerRef;
+
+    return providerRef === undefined
+      ? "SKIPPED"
+      : await askAbout(deps, { ...order, providerRef }, told);
   } catch (error) {
     warnNotAsked(id, error);
 

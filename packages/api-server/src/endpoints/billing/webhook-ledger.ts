@@ -269,7 +269,7 @@ export const readUnfinishedMessages = (userId: string): Promise<UnfinishedMessag
 export const readUnfinishedMessagesOfOrders = (): Promise<UnfinishedMessage[]> =>
   readUnfinishedWhere({
     purchaseId: null,
-    order: { stage: { in: ["OPEN", "UNCONFIRMED"] } },
+    order: { stage: { not: "PAID" } },
   });
 
 export const readUnfinishedMessagesAbout = (purchaseId: string): Promise<UnfinishedMessage[]> =>
