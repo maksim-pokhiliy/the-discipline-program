@@ -37,3 +37,47 @@ Stages before it: one research agent, one agent for design and plan, both fresh;
 - The first letter goes to an address nobody has proved, so a typo shows a stranger the program and the amount until the buyer repairs it. This follows from D-33.
 
 **What 2.2 owes** (the contract is in the README of billing): the site has to allow the platform in its content policy, call the start without automatic repeats, cut the secret out of the address bar and out of the analytics, and keep the session replay off on that page.
+
+## Built and reviewed, 2026-12-31
+
+- **What stands.** Branch `claude/project-thread-d2do0v`, verified at `9dabf5d2`. One migration, `20261231040827_storefront_billing_orders`: one table, one enum, nullable columns, and the issuer of an invitation link may be empty. No new variable. The contract and the tests from the prompt came before the code, and no code agent touched them.
+- **The first review** found no money lost, doubled or given twice. It found holes in privacy and in the repair of an address: the page after the payment read the subscription as it stands and not its own payment, so an old address of it told a stranger what the account did later; a name could carry invisible characters; a link of a repaired address could come alive again. All closed.
+- **The second review**, by agents that had not seen the first, found no defect in money, access or accounts. Its main finding: a signed-in buyer whose card was declined did not see "not paid" for an hour. Closed. The migration was rehearsed on 2,000 users and 20,000 messages, and yesterday's code runs on the migrated database.
+- **The planner's own check at `9dabf5d2`:** 6,681 api-server tests, 4,588 in the other projects, types, lint, boundaries, format, the builds of the admin, the site and the platform. Then the first part of the checklist below in a browser, item by item, with the local bank and mailbox.
+- **Not proved here:** monobank's own page. No request went to it. Whether its test mode takes `localhost` as the address to return to shows in item 10; production uses the site's address.
+
+**Ruled in the reviews, under his veto.**
+
+- The page after the payment tells what its own payment gave, and nothing that happened to the account later.
+- A name with control characters or without a letter or a digit is refused at the start.
+- A repair of the address kills every earlier link of the account. The page of a killed link does not offer a new letter.
+- Pressing "buy" again sends at most two letters in 24 hours, so a stranger cannot use up the letters of the owner; "send again" and the repair keep the third.
+- A signed-in buyer whose card was declined sees "not paid" at once, as a stranger does. A message of monobank about it changes nothing by itself: only an answer to our own question is believed.
+- The nightly cleanup spares the dead link of a buyer who has not set a password, so that "Send a new letter" still works for him after 30 days.
+
+**New texts, in English until 2.1b.** The first letter of a new buyer: "Your account has no password yet. Set it with the button below, and you can sign in.", the button "Set your password". The page of a dead link: "This link no longer works. It may have expired, or a newer letter has replaced it. We can send you a new letter with a link to set your password.", the button "Send a new letter"; after it "Check your inbox. A new letter is on its way. Open the link in it to set your password. If the letter does not come, look in your spam folder." Its errors: "This link cannot bring a new letter.", "Three letters were sent in the last 24 hours. Use the newest one, or try again later.", "Could not send the letter. Please try again."
+
+**What he has to know beside the four points above.**
+
+- A buyer types any name, and it stands in our reset and invitation letters ("Hi <name>,"). So whoever pays for a stranger's address can put his own words into one of our letters to that address. It costs him a payment each time. It is mended in 2.1b, where the greeting is rewritten, before the release (SB-185).
+- After the first renewal the buyer cannot repair a mistyped address by himself: the page says "write to us". That is 2.1c.
+- An email address with a domain in letters other than Latin is refused.
+- The buyer's page after the payment knows only the newest page of an order: an address from an earlier page answers "not found". 2.2 has to say that in words.
+- The release takes the platform and the admin together, after the migration; the site's address in the platform's variables has to be the `www` one. All of it is in `docs/DEPLOY.md`.
+
+## The handoff
+
+Pull request [#541](https://github.com/maksim-pokhiliy/the-discipline-program/pull/541), pushed at `9dabf5d2` on 2026-12-31, open and not merged. The checklist went to him the same day.
+
+His check is `step-2.1a-hand-check.md`; the merge waits for his word after it, and applies a migration to production only through the workflow he starts.
+
+- [ ] A new buyer pays: no account before the payment, one after it
+- [ ] The letter, the password, the program on his screen
+- [ ] A declined card: "not paid", then the order closes and leaves no account
+- [ ] A wrong address is repaired, the old link is dead
+- [ ] An address that belongs to somebody is not given away
+- [ ] Bought and set no password: a letter instead of a second payment, the dead link brings a new one
+- [ ] An address with an account goes through the sign-in to the payment
+- [ ] The bank said nothing: the page finds the payment by itself
+- [ ] A refund: "not paid", the access is over
+- [ ] Monobank's own page in its test mode
