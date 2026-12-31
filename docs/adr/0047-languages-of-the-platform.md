@@ -16,7 +16,7 @@ The owner decided (D-33) that the letters follow the language of the purchase, t
 The constraints:
 
 - The letters are rendered in `@repo/email` for `api-server`, the pages by a Next.js application. There is no runtime that both share.
-- A letter that failed is sent again under the same key at Resend, which refuses the same key with another body. A repeat has to be the same letter, word for word.
+- A letter that failed is sent again under the same key at Resend, which refuses the same key with another body. So a repeat must not change its language or its title. The letter of a first payment can still change its text: it reads its link and its access when it leaves.
 - The pages without a sign-in are the way to the money already paid. They must not depend on one more query.
 - English must stay what it is: the head coach, the admin and every present athlete read it.
 
