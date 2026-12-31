@@ -55,6 +55,15 @@ export const questionSince = ({ kind, createdAt, expiresAt, deliveredAt }: Waiti
 export const isOldQuestion = (record: WaitingRecord, now: Date): boolean =>
   questionSince(record) <= before(now, MS_PER_DAY);
 
+const daysBetween = (since: Date, instant: Date): number =>
+  Math.floor((instant.getTime() - since.getTime()) / MS_PER_DAY);
+
+export const isFirstOfItsDay = (since: Date, checkedAt: Date | null, now: Date): boolean => {
+  const age = daysBetween(since, now);
+
+  return age > 0 && (checkedAt === null || daysBetween(since, checkedAt) < age);
+};
+
 export const isAskedEveryRun = ({ kind, stage, createdAt }: WaitingRecord, now: Date): boolean =>
   createdAt > before(now, MS_PER_DAY) ||
   (stage === "CLAIMED" && kind === "RENEWAL") ||

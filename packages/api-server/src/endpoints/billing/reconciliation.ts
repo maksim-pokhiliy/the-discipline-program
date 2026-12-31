@@ -22,6 +22,7 @@ import {
 import {
   before,
   isAskedEveryRun,
+  isFirstOfItsDay,
   isOldQuestion,
   letAskAgain,
   questionSince,
@@ -171,9 +172,6 @@ const giveUpWhenOverdue = async (record: Purchase, answer: Answer, now: Date): P
   return true;
 };
 
-const daysOf = (waiting: WaitingRecord, instant: Date): number =>
-  Math.floor((instant.getTime() - questionSince(waiting).getTime()) / MS_PER_DAY);
-
 const reportFailure = (
   waiting: WaitingRecord,
   error: unknown,
@@ -181,10 +179,8 @@ const reportFailure = (
   isAlreadyTold = false,
 ): void => {
   const { id: purchaseId, checkedAt } = waiting;
-  const age = daysOf(waiting, now);
-  const isFirstToday = checkedAt === null || daysOf(waiting, checkedAt) < age;
 
-  if (age > 0 && isFirstToday && !isAlreadyTold) {
+  if (isFirstOfItsDay(questionSince(waiting), checkedAt, now) && !isAlreadyTold) {
     reportBillingProblem("billing.recovery.failed", { purchaseId }, error);
   } else {
     logger.warn("billing.recovery.failed", { purchaseId, code: failureCodeOf(error) });

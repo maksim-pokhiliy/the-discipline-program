@@ -21,7 +21,12 @@ import { EXPIRY_MARGIN_MS } from "./purchase-invoice";
 import { NO_END } from "./purchase-mismatch";
 import { askMonobank, findToldMessage, tryToSettle, type WorkResult } from "./purchase-work";
 import { type ListResult } from "./reconciliation";
-import { ASKED_AGAIN_AFTER_MS, before, DOUBT_LIFE_MS } from "./reconciliation-lists";
+import {
+  ASKED_AGAIN_AFTER_MS,
+  before,
+  DOUBT_LIFE_MS,
+  isFirstOfItsDay,
+} from "./reconciliation-lists";
 import { readUnfinishedMessagesOfOrders, type UnfinishedMessage } from "./webhook-ledger";
 
 const MAX_ORDERS = 50;
@@ -30,9 +35,13 @@ const PAGE_ASKED_AFTER_MS = PAGE_LIFE_MS + EXPIRY_MARGIN_MS;
 
 type OrderWhere = Prisma.PurchaseOrderWhereInput;
 
-type ListedOrder = { id: string; where: OrderWhere };
+type ListedOrder = Pick<PurchaseOrder, "id" | "createdAt" | "checkedAt"> & { where: OrderWhere };
 
 type AskedOrder = PurchaseOrder & { providerRef: string };
+
+type FailedQuestion = { order: ListedOrder; error: unknown };
+
+type OrderRun = { told: UnfinishedMessage[]; unanswered: FailedQuestion[] };
 
 type AskOutcome = "DONE" | "FAILED" | "SKIPPED" | "OUTAGE" | "REFUSED";
 
@@ -61,12 +70,12 @@ const listOrders = async (told: UnfinishedMessage[], now: Date): Promise<ListedO
         where: { AND: [where, { id: { notIn: listed.map(({ id }) => id) } }] },
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         take: MAX_ORDERS + 1 - listed.length,
-        select: { id: true },
+        select: { id: true, createdAt: true, checkedAt: true },
       }),
       "Purchase order",
     );
 
-    listed.push(...orders.map(({ id }) => ({ id, where })));
+    listed.push(...orders.map((order) => ({ ...order, where })));
   }
 
   return listed;
@@ -113,14 +122,25 @@ const leaveToPerson = async (orderId: string): Promise<void> => {
   }
 };
 
-const warnNotAsked = (orderId: string, error: unknown): void => {
-  logger.warn("billing.order.question_failed", { orderId, code: settlementFailureCodeOf(error) });
+const reportFailure = (
+  { order, error }: FailedQuestion,
+  now: Date,
+  isAlreadyTold = false,
+): void => {
+  const { id: orderId, checkedAt } = order;
+
+  if (isFirstOfItsDay(pageEndOf(order), checkedAt, now) && !isAlreadyTold) {
+    reportBillingProblem("billing.order.question_failed", { orderId }, error);
+  } else {
+    logger.warn("billing.order.question_failed", { orderId, code: settlementFailureCodeOf(error) });
+  }
 };
 
 const askAbout = async (
   deps: SettlementDeps,
+  listed: ListedOrder,
   order: AskedOrder,
-  told: UnfinishedMessage[],
+  { told, unanswered }: OrderRun,
 ): Promise<AskOutcome> => {
   const result = await settleByBank(deps, order, told);
   const isOld = isDayPastItsHour(order, deps.now());
@@ -135,16 +155,26 @@ const askAbout = async (
     return "DONE";
   }
 
-  warnNotAsked(order.id, result.error);
+  const failed = { order: listed, error: result.error };
 
-  return !isOld && (result.kind === "OUTAGE" || result.kind === "REFUSED") ? result.kind : "FAILED";
+  if (result.kind !== "OUTAGE" && result.kind !== "REFUSED") {
+    reportFailure(failed, deps.now());
+
+    return "FAILED";
+  }
+
+  unanswered.push(failed);
+
+  return isOld ? "FAILED" : result.kind;
 };
 
 const askOne = async (
   deps: SettlementDeps,
-  { id, where }: ListedOrder,
-  told: UnfinishedMessage[],
+  listed: ListedOrder,
+  run: OrderRun,
 ): Promise<AskOutcome> => {
+  const { id, where } = listed;
+
   try {
     const order = await takeOrder(id, where, deps.now());
 
@@ -152,23 +182,25 @@ const askOne = async (
       return "SKIPPED";
     }
 
-    const providerRef = order.providerRef ?? findToldMessage(order, told)?.providerRef;
+    const providerRef = order.providerRef ?? findToldMessage(order, run.told)?.providerRef;
 
     return providerRef === undefined
       ? "SKIPPED"
-      : await askAbout(deps, { ...order, providerRef }, told);
+      : await askAbout(deps, listed, { ...order, providerRef }, run);
   } catch (error) {
-    warnNotAsked(id, error);
+    reportFailure({ order: listed, error }, deps.now());
 
     return "FAILED";
   }
 };
 
-export const askOpenOrders = async (deps: SettlementDeps): Promise<ListResult> => {
-  const startedAt = deps.now();
+const askAll = async (
+  deps: SettlementDeps,
+  run: OrderRun,
+  startedAt: Date,
+): Promise<ListResult> => {
   const deadline = new Date(startedAt.getTime() + ORDERS_MS);
-  const told = await readUnfinishedMessagesOfOrders();
-  const listed = await listOrders(told, startedAt);
+  const listed = await listOrders(run.told, startedAt);
   const result = { done: 0, failed: 0 };
 
   for (const order of listed.slice(0, MAX_ORDERS)) {
@@ -176,7 +208,7 @@ export const askOpenOrders = async (deps: SettlementDeps): Promise<ListResult> =
       return { ...result, stoppedBy: "TIME" };
     }
 
-    const outcome = await askOne(deps, order, told);
+    const outcome = await askOne(deps, order, run);
 
     result.done += outcome === "DONE" ? 1 : 0;
     result.failed += outcome === "DONE" || outcome === "SKIPPED" ? 0 : 1;
@@ -187,4 +219,18 @@ export const askOpenOrders = async (deps: SettlementDeps): Promise<ListResult> =
   }
 
   return { ...result, stoppedBy: listed.length > MAX_ORDERS ? "LIMIT" : null };
+};
+
+export const askOpenOrders = async (deps: SettlementDeps): Promise<ListResult> => {
+  const startedAt = deps.now();
+  const run: OrderRun = { told: await readUnfinishedMessagesOfOrders(), unanswered: [] };
+  const result = await askAll(deps, run, startedAt);
+  const { stoppedBy } = result;
+  const isOutageTold = stoppedBy === "OUTAGE" || stoppedBy === "REFUSED";
+
+  for (const failed of run.unanswered) {
+    reportFailure(failed, deps.now(), isOutageTold);
+  }
+
+  return result;
 };
