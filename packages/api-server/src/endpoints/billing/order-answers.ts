@@ -1,4 +1,4 @@
-import { type Prisma, type Purchase } from "@prisma/client";
+import { type Prisma, type Purchase, type PurchaseOrder } from "@prisma/client";
 
 import { type OrderStatusResponse } from "@repo/contracts/billing/purchase";
 import { NotFoundError } from "@repo/errors";
@@ -68,7 +68,10 @@ export const readOrderBySecret = async (secret: string): Promise<AnsweredOrder> 
 
 export const isOfHolder = ({ stage }: Pick<AnsweredOrder, "stage">): boolean => stage === "SIGN_IN";
 
-const fateOfPage = ({ stage, failureCode }: AnsweredOrder): OrderFate => {
+const fateOfPage = ({
+  stage,
+  failureCode,
+}: Pick<PurchaseOrder, "stage" | "failureCode">): OrderFate => {
   const isOver = stage === "CLOSED" || stage === "REFUNDED";
 
   return { kind: isOver || (stage === "OPEN" && failureCode !== null) ? "NOT_PAID" : "CHECKING" };
@@ -82,7 +85,7 @@ export const readFate = async (order: AnsweredOrder): Promise<OrderFate> => {
   }
 
   if (purchase.stage !== "PAID") {
-    return { kind: purchase.stage === "CLOSED" ? "NOT_PAID" : "CHECKING" };
+    return fateOfPage({ stage: purchase.stage, failureCode: order.failureCode });
   }
 
   return (await withMappedErrors(isReturnedInFull(prisma, purchase), "Payment"))

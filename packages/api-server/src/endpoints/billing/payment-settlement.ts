@@ -4,7 +4,8 @@ import { prisma } from "../../db/client";
 import type { PurchaseState } from "../../infrastructure/payment";
 import { withMappedErrors } from "../../utils";
 
-import { CHALLENGE } from "./charge-verdict";
+import { CHALLENGE, NO_CODE } from "./charge-verdict";
+import { isPageOfOrder, noteDecline } from "./order-record";
 import { isOrderEndedByDecline, settleOrder } from "./order-settlement";
 import {
   applyMoney,
@@ -58,13 +59,17 @@ const closeUnpaidCharge = async (
 const closeUnpaidPage = async (
   { now }: Pick<SettlementDeps, "now">,
   page: Purchase,
-  { status, providerRef }: PurchaseState,
+  { status, providerRef, failureCode }: PurchaseState,
 ): Promise<SettlementOutcome> => {
-  if (status === "EXPIRED" || (status === "FAILED" && isPastItsLife(page, now()))) {
+  const isDeclined = status === "FAILED";
+
+  if (status === "EXPIRED" || (isDeclined && isPastItsLife(page, now()))) {
     await closeOpenPurchase(page.id, providerRef);
 
     return "CLOSED";
   }
+
+  await noteDecline(page.id, isDeclined ? (failureCode ?? NO_CODE) : null);
 
   return "NOTHING_DUE";
 };
@@ -148,14 +153,22 @@ export const settlePayment = async (
   return settleReading(deps, purchase, target, await readStatus(deps, providerRef));
 };
 
-const isEndedByDecline = (purchase: Purchase, declinedRef: string, now: Date): boolean => {
-  const { kind, stage, providerRef } = purchase;
+const isDeclineAsked = async (
+  purchase: Purchase,
+  declinedRef: string,
+  now: Date,
+): Promise<boolean> => {
+  const { id, kind, stage, providerRef } = purchase;
 
   if (kind === "RENEWAL") {
     return isChargeAwaited(stage) && (providerRef === null || providerRef === declinedRef);
   }
 
-  return stage === "OPEN" && providerRef === declinedRef && isPastItsLife(purchase, now);
+  return (
+    stage === "OPEN" &&
+    providerRef === declinedRef &&
+    (isPastItsLife(purchase, now) || (await isPageOfOrder(id)))
+  );
 };
 
 export const settleDeclined = async (
@@ -164,12 +177,12 @@ export const settleDeclined = async (
   providerRef: string,
 ): Promise<SettlementOutcome> => {
   const purchase = await readRecord(purchaseId);
-  const isEnded =
+  const isAsked =
     purchase === null
       ? await isOrderEndedByDecline(purchaseId, providerRef, deps.now())
-      : isEndedByDecline(purchase, providerRef, deps.now());
+      : await isDeclineAsked(purchase, providerRef, deps.now());
 
-  return isEnded
+  return isAsked
     ? settlePayment(deps, { purchaseId, providerRef, toldStatus: null, toldReturnedCents: 0 })
     : "NOTHING_DUE";
 };

@@ -203,7 +203,10 @@ const claimInTx = async (
   if (order !== undefined) {
     const { id, secretHash } = order;
 
-    await tx.purchaseOrder.update({ where: { id }, data: { purchaseId: purchase.id, secretHash } });
+    await tx.purchaseOrder.update({
+      where: { id },
+      data: { purchaseId: purchase.id, secretHash, failureCode: null },
+    });
   }
 
   return {
