@@ -55,6 +55,23 @@ describe("the focus after a refused email", () => {
     expect(name).toHaveFocus();
   });
 
+  it("is not taken again when the form is drawn once more", async () => {
+    const { rerender } = render(<UserDetailForm user={makeUserView()} />);
+
+    await saveRefusedEmail();
+
+    const name = screen.getByLabelText("Name");
+
+    await act(async () => {
+      name.focus();
+    });
+    rerender(<UserDetailForm user={makeUserView()} />);
+    await settle();
+
+    expect(emailField()).toHaveAttribute("aria-invalid", "true");
+    expect(name).toHaveFocus();
+  });
+
   it("waits for the field, which is still locked when the refusal is told", async () => {
     let endSave: () => void = () => undefined;
     const saveEnd = new Promise<void>((resolve) => {
