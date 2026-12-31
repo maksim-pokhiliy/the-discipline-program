@@ -23,6 +23,14 @@ export type RetentionSweepResult = {
 
 const subtractDays = (now: Date, days: number): Date => new Date(now.getTime() - days * MS_PER_DAY);
 
+const LINK_OF_BUYER = {
+  user: { password: null },
+  OR: [
+    { createdByAdminId: null },
+    { user: { purchases: { some: { orders: { some: { isAccountOpened: true } } } } } },
+  ],
+} satisfies Prisma.UserInviteTokenWhereInput;
+
 const unpaidOrdersWhere = (createdBefore: Date): Prisma.PurchaseOrderWhereInput => ({
   createdAt: { lt: createdBefore },
   webhookEvents: { none: { processedAt: null } },
@@ -30,6 +38,10 @@ const unpaidOrdersWhere = (createdBefore: Date): Prisma.PurchaseOrderWhereInput 
     { stage: { in: ["CLAIMED", "CLOSED"] } },
     { stage: "SIGN_IN", purchaseId: null },
     { stage: "SIGN_IN", purchase: { stage: "CLOSED", deliveredAt: null } },
+    {
+      stage: "SIGN_IN",
+      purchase: { stage: { in: ["CLAIMED", "UNCONFIRMED"] }, providerRef: null },
+    },
   ],
 });
 
@@ -49,7 +61,7 @@ export const runRetentionSweep = async (
     const inviteToken = await tx.userInviteToken.deleteMany({
       where: {
         OR: [{ expiresAt: { lt: inviteTokenCutoff } }, { consumedAt: { lt: inviteTokenCutoff } }],
-        NOT: { createdByAdminId: null, user: { password: null } },
+        NOT: LINK_OF_BUYER,
       },
     });
 
