@@ -1244,3 +1244,9 @@ The owner asked for the next step in the same session, on top of #512, with the 
 - **Dropped with a reason:** a 503 that can be repeated when the database is slow; a reload of the dead link's page that shows the button again (its first press tells the truth); the noise a signed-in person makes for himself by opening pages; an address of the site without a scheme in the variables (only a wrong setup, `docs/DEPLOY.md` gives the form).
 - **New:** SB-185 to SB-189.
 - **Next:** the owner's check of the pull request, the merge on his word, then 2.1b.
+
+## 2026-12-31 — 2.1b starts before the check of 2.1a (claude)
+
+- The owner has no time for the checklist of 2.1a today. He asked for the next step from start to end without reading its contour, in the same mode, size and merge rules, and walks both checklists together when it is ready (`step-2.1b-gate.md`). So 2.1b stands on the branch of #541, and #541 is merged first.
+- He answered the open card: an account without a password by the end of the paid period is not charged again (D-34, SB-183). It is built in 2.1b, beside the letters it needs.
+- **Next:** 2.1b by `step-2.1b-prompt.md`.
