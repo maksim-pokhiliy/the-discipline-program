@@ -24,10 +24,14 @@ const UNAUTHORIZED = 401;
 
 const leadTo = (location: string | URL): Response => NextResponse.redirect(location, SEE_OTHER);
 
-const loginUrlOf = (request: Request, orderId: string): URL => {
+const loginUrlOf = (request: Request, orderId: string, language: string | null): URL => {
   const url = new URL(AUTH_ROUTES.LOGIN, request.url);
 
   url.searchParams.set("callbackUrl", `/athlete/checkout/${orderId}`);
+
+  if (language !== null) {
+    url.searchParams.set("lang", language);
+  }
 
   return url;
 };
@@ -54,7 +58,7 @@ const leadOnward: RouteHandler = async (request, context) => {
   if (answer.status === UNAUTHORIZED) {
     const { orderId } = orderIdParamsSchema.parse(await context.params);
 
-    return leadTo(loginUrlOf(request, orderId));
+    return leadTo(loginUrlOf(request, orderId, await billingOrderApi.readLanguage(orderId)));
   }
 
   return answer.status === SEE_OTHER ? answer : leadTo(paymentsDownUrl());

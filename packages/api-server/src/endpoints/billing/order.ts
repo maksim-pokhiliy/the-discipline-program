@@ -10,7 +10,7 @@ import {
 import type { PaymentPort } from "../../infrastructure/payment";
 
 import { askBankAbout, readOrderStatus } from "./order-answers";
-import { openOrderForAthlete } from "./order-checkout";
+import { openOrderForAthlete, readOrderLanguage } from "./order-checkout";
 import { fixOrderEmail, sendOrderLetter, sendOrderLetterByLink } from "./order-email-fix";
 import { startOrder } from "./order-start";
 
@@ -46,7 +46,5 @@ export const createBillingOrderApi = ({
   sendLetterByLink: (inviteToken) => sendOrderLetterByLink(inviteToken, now()),
   openForAthlete: (orderId, userId) =>
     openOrderForAthlete({ getPayment, now, wait }, orderId, userId),
-  readLanguage: async () => {
-    throw new Error("billingOrderApi.readLanguage is not implemented");
-  },
+  readLanguage: readOrderLanguage,
 });
