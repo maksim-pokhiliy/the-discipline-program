@@ -41,6 +41,32 @@ describe("the way back of a sign-in", () => {
     expect(validateCallbackUrl(address)).toBeNull();
   });
 
+  describe.each(["own-site.invalid", "same-site.invalid"])(
+    "does not take a named host for ours: %s",
+    (host) => {
+      it.each([
+        ["two slashes", `//${host}`],
+        ["a slash and a backslash", `/\\${host}`],
+        ["a port", `//${host}:443`],
+        ["a user", `//u:p@${host}`],
+        ["capitals", `//${host.toUpperCase()}`],
+        ["a tab between the slashes", `/\t/${host}`],
+      ])("%s", (_name, site) => {
+        const platformRoles = [UserRole.ATHLETE, UserRole.COACH, UserRole.HEAD_COACH];
+        const adminRoles = [UserRole.ADMIN, UserRole.HEAD_COACH];
+
+        expect(
+          [
+            validateCallbackUrl(`${site}/athlete`, { allowedRoles: platformRoles }),
+            validateCallbackUrl(`${site}/login`, { allowedRoles: adminRoles }),
+            validateCallbackUrl(`${site}/`, { allowedRoles: adminRoles }),
+            validateCallbackUrl(site),
+          ].filter((address) => address !== null),
+        ).toEqual([]);
+      });
+    },
+  );
+
   it.each([
     "/athlete/../api/auth/signout",
     "/athlete/%2e%2e/api/auth/signout",

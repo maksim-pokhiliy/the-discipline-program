@@ -6,16 +6,22 @@ const DEFAULT_ALLOWED_PREFIXES = Array.from(
   new Set([...Object.values(ROLE_HOMES), AUTH_ROUTES.LOGIN]),
 );
 
-const OWN_ORIGIN = "https://own-site.invalid";
+const PLACEHOLDER_ORIGINS = ["https://own-site.invalid", "https://same-site.invalid"];
 
-const readOwnPath = (raw: string): string | null => {
+const readPathOn = (raw: string, base: string): string | null => {
   try {
-    const { origin, pathname } = new URL(raw, OWN_ORIGIN);
+    const { origin, pathname } = new URL(raw, base);
 
-    return origin === OWN_ORIGIN && !pathname.startsWith("//") ? pathname : null;
+    return origin === base && !pathname.startsWith("//") ? pathname : null;
   } catch {
     return null;
   }
+};
+
+const readOwnPath = (raw: string): string | null => {
+  const [path = null, samePath = null] = PLACEHOLDER_ORIGINS.map((base) => readPathOn(raw, base));
+
+  return path === samePath ? path : null;
 };
 
 const isAllowedPrefix = (path: string, allowedPrefixes: readonly string[]): boolean =>
