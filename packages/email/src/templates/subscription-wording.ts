@@ -49,6 +49,8 @@ export type SubscriptionWording = Omit<SubscriptionNotice, "profileUrl" | "passw
 const TRY_AGAIN_OR_NEW_CARD =
   "To keep your access, open your profile and try the card again, or pay with a new one.";
 const NEW_CARD_ONLY = "To keep your access, open your profile and pay with a new card.";
+const SET_YOUR_PASSWORD =
+  "Your account has no password yet. Set it with the button below, and you can sign in.";
 const STAYS_CANCELLED = "Your subscription stays cancelled, so there will be no further charge.";
 
 const activeRenewalOf = ({ isCanceled, nextChargeAt }: PaidNoticeFacts): string => {
@@ -71,6 +73,22 @@ const renewedRenewalOf = ({ isCanceled, nextChargeAt }: PaidNoticeFacts): string
     : `The next charge is on ${formatKyivDate(nextChargeAt)}.`;
 };
 
+const paymentReceivedOf = ({ amountCents, currency, productTitle }: PaidNoticeFacts): string =>
+  `We received your payment of ${formatAmount(amountCents, currency)} for ${productTitle}.`;
+
+const activeAccessOf = (facts: PaidNoticeFacts): string =>
+  `Your access lasts until ${formatKyivDate(facts.accessEndsAt)}. ${activeRenewalOf(facts)}`;
+
+const newcomerAccessOf = (facts: NewcomerNoticeFacts): string => {
+  if (facts.isAccessOver) {
+    return `Your access ended on ${formatKyivDate(facts.accessEndsAt)}.`;
+  }
+
+  return facts.isInGrace
+    ? `Your access lasts until ${formatKyivHour(facts.accessEndsAt)}.`
+    : activeAccessOf(facts);
+};
+
 const remainingAccessOf = (facts: ProgramClosedNoticeFacts): string => {
   if (facts.isAccessOver) {
     return "Your access has ended.";
@@ -85,15 +103,13 @@ const remainingAccessOf = (facts: ProgramClosedNoticeFacts): string => {
 
 export const activeWording = (facts: PaidNoticeFacts): SubscriptionWording => ({
   subject: `Payment received: ${facts.productTitle}`,
-  paragraphs: [
-    `We received your payment of ${formatAmount(facts.amountCents, facts.currency)} for ${facts.productTitle}.`,
-    `Your access lasts until ${formatKyivDate(facts.accessEndsAt)}. ${activeRenewalOf(facts)}`,
-  ],
+  paragraphs: [paymentReceivedOf(facts), activeAccessOf(facts)],
 });
 
-export const newcomerWording = (_facts: NewcomerNoticeFacts): SubscriptionWording => {
-  throw new Error("newcomerWording is not implemented");
-};
+export const newcomerWording = (facts: NewcomerNoticeFacts): SubscriptionWording => ({
+  subject: `Payment received: ${facts.productTitle}`,
+  paragraphs: [paymentReceivedOf(facts), newcomerAccessOf(facts), SET_YOUR_PASSWORD],
+});
 
 export const renewedWording = (facts: PaidNoticeFacts): SubscriptionWording => ({
   subject: `Renewed: ${facts.productTitle}`,
