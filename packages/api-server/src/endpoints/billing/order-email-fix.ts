@@ -46,24 +46,55 @@ const holdAccount = async (tx: TxClient, userId: string): Promise<void> => {
   await holdLiveLinksInTx(tx, userId);
 };
 
-const sendAgain = (
-  { id: purchaseId, userId }: Pick<Purchase, "id" | "userId">,
-  now: Date,
-): Promise<SendOrderLetterResponse> =>
+const withHeldAccount = <T>(userId: string, work: (tx: TxClient) => Promise<T>): Promise<T> =>
   withMappedErrors(
     prisma.$transaction(async (tx) => {
       await holdAccount(tx, userId);
 
-      if (!(await hasNoPassword(tx, userId))) {
-        return PASSWORD_SET;
-      }
-
-      await oweLetterAgainInTx(tx, purchaseId, now);
-
-      return { outcome: "SENT" as const };
+      return work(tx);
     }, TX_BUDGET_DEFAULT),
     "Billing email",
   );
+
+const sendAgainInTx = async (
+  tx: TxClient,
+  { id: purchaseId, userId }: Pick<Purchase, "id" | "userId">,
+  now: Date,
+): Promise<SendOrderLetterResponse> => {
+  if (!(await hasNoPassword(tx, userId))) {
+    return PASSWORD_SET;
+  }
+
+  await oweLetterAgainInTx(tx, purchaseId, now);
+
+  return { outcome: "SENT" };
+};
+
+const sendAgain = (
+  purchase: Pick<Purchase, "id" | "userId">,
+  now: Date,
+): Promise<SendOrderLetterResponse> =>
+  withHeldAccount(purchase.userId, (tx) => sendAgainInTx(tx, purchase, now));
+
+const sendAgainTo = (
+  email: string,
+  purchase: Pick<Purchase, "id" | "userId">,
+  now: Date,
+): Promise<FixOrderEmailResponse> =>
+  withHeldAccount(purchase.userId, async (tx) => {
+    const movedAccount = await tx.user.findFirst({
+      where: { id: purchase.userId, email: { not: email }, password: null, deletedAt: null },
+      select: { id: true },
+    });
+
+    if (movedAccount !== null) {
+      return WRITE_TO_US;
+    }
+
+    const { outcome } = await sendAgainInTx(tx, purchase, now);
+
+    return outcome === "SENT" ? { outcome: "FIXED", email } : PASSWORD_SET;
+  });
 
 const isAccountOfOthersToo = async (
   tx: TxClient,
@@ -164,9 +195,7 @@ export const fixOrderEmail = async (
   const { purchase } = fate;
 
   if (email === purchase.user.email) {
-    const { outcome } = await sendAgain(purchase, now);
-
-    return outcome === "SENT" ? { outcome: "FIXED", email } : PASSWORD_SET;
+    return sendAgainTo(email, purchase, now);
   }
 
   if (!(await hasNoPassword(prisma, purchase.userId))) {

@@ -150,7 +150,7 @@ const toReceived = async (
     ? await readHeldAccess(purchase, now)
     : await readBoughtAccess(order, purchase, now),
   account: (await hasNoPassword(prisma, purchase.userId))
-    ? { hasPassword: false, email: purchase.user.email }
+    ? { hasPassword: false, email: purchase.user.email === order.email ? order.email : null }
     : { hasPassword: true },
 });
 
