@@ -4,7 +4,7 @@ import { createContext, type ReactNode, useContext, useEffect, useState } from "
 
 import { Toaster } from "@repo/ui";
 
-export type ToastRegionProps = {
+type ToastRegionProps = {
   children: ReactNode;
 };
 

@@ -2,7 +2,7 @@ import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import { IconButton, InputAdornment } from "@mui/material";
 
-export type PasswordEyeProps = {
+type PasswordEyeProps = {
   isOpen: boolean;
   label: string;
   isDisabled: boolean;

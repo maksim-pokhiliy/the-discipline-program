@@ -21,7 +21,7 @@ export const newPasswordSchema = z
 
 export type NewPasswordData = z.infer<typeof newPasswordSchema>;
 
-export type NewPasswordFieldsProps = {
+type NewPasswordFieldsProps = {
   register: UseFormRegister<NewPasswordData>;
   errors: FieldErrors<NewPasswordData>;
   isDisabled: boolean;
