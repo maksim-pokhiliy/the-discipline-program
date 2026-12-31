@@ -2,7 +2,10 @@ import { z } from "zod";
 
 import { Currency } from "../../../common";
 
+const PRICE_ID_PATTERN = /^[a-z0-9]+$/;
 const MAX_NAME_LENGTH = 120;
+const NAME_PATTERN = /^[^\p{Cc}\p{Cs}\u202A-\u202E\u2066-\u2069]*$/u;
+const LETTER_OR_DIGIT_PATTERN = /[\p{L}\p{Nd}]/u;
 const MAX_EMAIL_LENGTH = 320;
 const MIN_LOCALE_LENGTH = 2;
 const MAX_LOCALE_LENGTH = 35;
@@ -26,9 +29,15 @@ const answeredDateSchema = z.union([z.string(), z.date()]).pipe(z.coerce.date())
 
 export const startOrderRequestSchema = z
   .object({
-    priceId: z.string().cuid(),
+    priceId: z.string().cuid().regex(PRICE_ID_PATTERN),
     autoRenew: z.boolean(),
-    name: z.string().trim().min(1).max(MAX_NAME_LENGTH),
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(MAX_NAME_LENGTH)
+      .regex(NAME_PATTERN)
+      .regex(LETTER_OR_DIGIT_PATTERN),
     email: orderEmailSchema,
     locale: orderLocaleSchema,
   })
