@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { Button, Stack, Typography } from "@mui/material";
+import { Button, Stack } from "@mui/material";
 import { useMutation } from "@tanstack/react-query";
 import NextLink from "next/link";
 import { toast } from "sonner";
@@ -51,26 +51,21 @@ export const ForgotPasswordView = ({ language, languages, words }: ForgotPasswor
       languages={languages}
       words={frame}
       title={forgotPassword.title}
-      line={forgotPassword.line}
+      {...(isSubmitted ? { text: forgotPassword.sent } : { line: forgotPassword.line })}
+      isLive
     >
       <Stack spacing={3} sx={{ width: "100%" }}>
         {isSubmitted ? (
-          <Stack spacing={3} alignItems="center">
-            <Typography variant="body1" color="text.secondary" textAlign="center">
-              {forgotPassword.sent}
-            </Typography>
-
-            <Button
-              component={NextLink}
-              href="/login"
-              variant="contained"
-              size="large"
-              fullWidth
-              sx={{ textAlign: "center" }}
-            >
-              {forgotPassword.toLogin}
-            </Button>
-          </Stack>
+          <Button
+            component={NextLink}
+            href="/login"
+            variant="contained"
+            size="large"
+            fullWidth
+            sx={{ textAlign: "center" }}
+          >
+            {forgotPassword.toLogin}
+          </Button>
         ) : (
           <ForgotPasswordForm
             onSubmit={({ email }) => requestMutation.mutate({ email, language: language.code })}

@@ -4,7 +4,7 @@ import { Logo } from "@repo/ui";
 
 type FrameHeaderProps = {
   title: string;
-  line: string;
+  line?: string | undefined;
   text?: string | undefined;
   smallLine?: string | undefined;
   isLive: boolean;
@@ -18,9 +18,11 @@ export const FrameHeader = ({ title, line, text, smallLine, isLive }: FrameHeade
       {title}
     </Typography>
 
-    <Typography variant="h4" color="text.secondary" textAlign="center">
-      {line}
-    </Typography>
+    {line !== undefined && (
+      <Typography variant="h4" color="text.secondary" textAlign="center">
+        {line}
+      </Typography>
+    )}
 
     <Divider sx={{ width: (theme) => theme.spacing(8), borderColor: "primary.main" }} />
 

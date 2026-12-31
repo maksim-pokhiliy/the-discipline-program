@@ -16,7 +16,7 @@ export type SignInFrameProps = {
   words: PageWords["frame"];
   languages: LanguageLink[];
   title: string;
-  line: string;
+  line?: string;
   text?: string;
   smallLine?: string;
   isLive?: boolean;
