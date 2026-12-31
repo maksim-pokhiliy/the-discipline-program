@@ -3,7 +3,7 @@
 import { Button } from "@mui/material";
 import Link from "next/link";
 
-import { SignInFrame, type SignInFrameProps } from "@app/lib/components";
+import { SignInFrame, type SignInFrameProps } from "@app/lib/components/sign-in-frame";
 import type { PageWords } from "@app/lib/words/words.types";
 
 type InviteInvalidViewProps = Pick<SignInFrameProps, "language" | "languages"> & {

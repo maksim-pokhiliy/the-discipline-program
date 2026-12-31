@@ -9,7 +9,7 @@ import { toast } from "sonner";
 
 import { type RequestPasswordResetRequest } from "@repo/contracts/iam/password-reset";
 
-import { SignInFrame, type SignInFrameProps } from "@app/lib/components";
+import { SignInFrame, type SignInFrameProps } from "@app/lib/components/sign-in-frame";
 import type { PageWords } from "@app/lib/words/words.types";
 
 import { ForgotPasswordForm } from "../../components";

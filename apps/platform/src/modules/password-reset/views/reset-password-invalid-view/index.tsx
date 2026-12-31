@@ -3,7 +3,7 @@
 import { Button, Link, Stack } from "@mui/material";
 import NextLink from "next/link";
 
-import { SignInFrame, type SignInFrameProps } from "@app/lib/components";
+import { SignInFrame, type SignInFrameProps } from "@app/lib/components/sign-in-frame";
 import type { PageWords } from "@app/lib/words/words.types";
 
 type ResetPasswordInvalidViewProps = Pick<SignInFrameProps, "language" | "languages"> & {

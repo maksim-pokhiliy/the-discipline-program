@@ -18,7 +18,7 @@ import {
 import { fillCounted } from "@repo/shared";
 import { LoginForm, type LoginFormWords } from "@repo/ui";
 
-import { SignInFrame, type SignInFrameProps } from "@app/lib/components";
+import { SignInFrame, type SignInFrameProps } from "@app/lib/components/sign-in-frame";
 import type { PageWords } from "@app/lib/words/words.types";
 
 const WRONG_CREDENTIALS = "CredentialsSignin";
