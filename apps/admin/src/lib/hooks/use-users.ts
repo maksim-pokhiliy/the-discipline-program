@@ -144,15 +144,15 @@ export const useUpdateUserRole = () => {
 export const useResendInvite = () => {
   const queryClient = useQueryClient();
 
-  return useMutation<ResendInviteResponse, Error, string>({
-    mutationFn: (id) => api.users.resendInvite(id),
+  return useMutation<ResendInviteResponse, Error, Pick<AdminUserView, "id" | "email">>({
+    mutationFn: ({ id }) => api.users.resendInvite(id),
 
-    onSuccess: (result, id) => {
+    onSuccess: (result, { id, email }) => {
       const expiresAt =
         result.expiresAt instanceof Date ? result.expiresAt : new Date(result.expiresAt);
 
       if (result.letter === "SENT") {
-        toast.success(`Invite resent — expires at ${formatDate(expiresAt, "medium")}`);
+        toast.success(`Invite resent to ${email} — expires at ${formatDate(expiresAt, "medium")}`);
       } else {
         toast.warning(
           "A new invite link is ready, but we could not confirm that the letter went out. Wait a minute, then press “Resend invite” again.",
