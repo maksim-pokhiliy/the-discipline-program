@@ -25,6 +25,7 @@ import { useNavigate } from "./use-navigate";
 
 const WARNING_MS = 10_000;
 const USER_UPDATED = "User updated successfully";
+const UPDATE_FAILED = "Failed to update user";
 
 const userHooks = createCrudHooks<GetUsersPageDataResponse, User, CreateUserData>({
   entityName: "User",
@@ -88,7 +89,9 @@ const tellOfUpdate = ({ email, letter }: UpdateUserResponse, hasPassword: boolea
   }
 };
 
-export const useUpdateUser = () => {
+type UpdateUserOptions = { takeRefusal: (error: Error) => boolean };
+
+export const useUpdateUser = ({ takeRefusal }: UpdateUserOptions) => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const currentUserId = useCurrentUserId();
@@ -111,6 +114,12 @@ export const useUpdateUser = () => {
       readUserAgain(queryClient, updated.id);
       navigate("/users");
     },
+
+    onError: (error) => {
+      if (!takeRefusal(error)) {
+        notifyError(error, UPDATE_FAILED);
+      }
+    },
   });
 };
 
@@ -127,7 +136,7 @@ export const useUpdateUserRole = () => {
     },
 
     onError: (error: Error) => {
-      notifyError(error, "Failed to update user");
+      notifyError(error, UPDATE_FAILED);
     },
   });
 };

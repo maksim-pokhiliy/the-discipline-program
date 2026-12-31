@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type UseFormReturn } from "react-hook-form";
@@ -9,7 +9,6 @@ import { useCurrentUserRole } from "@repo/auth/client";
 import { type AdminUserView } from "@repo/contracts/coaching/admin-user-view";
 import { UserRole } from "@repo/contracts/iam/auth";
 import { updateUserSchema, type UpdateUserData } from "@repo/contracts/iam/user";
-import { notifyError } from "@repo/query";
 import { FormView } from "@repo/ui";
 
 import { requestFieldErrorOf, useUpdateUser } from "@app/lib/hooks";
@@ -54,35 +53,49 @@ const useFocusOnRefusedEmail = (
   }, [isEmailRefused, isPending, setFocus]);
 };
 
+const useEmailRefusal = ({
+  setError,
+}: UseFormReturn<UpdateUserData>): ((error: Error) => boolean) => {
+  const isStanding = useRef(false);
+
+  useEffect(() => {
+    isStanding.current = true;
+
+    return () => {
+      isStanding.current = false;
+    };
+  }, []);
+
+  return (error) => {
+    const message = requestFieldErrorOf(error, "email", EMAIL_TAKEN);
+
+    if (message === null || !isStanding.current) {
+      return false;
+    }
+
+    setError("email", { type: "server", message });
+
+    return true;
+  };
+};
+
 export const UserDetailForm: React.FC<UserDetailFormProps> = ({ user }) => {
   const canMutateUsers = useCurrentUserRole() === UserRole.ADMIN;
-  const { mutate: updateUser, isPending } = useUpdateUser();
   const methods = useForm<UpdateUserData>({
     resolver: zodResolver(updateUserSchema),
     defaultValues: valuesOf(user),
   });
   const { defaultValues: openedWith } = methods.formState;
+  const { mutate: updateUser, isPending } = useUpdateUser({
+    takeRefusal: useEmailRefusal(methods),
+  });
 
   useFocusOnRefusedEmail(methods, isPending);
-
-  const onError = (error: Error): void => {
-    const message = requestFieldErrorOf(error, "email", EMAIL_TAKEN);
-
-    if (message !== null) {
-      methods.setError("email", { type: "server", message });
-
-      return;
-    }
-
-    notifyError(error, "Failed to update user");
-  };
 
   return (
     <FormView
       methods={methods}
-      onSubmit={(data) =>
-        updateUser({ user, data: toRequest(data, openedWith?.email) }, { onError })
-      }
+      onSubmit={(data) => updateUser({ user, data: toRequest(data, openedWith?.email) })}
       isPending={isPending}
       title="User Details"
       subtitle={user.email}
