@@ -23,6 +23,12 @@ describe("a POST with a timeout", () => {
       status: 410,
     });
     expect(asked).toEqual([{ method: "POST", path: PATH, body: { password: "synthetic" } }]);
+    expect(fetch).toHaveBeenCalledWith(PATH, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: "synthetic" }),
+      signal: expect.any(AbortSignal),
+    });
     expect(vi.getTimerCount()).toBe(0);
   });
 
