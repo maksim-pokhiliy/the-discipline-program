@@ -74,7 +74,7 @@ export const publishPage = async (id: string, providerRef: string): Promise<void
   }
 };
 
-export const closeOrder = async (id: string, providerRef: string): Promise<void> => {
+export const closeOrder = async (id: string, providerRef: string): Promise<boolean> => {
   const isClosed = await moveOrder(
     { id, providerRef, OR: [{ stage: "OPEN" }, { stage: "UNCONFIRMED", failureCode: NO_END }] },
     { stage: "CLOSED" },
@@ -83,6 +83,8 @@ export const closeOrder = async (id: string, providerRef: string): Promise<void>
   if (isClosed) {
     logger.info("billing.order.closed", { orderId: id });
   }
+
+  return isClosed;
 };
 
 export const noteDecline = async (id: string, failureCode: string | null): Promise<void> => {

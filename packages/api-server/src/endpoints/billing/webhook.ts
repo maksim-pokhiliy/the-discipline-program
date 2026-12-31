@@ -6,9 +6,11 @@ import type { PaymentPort, PurchaseState, SignedWebhook } from "../../infrastruc
 import { reportBillingProblem, toServerError } from "./billing-report";
 import { closeOrder } from "./order-record";
 import {
+  finishIncludedEvents,
   type SettlementDeps,
   settlementFailureCodeOf,
   type SettlementOutcome,
+  type StatusReading,
 } from "./payment-confirmation";
 import { settleDeclined, settlePayment } from "./payment-settlement";
 import { closeOpenPurchase } from "./purchase-claim";
@@ -86,10 +88,24 @@ const settleMessage = async (
   return messageErrorOf(outcome);
 };
 
+const closeToldPage = async (
+  { now }: Pick<SettlementDeps, "now">,
+  purchaseId: string,
+  reading: StatusReading,
+): Promise<void> => {
+  const { providerRef } = reading.state;
+
+  await closeOpenPurchase(purchaseId, providerRef);
+
+  if (await closeOrder(purchaseId, providerRef)) {
+    await finishIncludedEvents(purchaseId, reading, now());
+  }
+};
+
 const workMessage = async (
   deps: SettlementDeps,
   event: RecordedWebhookEvent,
-  state: PurchaseState,
+  { state, readAt }: StatusReading,
 ): Promise<MessageError> => {
   const { purchaseId } = event;
   const { status, providerRef } = state;
@@ -100,8 +116,7 @@ const workMessage = async (
       return settleMessage(deps, event, state);
     case "EXPIRED":
       if (purchaseId !== null) {
-        await closeOpenPurchase(purchaseId, providerRef);
-        await closeOrder(purchaseId, providerRef);
+        await closeToldPage(deps, purchaseId, { state, readAt });
       }
 
       return null;
@@ -153,7 +168,10 @@ export const createBillingWebhookApi = ({
     try {
       await holdToldInvoice(event, state);
 
-      const error = await workMessage({ payment, now }, event, state);
+      const error = await workMessage({ payment, now }, event, {
+        state,
+        readAt: receivedAt,
+      });
 
       await finishWebhookEvent(event.id, now(), error);
     } catch (error) {
