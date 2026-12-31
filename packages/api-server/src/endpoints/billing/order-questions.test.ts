@@ -5,7 +5,7 @@ import { TimeoutError } from "@repo/errors";
 import { createBillingFixtureIds } from "../../test/billing-helpers";
 import { type BillingObservers, observeBilling } from "../../test/billing-observers";
 import { errorOfReply, runOf } from "../../test/billing-run-fixtures";
-import { refundInvoice } from "../../test/fake-payment";
+import { payInvoice, refundInvoice } from "../../test/fake-payment";
 import { cleanupRaw } from "../../test/helpers";
 import {
   changeOrder,
@@ -82,6 +82,55 @@ describe("a message of money that names a paid order and no purchase", () => {
 
     expect(events.filter(({ processedAt }) => processedAt === null)).toEqual([]);
     expect(events.map(({ purchaseId }) => purchaseId)).toContain(order.id);
+  });
+});
+
+type Unsettled = [name: string, data: Parameters<typeof changeOrder>[1]];
+
+const DOUBTED: Unsettled[] = [
+  ["closed", { stage: "CLOSED" }],
+  ["mismatched", { stage: "UNCONFIRMED", failureCode: "MISMATCH" }],
+  ["without an end for more than 30 days", { stage: "UNCONFIRMED", failureCode: "NO_END" }],
+  ["claimed without an invoice", { stage: "CLAIMED", providerRef: null }],
+];
+
+describe("an unfinished message of money about an order that is not paid", () => {
+  it.each(DOUBTED)("brings the buyer what he paid for: %s", async (_name, data) => {
+    const stand = await createOrderStand(ids);
+    const [order] = await createAged(stand, [40 * MS_PER_DAY]);
+
+    if (order === undefined) {
+      throw new Error("no order was created");
+    }
+
+    payInvoice(order.invoice, stand.clock.now());
+    await loseMessage(stand, order.invoice);
+    await changeOrder(order.id, { ...data, checkedAt: stand.clock.now() });
+
+    expect((await runOf(stand)).orders).toEqual({ done: 1, failed: 0, stoppedBy: null });
+    expect(await readOrder(order.id)).toMatchObject({
+      stage: "PAID",
+      purchaseId: order.id,
+      providerRef: order.invoice.providerRef,
+    });
+    expect(await listEventsOfOrder(order.id)).toMatchObject([{ processedAt: expect.any(Date) }]);
+  });
+
+  it("ends the doubt about a refunded one, which stays refunded", async () => {
+    const stand = await createOrderStand(ids);
+    const [order] = await createAged(stand, [2 * MS_PER_HOUR]);
+
+    if (order === undefined) {
+      throw new Error("no order was created");
+    }
+
+    refundInvoice(order.invoice, stand.clock.now());
+    await loseMessage(stand, order.invoice);
+    await changeOrder(order.id, { stage: "REFUNDED" });
+
+    expect((await runOf(stand)).orders).toEqual({ done: 1, failed: 0, stoppedBy: null });
+    expect(await readOrder(order.id)).toMatchObject({ stage: "REFUNDED", purchaseId: null });
+    expect(await listEventsOfOrder(order.id)).toMatchObject([{ processedAt: expect.any(Date) }]);
   });
 });
 
