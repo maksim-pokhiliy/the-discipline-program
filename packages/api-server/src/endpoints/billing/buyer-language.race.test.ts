@@ -3,14 +3,28 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createBillingFixtureIds } from "../../test/billing-helpers";
 import { observeBilling } from "../../test/billing-observers";
 import { readLanguageOf } from "../../test/buyer-language-fixtures";
-import { outcomeOf } from "../../test/concurrency";
+import { holdTransaction, outcomeOf, untilBlockedOrSettled } from "../../test/concurrency";
+import { cleanupRaw } from "../../test/helpers";
 import {
   cleanupOrderFixtures,
   createAccount,
+  createHolder,
+  createLink,
   createOrderStand,
+  createResetLink,
   listLiveLinksOf,
+  type OrderStand,
 } from "../../test/order-fixtures";
-import { openOrder, payPage, queueBehind, tellOrder } from "../../test/order-flows";
+import {
+  openCheckout,
+  type OpenedCheckout,
+  type OpenedOrder,
+  openOrder,
+  payPage,
+  queueBehind,
+  startAsHolder,
+  tellOrder,
+} from "../../test/order-flows";
 import {
   hasPassword,
   holdRowOfAccount,
@@ -18,6 +32,7 @@ import {
   PASSWORD_DOORS,
 } from "../../test/password-doors";
 import { listTransactions } from "../../test/payment-fixtures";
+import { lockAccountLinks } from "../iam/invite-token";
 
 const RACE_MS = 60_000;
 
@@ -77,6 +92,94 @@ describe("a payment in a language beside a password that is being set", () => {
       if (door === "an invitation") {
         expect(await listLiveLinksOf(id)).toHaveLength(isPasswordSet ? 0 : 1);
       }
+    },
+    RACE_MS,
+  );
+});
+
+type Paid = { userId: string; opened: Pick<OpenedOrder | OpenedCheckout, "invoice"> };
+
+const PAYERS: [name: string, open: (stand: OrderStand) => Promise<Paid>][] = [
+  [
+    "a holder of an account",
+    async (stand) => {
+      const holder = await createHolder(ids);
+      const started = await startAsHolder(stand, holder, { locale: "uk" });
+
+      return { userId: holder.id, opened: await openCheckout(stand, started) };
+    },
+  ],
+  [
+    "a buyer without a password",
+    async (stand) => {
+      const { id, email } = await createAccount(ids);
+
+      return { userId: id, opened: await openOrder(stand, { email, locale: "uk" }) };
+    },
+  ],
+];
+
+const listLockedRowsOf = async (userId: string): Promise<string[]> => {
+  const rows: [name: string, take: () => Promise<unknown>][] = [
+    [
+      "the invitation",
+      () =>
+        cleanupRaw.$queryRaw`SELECT 1 FROM app_user_invite_tokens WHERE "userId" = ${userId} FOR UPDATE NOWAIT`,
+    ],
+    [
+      "the reset",
+      () =>
+        cleanupRaw.$queryRaw`SELECT 1 FROM app_password_reset_tokens WHERE "userId" = ${userId} FOR UPDATE NOWAIT`,
+    ],
+    [
+      "the account",
+      () => cleanupRaw.$queryRaw`SELECT 1 FROM users WHERE id = ${userId} FOR NO KEY UPDATE NOWAIT`,
+    ],
+  ];
+  const locked: string[] = [];
+
+  for (const [name, take] of rows) {
+    try {
+      await take();
+    } catch (error) {
+      if (!String(error).includes("55P03")) {
+        throw error;
+      }
+
+      locked.push(name);
+    }
+  }
+
+  return locked;
+};
+
+describe("a payment in a language while the links of the account are in other hands", () => {
+  it.each(PAYERS)(
+    "waits for them before it touches a link or the account: %s",
+    async (_name, open) => {
+      const stand = await createOrderStand(ids);
+      const { userId, opened } = await open(stand);
+
+      await createLink(userId, { createdAt: stand.clock.now() });
+      await createResetLink(userId, stand.clock.now());
+      payPage(stand, opened);
+
+      const held = await holdTransaction((tx) => lockAccountLinks(tx, userId));
+      const paying = tellOrder(stand, opened);
+
+      try {
+        expect(await untilBlockedOrSettled("pg_advisory_xact_lock", paying)).toBe("blocked");
+        expect(await listLockedRowsOf(userId)).toEqual([]);
+        expect(await readLanguageOf(userId)).toBeNull();
+      } finally {
+        await held.commit();
+        await Promise.allSettled([paying]);
+      }
+
+      await paying;
+
+      expect(await listTransactions(userId)).toHaveLength(1);
+      expect(await readLanguageOf(userId)).toBe("uk");
     },
     RACE_MS,
   );

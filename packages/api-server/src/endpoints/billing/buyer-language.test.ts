@@ -14,6 +14,7 @@ import {
   createOrderStand,
   type OrderStand,
   readAccount,
+  readOrder,
   setPassword,
 } from "../../test/order-fixtures";
 import {
@@ -153,6 +154,65 @@ describe("two purchases in two languages", () => {
   });
 });
 
+type OrderOfPage = { locale: string; startedAfterMs: number };
+
+const ORDERS_OF_ONE_PAGE: [name: string, orders: [OrderOfPage, OrderOfPage]][] = [
+  [
+    "in the order they were started",
+    [
+      { locale: "uk", startedAfterMs: 0 },
+      { locale: "en", startedAfterMs: MS_PER_MINUTE },
+    ],
+  ],
+  [
+    "the newer one first",
+    [
+      { locale: "en", startedAfterMs: MS_PER_MINUTE },
+      { locale: "uk", startedAfterMs: 0 },
+    ],
+  ],
+];
+
+describe("two orders of one account that lead to one purchase page", () => {
+  it.each(ORDERS_OF_ONE_PAGE)(
+    "leave the language of the newer one once the page is paid: written and opened %s",
+    async (_name, orders) => {
+      const stand = await createOrderStand(ids);
+      const holder = await createHolder(ids);
+      const startedAt = stand.clock.now();
+      const opened = [];
+
+      for (const { locale, startedAfterMs } of orders) {
+        stand.clock.set(after(startedAt, startedAfterMs));
+        opened.push(await openCheckout(stand, await startAsHolder(stand, holder, { locale })));
+      }
+
+      const [page, again] = opened;
+
+      if (page === undefined || again === undefined) {
+        throw new Error("two orders were to be opened");
+      }
+
+      stand.clock.set(after(startedAt, MS_PER_HOUR / 2));
+      payPage(stand, page);
+      await tellOrder(stand, page);
+
+      const kept = await Promise.all(opened.map(({ orderId }) => readOrder(orderId)));
+
+      expect(kept.map(({ purchaseId }) => purchaseId)).toEqual([
+        page.purchase.id,
+        page.purchase.id,
+      ]);
+      expect(kept.map(({ createdAt }) => createdAt)).toEqual(
+        orders.map(({ startedAfterMs }) => after(startedAt, startedAfterMs)),
+      );
+      expect(await listTransactions(holder.id)).toHaveLength(1);
+      expect(await readLanguageOf(holder.id)).toBe("en");
+      expect(await listLetterRows(holder.id)).toMatchObject([{ kind: "ACTIVE", locale: "en" }]);
+    },
+  );
+});
+
 type Silent = [name: string, go: (stand: OrderStand, account: User) => Promise<unknown>];
 
 const inUkrainian = (stand: OrderStand, { email }: User, autoRenew = false) =>
@@ -199,6 +259,30 @@ describe("the language of an account", () => {
 
     expect(await readLanguageOf(account.id)).toBe("en");
   });
+
+  it.each(["en", null])(
+    "is not written by a payment of a holder that is recorded when it is returned in full: %s before",
+    async (locale) => {
+      const stand = await createOrderStand(ids);
+      const holder = await createHolder(ids, { locale });
+      const opened = await openCheckout(
+        stand,
+        await startAsHolder(stand, holder, { locale: "uk" }),
+      );
+
+      payPage(stand, opened);
+      refundInvoice(opened.invoice, stand.clock.now());
+      await tellOrder(stand, opened);
+
+      expect(
+        (await listTransactions(holder.id)).map(({ kind, periodStart }) => [kind, periodStart]),
+      ).toEqual([
+        ["ONE_OFF", null],
+        ["REFUND", null],
+      ]);
+      expect(await readAccount(holder.email)).toEqual(holder);
+    },
+  );
 
   it("is not changed by a renewal of a purchase in another language", async () => {
     const stand = await createOrderStand(ids);
