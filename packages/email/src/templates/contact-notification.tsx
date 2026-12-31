@@ -21,7 +21,7 @@ export const contactNotificationEmail = defineEmail<ContactNotificationEmailProp
   subject: () => SUBJECT,
   preview: () => "A visitor wrote through the contact form.",
   Body: ({ name, contact, program, message, recipientName }) => (
-    <Section>
+    <Section style={theme.longWords}>
       <Heading style={theme.heading}>{SUBJECT}</Heading>
       <Text style={theme.text}>{greet(recipientName)}</Text>
       <Text style={theme.text}>

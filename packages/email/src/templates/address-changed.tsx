@@ -23,7 +23,7 @@ export const addressChangedEmail = defineEmail<AddressChangedEmailProps>({
     const { changedAddress, greeting, layout } = letterSetOf(language).texts;
 
     return (
-      <Section>
+      <Section style={theme.longWords}>
         <Heading style={theme.heading}>{changedAddress.subject}</Heading>
         <Text style={theme.text}>{greet(recipientName, greeting)}</Text>
         <Text style={theme.text}>{fillWords(changedAddress.changed, { email: address })}</Text>

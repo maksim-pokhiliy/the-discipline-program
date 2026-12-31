@@ -25,7 +25,7 @@ export const addressLinkEmail = defineEmail<AddressLinkEmailProps>({
     const { format, texts } = letterSetOf(language);
 
     return (
-      <Section>
+      <Section style={theme.longWords}>
         <Heading style={theme.heading}>{texts.changedAddress.subject}</Heading>
         <Text style={theme.text}>{greet(recipientName, texts.greeting)}</Text>
         <Text style={theme.text}>
