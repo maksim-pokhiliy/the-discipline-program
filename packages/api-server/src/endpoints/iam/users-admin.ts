@@ -1,9 +1,11 @@
 import { UserRole } from "@repo/contracts/iam/auth";
+import { type ResendInviteResponse } from "@repo/contracts/iam/invite-token";
 import {
   type AdminUserListItem,
   type CreateUserData,
   type GetUsersPageDataResponse,
   type UpdateUserData,
+  type UpdateUserResponse,
   type UpdateUserRoleData,
   type User,
 } from "@repo/contracts/iam/user";
@@ -89,7 +91,11 @@ export const iamUserAdminApi = {
     return user;
   },
 
-  updateUser: async (actorId: string, id: string, data: UpdateUserData): Promise<User> => {
+  updateUser: async (
+    actorId: string,
+    id: string,
+    data: UpdateUserData,
+  ): Promise<UpdateUserResponse> => {
     await requireAdminStrict(actorId);
 
     const existing = await findOrThrow(prisma.user.findUnique({ where: { id } }), "User");
@@ -178,7 +184,7 @@ export const iamUserAdminApi = {
     }
   },
 
-  resendInvite: async (actorId: string, userId: string): Promise<{ expiresAt: Date }> => {
+  resendInvite: async (actorId: string, userId: string): Promise<ResendInviteResponse> => {
     const { user, plainToken, expiresAt } = await prisma.$transaction(async (tx) => {
       await lockAccountLinks(tx, userId);
 
@@ -212,6 +218,6 @@ export const iamUserAdminApi = {
       language: letterLanguageOf(user.locale),
     });
 
-    return { expiresAt };
+    return { expiresAt, letter: "NOT_CONFIRMED" };
   },
 };

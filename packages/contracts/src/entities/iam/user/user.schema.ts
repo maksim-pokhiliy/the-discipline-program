@@ -38,11 +38,13 @@ export const updateUserRoleSchema = z.object({
   role: userRoleSchema,
 });
 
+export const emailAddressSchema = z
+  .string()
+  .transform((value) => value.trim().toLowerCase())
+  .pipe(z.string().email().max(320));
+
 export const createUserSchema = z.object({
-  email: z
-    .string()
-    .transform((value) => value.trim().toLowerCase())
-    .pipe(z.string().email().max(320)),
+  email: emailAddressSchema,
   name: z.string().min(1).max(120).nullable().default(null),
   role: z.enum([UserRole.ATHLETE, UserRole.COACH]),
   timezone: timezoneSchema.default("UTC"),
@@ -50,8 +52,11 @@ export const createUserSchema = z.object({
 });
 
 export const updateUserSchema = z.object({
+  email: emailAddressSchema.optional(),
   name: z.string().min(1).max(120).nullable().optional(),
   role: userRoleSchema.optional(),
   timezone: timezoneSchema.optional(),
   coachIds: z.array(z.string().cuid()).optional(),
 });
+
+export const letterOutcomeSchema = z.enum(["SENT", "NOT_CONFIRMED"]);

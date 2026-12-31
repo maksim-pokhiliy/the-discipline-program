@@ -23,7 +23,7 @@ export const UserDetailForm: React.FC<UserDetailFormProps> = ({ user }) => {
   const { mutate: updateUser, isPending } = useUpdateUser();
 
   const methods = useForm<UpdateUserData>({
-    resolver: zodResolver(updateUserSchema),
+    resolver: zodResolver(updateUserSchema.omit({ email: true })),
     defaultValues: {
       name: user.name ?? "",
       role: user.role,
@@ -38,7 +38,7 @@ export const UserDetailForm: React.FC<UserDetailFormProps> = ({ user }) => {
         ? { ...data, coachIds: undefined }
         : data;
 
-    updateUser({ id: user.id, data: payload });
+    updateUser({ user, data: payload });
   };
 
   return (

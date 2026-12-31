@@ -36,6 +36,14 @@ const ukTexts: LetterTexts = {
     },
     notAsked: "Якщо запит не від тебе, просто не зважай на цей лист: пароль не зміниться.",
   },
+  changedAddress: {
+    subject: "Новий email твого акаунта",
+    changed: "Твій акаунт у The Discipline Program тепер прив’язано до {email}.",
+    samePassword: "Відтепер входь із цим email. Пароль той самий.",
+    unknownPassword:
+      "Якщо не знаєш пароля, натисни «Не пам’ятаєш пароль?» на сторінці входу і встанови новий.",
+    signIn: "Увійти",
+  },
   subjects: {
     paid: "Оплату отримано: {program}",
     renewed: "Підписку продовжено: {program}",

@@ -91,10 +91,23 @@ export const holdLiveLinksInTx = async (
   `;
 };
 
+export const endResetLinksInTx = async (
+  _tx: TxClient,
+  _userId: string,
+  _now: Date,
+): Promise<void> => {
+  throw new Error("endResetLinksInTx is not implemented");
+};
+
 export const withdrawLinksInTx = async (
   tx: Pick<TxClient, "$executeRaw">,
   userId: string,
+  { isCounted = true }: { isCounted?: boolean } = {},
 ): Promise<void> => {
+  if (!isCounted) {
+    throw new Error("withdrawLinksInTx with isCounted: false is not implemented");
+  }
+
   await tx.$executeRaw`
     UPDATE app_user_invite_tokens SET "tokenHash" = 'withdrawn:' || id WHERE "userId" = ${userId}
   `;
@@ -102,8 +115,17 @@ export const withdrawLinksInTx = async (
 
 export const moveAddressInTx = async (
   tx: TxClient,
-  { userId, from, to }: { userId: string; from: string; to: string },
+  {
+    userId,
+    from,
+    to,
+    by = "BUYER",
+  }: { userId: string; from: string; to: string; by?: "BUYER" | "ADMIN" },
 ): Promise<"MOVED" | "NOT_EXPECTED_ACCOUNT" | "ADDRESS_TAKEN"> => {
+  if (by === "ADMIN") {
+    throw new Error("moveAddressInTx by an ADMIN is not implemented");
+  }
+
   const expected = { id: userId, email: from, password: null, deletedAt: null };
   const account = await tx.user.findFirst({ where: expected, select: { id: true } });
 

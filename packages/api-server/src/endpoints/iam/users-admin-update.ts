@@ -1,7 +1,7 @@
 import { type User as PrismaUser } from "@prisma/client";
 
 import { UserRole } from "@repo/contracts/iam/auth";
-import { type UpdateUserData, type User } from "@repo/contracts/iam/user";
+import { type UpdateUserData, type UpdateUserResponse, type User } from "@repo/contracts/iam/user";
 import { BadRequestError, ConflictError, ForbiddenError } from "@repo/errors";
 
 import { prisma } from "../../db/client";
@@ -137,14 +137,20 @@ export const updateUserImpl = async (
   actorId: string,
   id: string,
   data: UpdateUserData,
-): Promise<User> => {
+): Promise<UpdateUserResponse> => {
   const plan = planUpdate(existing, data);
 
   validateUpdate(actorId, id, data, plan);
   await assertHeadCoachUnique(id, plan.newRole);
 
+  if (data.email !== undefined && data.email !== existing.email) {
+    throw new Error("The change of an address in updateUserImpl is not implemented");
+  }
+
   try {
-    return await prisma.$transaction((tx) => applyInTx(tx, id, data, plan));
+    const user = await prisma.$transaction((tx) => applyInTx(tx, id, data, plan));
+
+    return { ...user, letter: "NOT_DUE" };
   } catch (error) {
     return handlePrismaError(error, { entity: "User" });
   }

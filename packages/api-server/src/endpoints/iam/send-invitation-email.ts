@@ -1,6 +1,7 @@
 import { invitationEmail } from "@repo/email";
 import { baseEnv } from "@repo/env/base";
 
+import { type EmailDelivery } from "../../infrastructure/email/email-delivery";
 import {
   resolveEmailConfig,
   type ResolvedEmailConfig,
@@ -17,6 +18,20 @@ type SendInvitationEmailInput = {
   plainToken: string;
   expiresInHours: number;
   language?: string;
+};
+
+export const inviteUrlOf = (_plainToken: string, _language?: string): string => {
+  throw new Error("inviteUrlOf is not implemented");
+};
+
+export const linkHoursOf = (_expiresAt: Date): number => {
+  throw new Error("linkHoursOf is not implemented");
+};
+
+export const deliverInvitationEmail = async (
+  _input: SendInvitationEmailInput,
+): Promise<EmailDelivery> => {
+  throw new Error("deliverInvitationEmail is not implemented");
 };
 
 export const sendInvitationEmail = async (input: SendInvitationEmailInput): Promise<void> => {
