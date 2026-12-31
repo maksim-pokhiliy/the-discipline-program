@@ -28,7 +28,7 @@ export const ResetPasswordView = ({
     line={words.resetPassword.line}
   >
     <Stack spacing={3} sx={{ width: "100%" }}>
-      <ResetPasswordForm token={token} email={email} words={words} tag={language.tag} />
+      <ResetPasswordForm token={token} email={email} words={words} language={language} />
     </Stack>
   </SignInFrame>
 );

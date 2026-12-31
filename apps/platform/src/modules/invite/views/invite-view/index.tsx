@@ -47,7 +47,7 @@ export const InviteView = ({ token, invite, language, languages, words }: Invite
       smallLine={restOfLifeOf(invite.expiresAt, words.invite, language.tag)}
     >
       <Stack spacing={3} sx={{ width: "100%" }}>
-        <SetPasswordForm token={token} email={invite.email} words={words} tag={language.tag} />
+        <SetPasswordForm token={token} email={invite.email} words={words} language={language} />
       </Stack>
     </SignInFrame>
   );

@@ -20,13 +20,13 @@ import {
   NewPasswordFields,
   newPasswordSchema,
 } from "@app/lib/components/new-password-fields";
-import type { PageWords } from "@app/lib/words/words.types";
+import type { PageLanguage, PageWords } from "@app/lib/words/words.types";
 
 type SetPasswordFormProps = {
   token: string;
   email: string;
   words: Pick<PageWords, "fields" | "newPassword" | "invite">;
-  tag: string;
+  language: PageLanguage;
 };
 
 const CONSUME_TIMEOUT_MS = 10_000;
@@ -58,7 +58,7 @@ const consumeInvite = async (
   }
 };
 
-const useSetPassword = ({ token, email, words }: Omit<SetPasswordFormProps, "tag">) => {
+const useSetPassword = ({ token, email, words, language }: SetPasswordFormProps) => {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { invite, newPassword } = words;
@@ -86,14 +86,14 @@ const useSetPassword = ({ token, email, words }: Omit<SetPasswordFormProps, "tag
       const signInResult = await signIn("credentials", { email, password, redirect: false });
 
       if (signInResult?.ok) {
-        toast.success(invite.welcome);
+        toast.success(<span lang={language.code}>{invite.welcome}</span>);
         router.replace(redirectTo);
         router.refresh();
 
         return;
       }
 
-      toast.success(invite.passwordSet);
+      toast.success(<span lang={language.code}>{invite.passwordSet}</span>);
       router.replace(`/login?email=${encodeURIComponent(email)}`);
     } catch {
       toast.error(newPassword.unexpected);
@@ -105,9 +105,9 @@ const useSetPassword = ({ token, email, words }: Omit<SetPasswordFormProps, "tag
   return { isSubmitting, setPassword };
 };
 
-export const SetPasswordForm = ({ token, email, words, tag }: SetPasswordFormProps) => {
+export const SetPasswordForm = ({ token, email, words, language }: SetPasswordFormProps) => {
   const { fields, invite } = words;
-  const { isSubmitting, setPassword } = useSetPassword({ token, email, words });
+  const { isSubmitting, setPassword } = useSetPassword({ token, email, words, language });
   const [timezone, setTimezone] = useState<string | null>(null);
 
   useEffect(() => {
@@ -140,7 +140,7 @@ export const SetPasswordForm = ({ token, email, words, tag }: SetPasswordFormPro
         errors={formState.errors}
         isDisabled={isSubmitting}
         words={words}
-        tag={tag}
+        tag={language.tag}
       />
 
       <Button type="submit" variant="contained" size="large" fullWidth disabled={isSubmitting}>

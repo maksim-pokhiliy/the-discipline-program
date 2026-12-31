@@ -85,7 +85,7 @@ export const PlatformLoginPage = ({
         return;
       }
 
-      toast.success(login.welcomeBack);
+      toast.success(<span lang={language.code}>{login.welcomeBack}</span>);
       router.replace(wayBack ?? (outcome.role ? ROLE_HOMES[outcome.role] : FALLBACK_ROLE_HOME));
     },
   });

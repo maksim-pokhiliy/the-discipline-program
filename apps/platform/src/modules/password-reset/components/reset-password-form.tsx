@@ -18,13 +18,13 @@ import {
   NewPasswordFields,
   newPasswordSchema,
 } from "@app/lib/components/new-password-fields";
-import type { PageWords } from "@app/lib/words/words.types";
+import type { PageLanguage, PageWords } from "@app/lib/words/words.types";
 
 type ResetPasswordFormProps = {
   token: string;
   email: string;
   words: Pick<PageWords, "fields" | "newPassword" | "resetPassword">;
-  tag: string;
+  language: PageLanguage;
 };
 
 const CONSUME_TIMEOUT_MS = 10_000;
@@ -52,7 +52,7 @@ const consumeReset = async (token: string, password: string): Promise<Response> 
   }
 };
 
-const useResetPassword = ({ token, email, words }: Omit<ResetPasswordFormProps, "tag">) => {
+const useResetPassword = ({ token, email, words, language }: ResetPasswordFormProps) => {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { resetPassword, newPassword } = words;
@@ -78,7 +78,7 @@ const useResetPassword = ({ token, email, words }: Omit<ResetPasswordFormProps, 
 
       await parseConsumeResponse(response);
 
-      toast.success(resetPassword.updated);
+      toast.success(<span lang={language.code}>{resetPassword.updated}</span>);
       router.replace(`/login?email=${encodeURIComponent(email)}`);
     } catch {
       toast.error(newPassword.unexpected);
@@ -90,9 +90,9 @@ const useResetPassword = ({ token, email, words }: Omit<ResetPasswordFormProps, 
   return { isSubmitting, updatePassword };
 };
 
-export const ResetPasswordForm = ({ token, email, words, tag }: ResetPasswordFormProps) => {
+export const ResetPasswordForm = ({ token, email, words, language }: ResetPasswordFormProps) => {
   const { fields, resetPassword } = words;
-  const { isSubmitting, updatePassword } = useResetPassword({ token, email, words });
+  const { isSubmitting, updatePassword } = useResetPassword({ token, email, words, language });
   const { register, handleSubmit, formState } = useForm<NewPasswordData>({
     resolver: zodResolver(newPasswordSchema),
     defaultValues: { password: "", confirmPassword: "" },
@@ -107,7 +107,7 @@ export const ResetPasswordForm = ({ token, email, words, tag }: ResetPasswordFor
         errors={formState.errors}
         isDisabled={isSubmitting}
         words={words}
-        tag={tag}
+        tag={language.tag}
       />
 
       <Button type="submit" variant="contained" size="large" fullWidth disabled={isSubmitting}>
