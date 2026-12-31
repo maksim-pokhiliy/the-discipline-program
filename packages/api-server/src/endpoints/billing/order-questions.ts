@@ -68,7 +68,11 @@ const listOrders = async (told: UnfinishedMessage[], now: Date): Promise<ListedO
     const orders = await withMappedErrors(
       prisma.purchaseOrder.findMany({
         where: { AND: [where, { id: { notIn: listed.map(({ id }) => id) } }] },
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        orderBy: [
+          { checkedAt: { sort: "asc", nulls: "first" } },
+          { createdAt: "asc" },
+          { id: "asc" },
+        ],
         take: MAX_ORDERS + 1 - listed.length,
         select: { id: true, createdAt: true, checkedAt: true },
       }),
