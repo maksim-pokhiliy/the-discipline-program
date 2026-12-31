@@ -6,9 +6,8 @@ import { AuthProvider } from "@repo/auth";
 import { NextProvider } from "@repo/mui";
 import { fontVariables } from "@repo/mui/fonts";
 import { QueryProvider } from "@repo/query";
-import { Toaster } from "@repo/ui";
 
-import { DateLocalizationProvider } from "@app/lib/components";
+import { DateLocalizationProvider, ToastRegion } from "@app/lib/components";
 
 type RootLayoutProps = Readonly<{ children: React.ReactNode }>;
 
@@ -30,9 +29,9 @@ const RootLayout = ({ children }: RootLayoutProps) => {
         <NextProvider>
           <QueryProvider>
             <AuthProvider>
-              <DateLocalizationProvider>{children}</DateLocalizationProvider>
-
-              <Toaster position="top-right" />
+              <ToastRegion>
+                <DateLocalizationProvider>{children}</DateLocalizationProvider>
+              </ToastRegion>
               {isVercelDeployment && <Analytics />}
               {isVercelDeployment && <SpeedInsights />}
             </AuthProvider>

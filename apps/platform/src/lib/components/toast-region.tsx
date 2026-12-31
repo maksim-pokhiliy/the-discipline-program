@@ -1,9 +1,35 @@
 "use client";
 
-import { type ReactNode } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+
+import { Toaster } from "@repo/ui";
 
 export type ToastRegionProps = {
   children: ReactNode;
 };
 
-export const ToastRegion = (_props: ToastRegionProps) => null;
+type NameRegion = (label: string | null) => void;
+
+const ToastRegionContext = createContext<NameRegion | null>(null);
+
+export const useToastRegionLabel = (label: string): void => {
+  const nameRegion = useContext(ToastRegionContext);
+
+  useEffect(() => {
+    nameRegion?.(label);
+
+    return () => nameRegion?.(null);
+  }, [label, nameRegion]);
+};
+
+export const ToastRegion = ({ children }: ToastRegionProps) => {
+  const [label, setLabel] = useState<string | null>(null);
+
+  return (
+    <ToastRegionContext value={setLabel}>
+      {children}
+
+      <Toaster position="top-right" {...(label !== null && { regionLabel: label })} />
+    </ToastRegionContext>
+  );
+};
