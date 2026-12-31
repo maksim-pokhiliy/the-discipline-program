@@ -2,10 +2,9 @@ import { z } from "zod";
 
 import { Currency } from "../../../common";
 
-const PRICE_ID_PATTERN = /^[a-z0-9]+$/;
+const PRICE_ID_PATTERN = /^c[a-z0-9]{8,}$/;
 const MAX_NAME_LENGTH = 120;
-const NAME_PATTERN = /^[^\p{Cc}\p{Cs}\u202A-\u202E\u2066-\u2069]*$/u;
-const LETTER_OR_DIGIT_PATTERN = /[\p{L}\p{Nd}]/u;
+const NAME_PATTERN = /^(?=.*[\p{L}\p{Nd}])[^\p{Cc}\p{Cs}\u202A-\u202E\u2066-\u2069]*$/su;
 const MAX_EMAIL_LENGTH = 320;
 const MIN_LOCALE_LENGTH = 2;
 const MAX_LOCALE_LENGTH = 35;
@@ -29,15 +28,9 @@ const answeredDateSchema = z.union([z.string(), z.date()]).pipe(z.coerce.date())
 
 export const startOrderRequestSchema = z
   .object({
-    priceId: z.string().cuid().regex(PRICE_ID_PATTERN),
+    priceId: z.string().regex(PRICE_ID_PATTERN),
     autoRenew: z.boolean(),
-    name: z
-      .string()
-      .trim()
-      .min(1)
-      .max(MAX_NAME_LENGTH)
-      .regex(NAME_PATTERN)
-      .regex(LETTER_OR_DIGIT_PATTERN),
+    name: z.string().trim().min(1).max(MAX_NAME_LENGTH).pipe(z.string().regex(NAME_PATTERN)),
     email: orderEmailSchema,
     locale: orderLocaleSchema,
   })
