@@ -11,7 +11,12 @@ import { prisma } from "../../db/client";
 import { TX_BUDGET_DEFAULT } from "../../db/transaction-config";
 import { type TxClient } from "../../db/tx";
 import { handlePrismaError, withMappedErrors } from "../../utils";
-import { holdLiveLinksInTx, moveAddressInTx, readAddressOwner } from "../iam/account-by-email";
+import {
+  holdLiveLinksInTx,
+  moveAddressInTx,
+  readAddressOwner,
+  withdrawLinksInTx,
+} from "../iam/account-by-email";
 import { iamInviteTokenApi, lockAccountLinks } from "../iam/invite-token";
 import { hashPlainToken } from "../iam/plain-token";
 
@@ -128,6 +133,7 @@ const repairInTx = async (tx: TxClient, repair: Repair): Promise<FixOrderEmailRe
     data: { consumedAt: now },
   });
   await tx.purchaseOrder.update({ where: { id: order.id }, data: { email } });
+  await withdrawLinksInTx(tx, userId);
   await oweLetterAgainInTx(tx, purchase.id, now);
 
   return { outcome: "FIXED", email };

@@ -85,6 +85,15 @@ export const holdLiveLinksInTx = async (
   `;
 };
 
+export const withdrawLinksInTx = async (
+  tx: Pick<TxClient, "$executeRaw">,
+  userId: string,
+): Promise<void> => {
+  await tx.$executeRaw`
+    UPDATE app_user_invite_tokens SET "tokenHash" = 'withdrawn:' || id WHERE "userId" = ${userId}
+  `;
+};
+
 export const moveAddressInTx = async (
   tx: TxClient,
   { userId, from, to }: { userId: string; from: string; to: string },
