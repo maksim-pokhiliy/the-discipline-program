@@ -13,6 +13,7 @@ import { createBarrier, type HeldTransaction } from "./concurrency";
 import { type FakeEmail } from "./fake-email";
 import { type LedgerInvoice, payInvoice } from "./fake-payment";
 import { cleanupRaw } from "./helpers";
+import { listLockWaiters, untilWaitsOrEnds } from "./lock-waiters";
 import { newEmail, type OrderStand, readAccount, readOrder } from "./order-fixtures";
 import { sendList } from "./owed-email-fixtures";
 import { createInvoicedPurchase, type InvoicedPurchase, storedCardOf } from "./payment-fixtures";
@@ -165,7 +166,7 @@ export const buyAsAthlete = async (
 const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 const MEETING_MS = 1_500;
-const QUEUE_MS = 400;
+const QUEUE_LIMIT_MS = 5_000;
 
 export const meetAtBank = ({ payment }: Pick<PurchaseStand, "payment">, size: number): void => {
   const meet = createBarrier(size);
@@ -197,10 +198,11 @@ export const queueBehind = async <T>(
 
   try {
     for (const operation of operations) {
+      const waitingBefore = await listLockWaiters();
       const settled = Promise.allSettled([operation()]);
 
       running.push(settled);
-      await Promise.race([settled, pause(QUEUE_MS)]);
+      await untilWaitsOrEnds(settled, waitingBefore, QUEUE_LIMIT_MS);
     }
   } finally {
     await held.commit();
