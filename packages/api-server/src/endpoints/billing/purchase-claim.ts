@@ -25,6 +25,8 @@ const PAGE_LIFE_MS = INVOICE_VALIDITY_SECONDS * MS_PER_SECOND;
 export type ClaimedPurchase = Pick<Purchase, "id" | "userId" | "expiresAt" | "startedBy"> &
   PurchaseTerms & { productTitle: string };
 
+export type OrderToLink = { id: string; secretHash: string };
+
 type PagesInTheWay = {
   confirmations: Purchase[];
   same: OpenPurchase | null;
@@ -149,6 +151,7 @@ export const claimPurchase = async (
   userId: string,
   request: StartPurchaseRequest,
   now: () => Date,
+  _order?: OrderToLink,
 ): Promise<ClaimOutcome> => {
   try {
     return await prisma.$transaction(

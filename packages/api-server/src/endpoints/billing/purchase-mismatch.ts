@@ -16,7 +16,12 @@ type RefusedInvoice = { providerRef: string; isPageLeftOnMismatch?: boolean };
 type InvoiceField = "invoice" | "reference" | "amount" | "currency";
 
 export const findMismatch = (
-  { id, providerRef, amountCents, currency }: Purchase,
+  {
+    id,
+    providerRef,
+    amountCents,
+    currency,
+  }: Pick<Purchase, "id" | "providerRef" | "amountCents" | "currency">,
   state: PurchaseState,
 ): InvoiceField | null => {
   if (providerRef !== null && providerRef !== state.providerRef) {

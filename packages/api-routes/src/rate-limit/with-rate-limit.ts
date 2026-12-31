@@ -27,7 +27,7 @@ const denyIfExceeded = (result: RateLimitResult): void => {
 };
 
 export const withRateLimit =
-  (handler: RouteHandler, tier: RateLimitTierValue): RouteHandler =>
+  (handler: RouteHandler, tier: RateLimitTierValue, _callerKeyPrefix?: string): RouteHandler =>
   async (request, context) => {
     const limiter = getRateLimiter();
 
@@ -106,6 +106,7 @@ export type CredentialsRateLimitConfig = {
   identifierFields: readonly string[];
   identifierParse?: CredentialIdentifierParse;
   identifierKeyPrefix?: string;
+  callerKeyPrefix?: string;
 };
 
 const reportRateLimiterFault = (error: unknown): void => {

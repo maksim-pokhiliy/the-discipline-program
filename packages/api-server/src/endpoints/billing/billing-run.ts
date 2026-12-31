@@ -44,6 +44,7 @@ export type BillingRunReport = {
   questions: ListResult;
   charges: ChargeList;
   refundChecks: ListResult;
+  orders: ListResult;
   notices: number;
   reminders: number;
   emails: ListResult;
@@ -267,6 +268,7 @@ const runBilling = async ({
     ended,
     reminders,
     ...work,
+    orders: NOTHING_DONE,
     emails: await sendEmails({ sendEmail, now }, startedAt),
   };
 

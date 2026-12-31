@@ -11,7 +11,7 @@ import { logger } from "@repo/shared";
 import { prisma } from "../../db/client";
 import { type TxClient } from "../../db/tx";
 import { mapToInviteToken, ROLE_MAP } from "../../mappers/iam";
-import { sha256Hex } from "../../utils";
+import { notImplemented, sha256Hex } from "../../utils";
 
 import { iamAuthService } from "./auth-service";
 
@@ -21,8 +21,10 @@ const GENERIC_GONE_MESSAGE = "This invite link is no longer valid";
 
 type IssueInviteTokenInput = {
   userId: string;
-  createdByAdminId: string;
+  createdByAdminId: string | null;
   ttlHours?: number;
+  plainToken?: string;
+  now?: Date;
 };
 
 type IssueInviteTokenResult = {
@@ -98,6 +100,14 @@ export const iamInviteTokenApi = {
     prisma.$transaction((tx) => issueInTx(tx, input)),
 
   issueInTx,
+
+  issueWithinLimitInTx: async (
+    _tx: TxClient,
+    _input: IssueInviteTokenInput,
+  ): Promise<IssueInviteTokenResult> => notImplemented("iamInviteTokenApi.issueWithinLimitInTx"),
+
+  canAskForLetter: async (_plainToken: string): Promise<boolean> =>
+    notImplemented("iamInviteTokenApi.canAskForLetter"),
 
   validate: async (plainToken: string): Promise<InviteToken> => {
     const tokenHash = hashToken(plainToken);

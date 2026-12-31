@@ -26,10 +26,11 @@ import {
   type ClaimOutcome,
   claimPurchase,
   movePurchase,
+  type OrderToLink,
 } from "./purchase-claim";
 import { grantFreeProduct } from "./purchase-free";
 import { readOpenPurchasesInTheWay } from "./purchase-in-the-way";
-import { createInvoice, removeInvoice } from "./purchase-invoice";
+import { athleteProfileUrl, createInvoice, removeInvoice } from "./purchase-invoice";
 import { settlePages, settlePurchasesInTheWay } from "./purchase-page-settlement";
 import { recoverUnappliedPurchases } from "./purchase-recovery";
 import { isFreePrice } from "./purchase-rules";
@@ -41,8 +42,14 @@ export type BillingPurchaseDeps = {
   now?: (() => Date) | undefined;
 };
 
+type OrderToOpen = OrderToLink & { redirectUrl: string };
+
 export type BillingPurchaseApi = {
-  start(userId: string, request: StartPurchaseRequest): Promise<StartPurchaseResponse>;
+  start(
+    userId: string,
+    request: StartPurchaseRequest,
+    order?: OrderToOpen,
+  ): Promise<StartPurchaseResponse>;
 };
 
 const openInvoice = async (
@@ -50,7 +57,10 @@ const openInvoice = async (
   purchase: ClaimedPurchase,
 ): Promise<CreatePurchaseResult> => {
   try {
-    return await createInvoice(payment, purchase);
+    return await createInvoice(payment, purchase, {
+      redirectUrl: athleteProfileUrl(),
+      walletId: purchase.userId,
+    });
   } catch (error) {
     await movePurchase(purchase.id, { from: "CLAIMED", to: { stage: "UNCONFIRMED" } });
 

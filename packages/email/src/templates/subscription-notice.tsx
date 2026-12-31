@@ -9,6 +9,7 @@ export type SubscriptionNotice = {
   subject: string;
   paragraphs: string[];
   profileUrl: string;
+  passwordLink?: { url: string; expiresInHours: number; expiresAt: Date };
 };
 
 export const subscriptionNoticeEmail = defineEmail<SubscriptionNotice>({

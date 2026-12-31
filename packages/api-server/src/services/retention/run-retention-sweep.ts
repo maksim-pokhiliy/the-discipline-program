@@ -15,6 +15,7 @@ export type RetentionSweepResult = {
   inviteTokenDeleted: number;
   actionItemDeleted: number;
   contactSubmissionDeleted: number;
+  purchaseOrderDeleted: number;
 };
 
 const subtractDays = (now: Date, days: number): Date => new Date(now.getTime() - days * MS_PER_DAY);
@@ -51,6 +52,7 @@ export const runRetentionSweep = async (
       inviteTokenDeleted: inviteToken.count,
       actionItemDeleted: actionItem.count,
       contactSubmissionDeleted: contactSubmissionCount,
+      purchaseOrderDeleted: 0,
     };
   }, TX_BUDGET_BULK);
 

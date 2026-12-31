@@ -57,11 +57,14 @@ type Handler = (
 const STATEMENT_PATH = "/api/merchant/statement";
 const PAGE_PATH = "/pay";
 const NEXT_CHARGE_PATH = "/stub/next-charge";
+const NEXT_PAGE_PATH = "/stub/next-page";
+const REFUND_PATH = "/stub/refund";
 const DEFAULT_CHARGE: NextCharge = { kind: "PAID" };
 const PAGE_DECLINE_CODE = "59";
 const STUB_CARD = { maskedPan: "424242******4242", paymentSystem: "visa" };
 const BAD_REQUEST = 400;
 const NOT_FOUND = 404;
+const NOT_IMPLEMENTED = 501;
 
 const wireBodyOf = (invoice: LedgerInvoice): Record<string, unknown> =>
   toWireBody(invoiceStateOf(invoice));
@@ -206,6 +209,8 @@ const HANDLERS: Record<string, Handler> = {
 
     return jsonReply(bank.nextCharge);
   },
+  [`POST ${NEXT_PAGE_PATH}`]: () => refusal(NOT_IMPLEMENTED, "not implemented"),
+  [`POST ${REFUND_PATH}`]: () => refusal(NOT_IMPLEMENTED, "not implemented"),
 };
 
 export const createStubBank = (): StubBank => {

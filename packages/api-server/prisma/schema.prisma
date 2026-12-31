@@ -246,6 +246,7 @@ model Product {
   plans          ProductPlan[]
   subscriptions  Subscription[]
   purchases      Purchase[]
+  orders         PurchaseOrder[]
   translations   ProductTranslation[]
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
@@ -292,17 +293,18 @@ model ProductPlan {
 }
 
 model Price {
-  id            String         @id @default(cuid())
+  id            String          @id @default(cuid())
   productId     String
-  product       Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product       Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
   amountCents   Int
-  currency      Currency       @default(UAH)
-  periodCount   Int            @default(4)
-  periodUnit    PeriodUnit     @default(WEEK)
-  autoRenew     Boolean        @default(true)
-  isActive      Boolean        @default(true)
+  currency      Currency        @default(UAH)
+  periodCount   Int             @default(4)
+  periodUnit    PeriodUnit      @default(WEEK)
+  autoRenew     Boolean         @default(true)
+  isActive      Boolean         @default(true)
   subscriptions Subscription[]
   purchases     Purchase[]
+  orders        PurchaseOrder[]
 
   @@index([productId, isActive])
   @@map("app_prices")
@@ -398,11 +400,46 @@ model Purchase {
   createdAt     DateTime              @default(now())
   updatedAt     DateTime              @updatedAt
   webhookEvents BillingWebhookEvent[]
+  orders        PurchaseOrder[]
 
   @@index([userId, stage])
   @@index([productId])
   @@index([priceId])
   @@map("app_purchases")
+}
+
+model PurchaseOrder {
+  id              String                @id @default(cuid())
+  stage           PurchaseOrderStage
+  productId       String
+  product         Product               @relation(fields: [productId], references: [id], onDelete: Restrict)
+  priceId         String
+  price           Price                 @relation(fields: [priceId], references: [id], onDelete: Restrict)
+  autoRenew       Boolean
+  amountCents     Int
+  currency        Currency
+  periodCount     Int
+  periodUnit      PeriodUnit
+  name            String
+  email           String
+  locale          String
+  providerRef     String?               @unique
+  secretHash      String?               @unique
+  purchaseId      String?
+  purchase        Purchase?             @relation(fields: [purchaseId], references: [id], onDelete: SetNull)
+  isAccountOpened Boolean               @default(false)
+  failureCode     String?
+  checkedAt       DateTime?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+  webhookEvents   BillingWebhookEvent[]
+
+  @@index([stage, createdAt])
+  @@index([createdAt])
+  @@index([productId])
+  @@index([priceId])
+  @@index([purchaseId])
+  @@map("app_purchase_orders")
 }
 
 model BillingWebhookEvent {
@@ -412,6 +449,8 @@ model BillingWebhookEvent {
   payload     Json
   purchaseId  String?
   purchase    Purchase?       @relation(fields: [purchaseId], references: [id], onDelete: SetNull)
+  orderId     String?
+  order       PurchaseOrder?  @relation(fields: [orderId], references: [id], onDelete: SetNull)
   receivedAt  DateTime        @default(now())
   processedAt DateTime?
   error       String?
@@ -420,6 +459,7 @@ model BillingWebhookEvent {
   @@index([receivedAt])
   @@index([processedAt])
   @@index([purchaseId])
+  @@index([orderId])
   @@map("app_billing_webhook_events")
 }
 
@@ -462,6 +502,16 @@ enum PurchaseStage {
   OPEN
   UNCONFIRMED
   CLOSED
+  PAID
+}
+
+enum PurchaseOrderStage {
+  SIGN_IN
+  CLAIMED
+  OPEN
+  CLOSED
+  UNCONFIRMED
+  REFUNDED
   PAID
 }
 
@@ -797,8 +847,8 @@ model UserInviteToken {
   tokenHash        String    @unique
   expiresAt        DateTime
   consumedAt       DateTime?
-  createdByAdminId String
-  createdBy        User      @relation("UserInviteTokensCreatedBy", fields: [createdByAdminId], references: [id], onDelete: Restrict)
+  createdByAdminId String?
+  createdBy        User?     @relation("UserInviteTokensCreatedBy", fields: [createdByAdminId], references: [id], onDelete: Restrict)
   createdAt        DateTime  @default(now())
 
   @@index([userId, consumedAt])

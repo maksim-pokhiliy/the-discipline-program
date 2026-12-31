@@ -185,13 +185,32 @@ const readPersonalCopyIds = async (athleteIds: string[]): Promise<string[]> => {
   return enrollments.map(({ planId }) => planId);
 };
 
+const readOpenedAccountIds = async (productIds: string[]): Promise<string[]> => {
+  const opened = await cleanupRaw.purchase.findMany({
+    where: { orders: { some: { productId: { in: productIds }, isAccountOpened: true } } },
+    distinct: ["userId"],
+    select: { userId: true },
+  });
+
+  return opened.map(({ userId }) => userId);
+};
+
 export const cleanupBillingFixtures = async (ids: BillingFixtureIds): Promise<void> => {
-  const ofBuyers = { in: ids.buyerIds };
-  const planIds = [...ids.planIds, ...(await readPersonalCopyIds(ids.buyerIds))];
+  const buyerIds = [...ids.buyerIds, ...(await readOpenedAccountIds(ids.productIds))];
+  const ofBuyers = { in: buyerIds };
+  const ofProducts = { in: ids.productIds };
+  const planIds = [...ids.planIds, ...(await readPersonalCopyIds(buyerIds))];
 
   await cleanupRaw.billingWebhookEvent.deleteMany({
-    where: { OR: [{ id: { in: ids.webhookEventIds } }, { purchase: { userId: ofBuyers } }] },
+    where: {
+      OR: [
+        { id: { in: ids.webhookEventIds } },
+        { purchase: { userId: ofBuyers } },
+        { order: { productId: ofProducts } },
+      ],
+    },
   });
+  await cleanupRaw.purchaseOrder.deleteMany({ where: { productId: ofProducts } });
   await cleanupRaw.planEnrollment.deleteMany({ where: { athleteId: ofBuyers } });
   await cleanupRaw.coachAthleteAssignment.deleteMany({ where: { athleteId: ofBuyers } });
   await cleanupRaw.transaction.deleteMany({ where: { userId: ofBuyers } });
@@ -199,6 +218,6 @@ export const cleanupBillingFixtures = async (ids: BillingFixtureIds): Promise<vo
   await cleanupRaw.purchase.deleteMany({ where: { userId: ofBuyers } });
   await cleanupRaw.trainingPlan.deleteMany({ where: { id: { in: planIds } } });
   await cleanupRaw.user.deleteMany({ where: { id: ofBuyers } });
-  await cleanupRaw.product.deleteMany({ where: { id: { in: ids.productIds } } });
+  await cleanupRaw.product.deleteMany({ where: { id: ofProducts } });
   await cleanupRaw.user.deleteMany({ where: { id: { in: ids.planCreatorIds } } });
 };

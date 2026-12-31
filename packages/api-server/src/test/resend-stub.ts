@@ -16,10 +16,12 @@ const DEFAULT_PORT = 4715;
 const SEND_PATH = "/emails";
 const LIST_PATH = "/";
 const EMAIL_PATH = "/inbox/";
+const NEXT_EMAIL_PATH = "/stub/next-email";
 const KEY_HEADER = "idempotency-key";
 const NOT_FOUND = 404;
 const CONFLICT = 409;
 const UNPROCESSABLE = 422;
+const NOT_IMPLEMENTED = 501;
 
 const HTML_ENTITIES = [
   ["&", "&amp;"],
@@ -93,6 +95,10 @@ const replyTo = async (kept: KeptEmail[], request: StubRequest): Promise<StubRep
 
   if (request.method === "POST" && pathname === SEND_PATH) {
     return takeEmail(kept, request);
+  }
+
+  if (request.method === "POST" && pathname === NEXT_EMAIL_PATH) {
+    return refusal(NOT_IMPLEMENTED, "not_implemented", "not implemented");
   }
 
   if (request.method === "GET" && pathname === LIST_PATH) {

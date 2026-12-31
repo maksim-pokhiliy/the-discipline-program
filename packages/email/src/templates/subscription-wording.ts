@@ -42,7 +42,9 @@ export type ProgramClosedNoticeFacts = NoticeFacts & {
   isAccessOver: boolean;
 };
 
-export type SubscriptionWording = Omit<SubscriptionNotice, "profileUrl">;
+export type NewcomerNoticeFacts = PaidNoticeFacts & { isInGrace: boolean; isAccessOver: boolean };
+
+export type SubscriptionWording = Omit<SubscriptionNotice, "profileUrl" | "passwordLink">;
 
 const TRY_AGAIN_OR_NEW_CARD =
   "To keep your access, open your profile and try the card again, or pay with a new one.";
@@ -88,6 +90,10 @@ export const activeWording = (facts: PaidNoticeFacts): SubscriptionWording => ({
     `Your access lasts until ${formatKyivDate(facts.accessEndsAt)}. ${activeRenewalOf(facts)}`,
   ],
 });
+
+export const newcomerWording = (_facts: NewcomerNoticeFacts): SubscriptionWording => {
+  throw new Error("newcomerWording is not implemented");
+};
 
 export const renewedWording = (facts: PaidNoticeFacts): SubscriptionWording => ({
   subject: `Renewed: ${facts.productTitle}`,
