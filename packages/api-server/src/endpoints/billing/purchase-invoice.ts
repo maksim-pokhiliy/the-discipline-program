@@ -53,10 +53,17 @@ const READING_BY_STATUS: Record<PurchaseStatus, InvoiceReading> = {
   EXPIRED: "DEAD",
 };
 
-export const platformUrl = (path: string): string =>
-  new URL(path, baseEnv.NEXT_PUBLIC_PLATFORM_URL).toString();
+export const platformUrl = (path: string, language?: string): string => {
+  const url = new URL(path, baseEnv.NEXT_PUBLIC_PLATFORM_URL);
 
-export const athleteProfileUrl = (_language?: string): string => platformUrl(PROFILE_PATH);
+  if (language !== undefined) {
+    url.searchParams.set("lang", language);
+  }
+
+  return url.toString();
+};
+
+export const athleteProfileUrl = (language?: string): string => platformUrl(PROFILE_PATH, language);
 
 const toPaymentInput = (purchase: InvoiceSubject): Omit<ChargeStoredCardInput, "cardToken"> => {
   const { periodCount, periodUnit, productTitle } = purchase;

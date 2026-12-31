@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 
 import { type Purchase, type Subscription } from "@prisma/client";
 
+import { letterLanguageOf } from "@repo/email";
 import { billingEnv } from "@repo/env/billing";
 import { PaymentsUnavailableError } from "@repo/errors";
 
@@ -117,7 +118,10 @@ export const oweLetterAgainInTx = async (
   await writeOwedEmail(tx, subscription.id, { eventKey, kind: "ACTIVE", facts, lapsesAt }, now);
 };
 
-const findLiveLink = async (eventKey: string, now: Date): Promise<PasswordLink | null> => {
+const findLiveLink = async (
+  { eventKey, locale }: Pick<ClaimedEmail, "eventKey" | "locale">,
+  now: Date,
+): Promise<PasswordLink | null> => {
   if (billingEnv.BILLING_ENCRYPTION_KEY === undefined) {
     return null;
   }
@@ -140,7 +144,7 @@ const findLiveLink = async (eventKey: string, now: Date): Promise<PasswordLink |
   const { createdAt, expiresAt } = link;
 
   return {
-    url: platformUrl(`/invite/${plainToken}`),
+    url: platformUrl(`/invite/${plainToken}`, letterLanguageOf(locale)),
     expiresInHours: Math.round((expiresAt.getTime() - createdAt.getTime()) / MS_PER_HOUR),
     expiresAt,
   };
@@ -155,16 +159,19 @@ const isPaymentReturned = async (purchaseId: string): Promise<boolean> => {
   return purchase !== null && isReturnedInFull(prisma, purchase);
 };
 
-const lookUpLink = async (
-  { eventKey, kind, subscription: { userId } }: ClaimedEmail,
-  now: Date,
-): Promise<LetterLink> => {
+const lookUpLink = async (email: ClaimedEmail, now: Date): Promise<LetterLink> => {
+  const {
+    eventKey,
+    kind,
+    subscription: { userId },
+  } = email;
+
   if (kind !== "ACTIVE") {
     return { kind: "NONE" };
   }
 
   const { purchaseId, isAgain } = readLetterName(eventKey);
-  const passwordLink = await findLiveLink(eventKey, now);
+  const passwordLink = await findLiveLink(email, now);
 
   if (passwordLink === null) {
     return { kind: isAgain && !(await hasNoPassword(prisma, userId)) ? "DEAD" : "NONE" };

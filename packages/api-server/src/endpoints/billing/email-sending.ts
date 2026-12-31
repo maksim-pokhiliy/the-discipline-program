@@ -5,6 +5,7 @@ import {
   closedWording,
   endsSoonWording,
   lastDayWording,
+  letterLanguageOf,
   newcomerWording,
   programClosedWording,
   renderEmail,
@@ -60,26 +61,26 @@ export type BillingEmailApi = {
 
 type Attempt = { count: "done" | "failed" | null; reply: Reply | null };
 
-const wordingOf = ({ kind, facts }: LetterContent): SubscriptionWording => {
+const wordingOf = ({ kind, facts }: LetterContent, language: string): SubscriptionWording => {
   switch (kind) {
     case "NEWCOMER":
-      return newcomerWording(facts);
+      return newcomerWording(facts, language);
     case "ACTIVE":
-      return activeWording(facts);
+      return activeWording(facts, language);
     case "RENEWED":
-      return renewedWording(facts);
+      return renewedWording(facts, language);
     case "CHARGE_FAILED":
-      return chargeFailedWording(facts);
+      return chargeFailedWording(facts, language);
     case "LAST_DAY":
-      return lastDayWording(facts);
+      return lastDayWording(facts, language);
     case "CLOSED":
-      return closedWording(facts);
+      return closedWording(facts, language);
     case "CANCELED":
-      return canceledWording(facts);
+      return canceledWording(facts, language);
     case "ENDS_SOON":
-      return endsSoonWording(facts);
+      return endsSoonWording(facts, language);
     case "PROGRAM_CLOSED":
-      return programClosedWording(facts);
+      return programClosedWording(facts, language);
     case "NO_PASSWORD":
       throw new Error("The wording of a NO_PASSWORD letter is not implemented");
   }
@@ -87,13 +88,15 @@ const wordingOf = ({ kind, facts }: LetterContent): SubscriptionWording => {
 
 const send = async (
   { sendEmail }: EmailSendingDeps,
-  { eventKey: idempotencyKey, subscription }: ClaimedEmail,
+  { eventKey: idempotencyKey, locale, subscription }: ClaimedEmail,
   content: LetterContent,
 ): Promise<Reply> => {
   const to = { email: subscription.user.email };
+  const language = letterLanguageOf(locale);
   const email = await renderEmail(subscriptionNoticeEmail, {
-    ...wordingOf(content),
-    profileUrl: athleteProfileUrl(),
+    ...wordingOf(content, language),
+    language,
+    profileUrl: athleteProfileUrl(language),
     ...(content.kind === "NEWCOMER" ? { passwordLink: content.passwordLink } : {}),
   });
 

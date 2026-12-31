@@ -1,5 +1,8 @@
 import { type BillingEmail, type Subscription } from "@prisma/client";
 
+import { DEFAULT_LOCALE_CODE } from "@repo/contracts/common";
+import { letterLanguageOf } from "@repo/email";
+
 import { type TxClient } from "../../db/tx";
 import { findOrThrow, toInputJson } from "../../utils";
 import { MS_PER_DAY } from "../../utils/date-helpers";
@@ -85,16 +88,40 @@ const lapseOf = (event: BillingEmailEvent, now: Date): Date => {
   }
 };
 
-const readProductTitle = async (tx: TxClient, id: string): Promise<string> => {
-  const { product } = await findOrThrow(
+const readShownTitle = async (
+  tx: TxClient,
+  { id: productId, title }: { id: string; title: string },
+  language: string,
+): Promise<string> => {
+  if (language === DEFAULT_LOCALE_CODE) {
+    return title;
+  }
+
+  const translation = await tx.productTranslation.findFirst({
+    where: { productId, locale: language, isActive: true, marketingLocale: { isEnabled: true } },
+    select: { title: true },
+  });
+
+  return translation?.title ?? title;
+};
+
+const readLanguageAndTitle = async (
+  tx: TxClient,
+  subscriptionId: string,
+): Promise<{ language: string; productTitle: string }> => {
+  const { user, product } = await findOrThrow(
     tx.subscription.findUnique({
-      where: { id },
-      select: { product: { select: { title: true } } },
+      where: { id: subscriptionId },
+      select: {
+        user: { select: { locale: true } },
+        product: { select: { id: true, title: true } },
+      },
     }),
     "Subscription",
   );
+  const language = letterLanguageOf(user.locale);
 
-  return product.title;
+  return { language, productTitle: await readShownTitle(tx, product, language) };
 };
 
 export type LetterToOwe = Pick<BillingEmail, "eventKey" | "kind" | "lapsesAt"> & {
@@ -107,13 +134,14 @@ export const writeOwedEmail = async (
   { facts, ...letter }: LetterToOwe,
   now: Date,
 ): Promise<void> => {
-  const productTitle = await readProductTitle(tx, subscriptionId);
+  const { language, productTitle } = await readLanguageAndTitle(tx, subscriptionId);
 
   await tx.billingEmail.createMany({
     data: {
       ...letter,
       subscriptionId,
       facts: toInputJson({ ...facts, productTitle }),
+      locale: language,
       createdAt: now,
     },
     skipDuplicates: true,
