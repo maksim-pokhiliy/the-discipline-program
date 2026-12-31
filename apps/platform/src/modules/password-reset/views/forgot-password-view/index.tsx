@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { type RequestPasswordResetRequest } from "@repo/contracts/iam/password-reset";
 
 import { SignInFrame, type SignInFrameProps } from "@app/lib/components/sign-in-frame";
+import { postWithTimeout } from "@app/lib/post-with-timeout";
 import type { PageWords } from "@app/lib/words/words.types";
 
 import { ForgotPasswordForm } from "../../components";
@@ -19,11 +20,7 @@ type ForgotPasswordViewProps = Pick<SignInFrameProps, "language" | "languages"> 
 };
 
 const askForLetter = async (request: RequestPasswordResetRequest): Promise<void> => {
-  const response = await fetch("/api/auth/password-reset/request", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(request),
-  });
+  const response = await postWithTimeout("/api/auth/password-reset/request", request);
 
   if (!response.ok) {
     throw new Error("Request failed");
