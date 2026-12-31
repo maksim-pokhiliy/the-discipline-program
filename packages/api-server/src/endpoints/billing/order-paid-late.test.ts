@@ -86,3 +86,27 @@ describe("a payment whose lost message named only the order", () => {
     expect(await readPurchase(opened.order.id)).toMatchObject({ kind: "NEW" });
   });
 });
+
+describe("a payment heard of after the period before it has ended", () => {
+  it("is an extension when it was made within that period", async () => {
+    const stand = await createOrderStand(ids);
+    const { email, id: userId } = await createAccount(ids);
+    const startedAt = stand.clock.now();
+    const periodEnd = after(startedAt, 20 * MS_PER_MINUTE);
+
+    await createPaidSubscription(userId, stand.onSale, {
+      autoRenew: false,
+      currentPeriodStart: after(startedAt, -28 * MS_PER_DAY),
+      currentPeriodEnd: periodEnd,
+    });
+
+    const opened = await openOrder(stand, { email });
+
+    payPage(stand, opened);
+    stand.clock.advance(30 * MS_PER_MINUTE);
+    await tellOrder(stand, opened);
+
+    expect(await readPurchase(opened.order.id)).toMatchObject({ kind: "EXTENSION" });
+    expect(await listTransactions(userId)).toMatchObject([{ periodStart: periodEnd }]);
+  });
+});
