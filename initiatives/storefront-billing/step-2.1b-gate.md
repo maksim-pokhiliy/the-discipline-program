@@ -53,3 +53,30 @@ The design and the plan are ratified: 20 tasks, about 90 files, one pull request
 
 - After the first letter of the new kind ("not renewed, because there was no password") the older code of the server sends no letters until that one has left. `docs/DEPLOY.md` says it.
 - A renewal stopped for want of a password does not come back by itself: the card is dropped, and the person buys again.
+
+## Built and reviewed, 2026-12-31
+
+- **What stands.** Branch `claude/billing-buyer-language` on top of #541, verified at `8ee3092b`. One additive migration: a language on the account and on the row of a letter, the mark that a name was typed at a purchase, one new kind of letter. No new variable. The contract and the tests from the prompt came before the code, and no code agent touched them; the 276 texts of the two languages were compared with the ratified table by a script.
+- **The first review** (three readers, two refuters, one breaker; 44 candidates, 22 rows) found no charge without a password, no lost money and no lost access. Closed: a rollback that `docs/DEPLOY.md` called harmless; a letter without its link that promised a renewal without the condition; a password in the address of a form that was sent before the page's scripts came; the check of the address a sign-in returns to, older than the step and made stricter.
+- **The second review**, by agents that had not seen the first (41 candidates, 14 rows), found no defect of money, access or privacy. Closed: sentences of the documents about a rollback, one more hole in the same check, a missing timeout.
+- **The planner's own check at `8ee3092b`:** 6,847 api-server tests, 5,832 in the other projects, types, lint, boundaries, format, the builds of the platform and the admin. No sentence of the Ukrainian set is in the browser's files. The migration applies to an empty database and leaves no difference to the schema.
+
+**Ruled on the way, under his veto.**
+
+- Without a name we can trust, a page and a letter say "Привіт" and nothing after it. The name a buyer typed is used once he has set a password.
+- An amount is written `1 000 ₴` in Ukrainian and `1,000 UAH` in English.
+- Without a network the sign-in says so. Until now it threw the visitor to an error page.
+- The error and not-found pages stay English.
+
+**Every text** is in two files: `apps/platform/src/lib/words/uk.ts` for the pages and `packages/email/src/words/uk.ts` for the letters, with the English beside each.
+
+## The handoff
+
+Pull request [#547](https://github.com/maksim-pokhiliy/the-discipline-program/pull/547) on top of #541, pushed at `8ee3092b` on 2026-12-31, open and not merged. The three parts of 2.1 have one checklist, `step-2.1-hand-check.md`, walked on the branch of 2.1c, which holds all three. The planner walked its items 1 to 21 in a browser at `639a3f2a` with the local bank and mailbox; item 22 needs the owner's test token. The merge waits for his word, applies the migration to production by itself and comes after #541.
+
+- [ ] The pages without a sign-in in Ukrainian, the switch, the choice that stays (item 10)
+- [ ] A purchase in English beside one in Ukrainian (item 11)
+- [ ] A forgotten password in the language of the purchase (item 12)
+- [ ] The name only after a password is set (item 13)
+- [ ] A renewal with a password (item 14)
+- [ ] No renewal without one, and its letter (item 15)

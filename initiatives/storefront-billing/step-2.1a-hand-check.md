@@ -1,5 +1,7 @@
 # Step 2.1a — the hand-check kit
 
+**Replaced on 2026-12-31 by `step-2.1-hand-check.md`**, one checklist for 2.1a, 2.1b and 2.1c. This one fits the branch of 2.1a alone.
+
 The checklist as the owner gets it, then the commands it uses. The commands touch only the rows whose ids begin with `cbuytest`, what was bought by them, and the accounts with an address at `buy.example.com`, on the local database.
 
 ---

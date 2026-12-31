@@ -1257,3 +1257,26 @@ The owner asked for the next step in the same session, on top of #512, with the 
 - **What the gate changed in the design.** One thing went against the architecture and was turned: IAM was to read the orders of billing to know who typed a name. The account carries the fact itself. One promise of the design was measured and did not hold: without a network the sign-in library does not fail, it leaves the page.
 - **New:** SB-190.
 - **Next:** the contract and the tests from the prompt.
+
+## 2026-12-31 — 2.1b is built: the buyer's language, and no renewal without a password (claude)
+
+- **Delivered.** The pages without a sign-in and every letter to a buyer in Ukrainian and English, from sets of words that will move to the admin later (ADR 0047); the language of the last paid purchase on the account; the stop of a renewal on an account without a password, with its letter (D-34); a typed name kept out of the letters until a password is set (SB-185); one frame for the pages (SB-188). Pull request #547 on top of #541. The account is in `step-2.1b-gate.md`.
+- **How it ran.** A cloud container, every stage an agent launched by the planner: research, design and plan, contract, two testers who saw no code, one implementer, two reviews of three readers and a breaker, one fix pass after each.
+- **Counts.** Points: 10 at boundary 1, 1 at boundary 2, 5 of the first review and none of the second, none critical, none returned; rulings R-1 to R-43. Tests from the prompt: 738 cases in 59 new files and 10 edited ones, 510 of them red on the contract. After the code the tester changed three things, each by a ruling: one import, three cases of the first review, one helper that was red under load. Candidates before any cap: 44 and 41, reported 22 and 14. The breakers: 73 mutations with 67 red, 56 with 51 red. Freeze violations: 0.
+- **What the reviews taught.** A rollback is a change with its own rules. The first text said it was harmless while no letter was owed; the older code would have charged accounts without a password and printed the typed names. And a repair of a check made the check worse in one place (RS-11): the second review found it by running the first one's cases again.
+- **Dropped with a reason:** two tabs in two languages share one choice; the pay route tells the language of an order to whoever holds its number; the first invitation reads the language of an account that was made a moment before.
+- **New:** SB-191 to SB-200.
+
+## 2026-12-31 — 2.1c is built: the message reaches the head coach, the admin mends an address (claude)
+
+- **Delivered.** One letter to the head coach for every message of the contact form (SB-181); the email in the admin's form for an administrator, with the end of the sessions and links and one letter to the new address (SB-182). No migration. Pull request #548 on top of #547. The account is in `step-2.1c-gate.md`.
+- **How it ran.** As 2.1b, in a working tree of its own beside it, on the finished server part of 2.1b; its commits were laid over the finished 2.1b before the reviews.
+- **Counts.** Points: 9 of the contract and 6 of the testers at boundary 1, 2 at boundary 2, 4 escalations of the first review and 1 of the second, none critical; one ruling was replaced (C-40 by C-41); rulings C-1 to C-51. Tests from the prompt: 393 cases in 46 new files and 3 edited ones, 257 of them red on the contract. Candidates before any cap: 39 and 41, reported 11 and 11. The breakers: 47 mutations with 42 red, 41 with 34 red. Freeze violations: 0.
+- **What the reviews taught.** `lock_timeout` of Postgres begins anew for every holder of a row, so a bound on the wait for one lock is no bound on the wait of a statement. The planner had accepted the sentence that said otherwise; three readers broke it independently. The bound that holds is on the statement.
+- **Dropped with a reason:** the toast can name an address that somebody else changed in the same moment; a change of the address and the role in one save fails when the role alone needs seconds, and passes one after the other.
+- **New:** SB-201 to SB-210.
+
+## 2026-12-31 — one checklist for the three parts of 2.1 (claude)
+
+- He walks the three parts together, so they have one checklist on the top branch, `step-2.1-hand-check.md`: 22 items, one preparation. The planner walked 1 to 21 in a browser. The walk changed the kit in four places: the repair of an address answers "write to us" until the payment is recorded, so the item asks for the status first; the admin's list shows names and all buyers had the same one, so the items search by the address; the cleanup failed on an account that the test administrator had invited; the rule about the name needed a second letter to be seen.
+- **Next:** his check, then the merges on his word in the order #541, #547, #548, each laid over `main` after the one before it.
