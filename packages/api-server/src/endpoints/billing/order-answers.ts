@@ -11,6 +11,7 @@ import { withMappedErrors } from "../../utils";
 import { readAddressOwner } from "../iam/account-by-email";
 import { hashPlainToken } from "../iam/plain-token";
 
+import { reportFailedQuestion } from "./order-questions";
 import { takeQuestion } from "./order-record";
 import { accessNowOf } from "./paid-period";
 import { hasNoPassword } from "./password-link";
@@ -243,7 +244,11 @@ const askAboutOrder = async (deps: OrderAnswerDeps, order: AnsweredOrder): Promi
       await settleOpenQuestion(deps, order);
     }
   } catch (error) {
-    warnNotAsked({ orderId: order.id }, error);
+    if (order.purchase === null) {
+      reportFailedQuestion({ order, error }, deps.now());
+    } else {
+      warnNotAsked({ orderId: order.id }, error);
+    }
   }
 };
 

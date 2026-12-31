@@ -39,7 +39,10 @@ type ListedOrder = Pick<PurchaseOrder, "id" | "createdAt" | "checkedAt"> & { whe
 
 type AskedOrder = PurchaseOrder & { providerRef: string };
 
-type FailedQuestion = { order: ListedOrder; error: unknown };
+type FailedQuestion = {
+  order: Pick<PurchaseOrder, "id" | "createdAt" | "checkedAt">;
+  error: unknown;
+};
 
 type OrderRun = { told: UnfinishedMessage[]; unanswered: FailedQuestion[] };
 
@@ -126,7 +129,7 @@ const leaveToPerson = async (orderId: string): Promise<void> => {
   }
 };
 
-const reportFailure = (
+export const reportFailedQuestion = (
   { order, error }: FailedQuestion,
   now: Date,
   isAlreadyTold = false,
@@ -162,7 +165,7 @@ const askAbout = async (
   const failed = { order: listed, error: result.error };
 
   if (result.kind !== "OUTAGE" && result.kind !== "REFUSED") {
-    reportFailure(failed, deps.now());
+    reportFailedQuestion(failed, deps.now());
 
     return "FAILED";
   }
@@ -192,7 +195,7 @@ const askOne = async (
       ? "SKIPPED"
       : await askAbout(deps, listed, { ...order, providerRef }, run);
   } catch (error) {
-    reportFailure({ order: listed, error }, deps.now());
+    reportFailedQuestion({ order: listed, error }, deps.now());
 
     return "FAILED";
   }
@@ -233,7 +236,7 @@ export const askOpenOrders = async (deps: SettlementDeps): Promise<ListResult> =
   const isOutageTold = stoppedBy === "OUTAGE" || stoppedBy === "REFUSED";
 
   for (const failed of run.unanswered) {
-    reportFailure(failed, deps.now(), isOutageTold);
+    reportFailedQuestion(failed, deps.now(), isOutageTold);
   }
 
   if (stoppedBy === "LIMIT" || stoppedBy === "TIME") {
