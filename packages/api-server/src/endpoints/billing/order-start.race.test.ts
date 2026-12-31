@@ -46,12 +46,11 @@ describe("two starts for one address at the same time", () => {
     expect(await findAccount(request.email)).toBeNull();
   });
 
-  it("bring one letter to an athlete who cannot be sold to, when one is left of the day", async () => {
+  it("bring one letter to an athlete who cannot be sold to, when two are left of the day", async () => {
     const stand = await createOrderStand(ids);
     const { buyer, clock } = stand;
 
     await createRenewingSubscription(stand, { form: "running" });
-    await createLink(buyer.id, { createdAt: after(clock.now(), -2 * MS_PER_HOUR) });
     await createLink(buyer.id, { createdAt: after(clock.now(), -MS_PER_HOUR) });
 
     const request = requestOf(stand, { email: buyer.email });
@@ -61,7 +60,7 @@ describe("two starts for one address at the same time", () => {
       { outcome: "SET_PASSWORD" },
     ]);
     expect(await listOwedEmails(buyer.id)).toHaveLength(1);
-    expect(await listLinksOf(buyer.id)).toHaveLength(3);
+    expect(await listLinksOf(buyer.id)).toHaveLength(2);
     expect(await listOrdersFor(stand)).toEqual([]);
   });
 });

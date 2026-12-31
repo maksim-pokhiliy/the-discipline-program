@@ -130,7 +130,7 @@ describe("an order with money or a doubt about it", () => {
 
   it.each([
     ["open", { stage: "OPEN" }],
-    ["unconfirmed", { stage: "UNCONFIRMED" }],
+    ["unconfirmed", { stage: "UNCONFIRMED", providerRef: "synthetic-invoice-of-a-doubt" }],
     ["paid", { stage: "PAID", deliveredAt: LONG_AGO }],
     ["closed after it was paid", { stage: "CLOSED", deliveredAt: LONG_AGO }],
   ] as const)("is kept when the purchase it led an athlete to is %s", async (_name, overrides) => {
