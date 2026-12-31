@@ -37,6 +37,8 @@ Your call: one dialog that grows, two steps inside one dialog, or a second dialo
 - Name and email, both required. By the email, a hint that the sign-in letter goes there: a typo is the most expensive mistake on this screen.
 - The button, and under it the offer line that is already drawn. The line is absent while the offer has no text.
 
+Auto-renewal is chosen when the dialog opens (the owner, 2026-12-31). So the amount and the date of the next charge are in sight from the start, and the switch to one period is as easy to see as the choice itself.
+
 Some programs are sold for one period only. Then there is no choice, only a sentence about when the access ends.
 
 ### States
@@ -82,10 +84,6 @@ The first screen after paying has one job: he sees that the money arrived and th
 1. The frames of both parts on the canvas, desktop and 390 px, with a tweak for the state.
 2. The copy table: string, English, Ukrainian. Every string of both tables above, the errors included.
 3. A short note where you departed from this brief, and why.
-
-## Open with the owner
-
-- Which way to pay is chosen when the dialog opens. The planner's lean: auto-renewal, with the amount and the date in sight.
 
 ## Not in this round
 

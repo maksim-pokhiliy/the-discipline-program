@@ -1226,3 +1226,9 @@ The owner asked for the next step in the same session, on top of #512, with the 
 - Artifacts searched for a payment screen: none of the 14 of this project has one by the names of its files, and the storefront page of the canvas, read whole, has the dialog and the lead form to build on. So the brief went first (`design-2.2-purchase.md`).
 - Found on the way: the contact form emails nobody (SB-181), the admin cannot change an email (SB-182), neither app has any code for languages yet.
 - **Next:** his answers to the contour (`step-2.1-gate.md`).
+
+## 2026-12-31 — 2.1: the contour is agreed, 2.1a starts (claude)
+
+- His answers are quoted in `step-2.1-gate.md`: three parts, full mode, his check at the end, auto-renewal chosen by default. The night run is his word: «дальше без меня, я спать, вернусь на чек-лист».
+- He told us where the platform's languages go: to the admin, like the site's. It binds the base of 2.1b (D-33 point 7).
+- **Next:** 2.1a by `step-2.1a-prompt.md`.

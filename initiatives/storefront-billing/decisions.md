@@ -350,7 +350,8 @@ cross-initiative architecture calls go to `docs/adr/` (ADR-0044 is this initiati
   4. The page after the payment is on the site too: where the letter went, and a way to fix the address. A buyer who had an account goes on to the platform.
   5. A wrong address that was noticed later goes through the contact form, so the form has to email the head coach, and the admin has to be able to change a user's email. Neither exists today (SB-181, SB-182).
   6. The platform keeps two things about payments: whether the access is open (the wall, D-7, whose button of 2.3 leads to the site's dialog) and the subscription card in the athlete's profile (2.3), because cancelling takes a sign-in.
-  7. Emails follow the language of the purchase: «купившему на украинском я бы слал на украинском - принято». The platform gets a base for languages without a CMS, and single pages in Ukrainian by default.
+  7. Emails follow the language of the purchase: «купившему на украинском я бы слал на украинском - принято». The platform gets a base for languages without a CMS, and single pages in Ukrainian by default. Later it goes the way of the site, with the set of languages and the words of each in the admin (the owner, the same day: «просто учти это»), so the base must let both move there.
+  8. The dialog opens with auto-renewal chosen («автопродление»).
 - **Rationale.** The cards, the texts and the direct links to a program are on the site. A separate host would be a fourth app that cannot see the platform's sign-in, and it adds no safety, since the card is typed on monobank's page. The platform's part is six thin routes, so moving later is cheap.
 - **Consequences.** What is "already paid" inside a bundle (D-27) has no screen before the payment; there are no bundles before 3.1, which decides it (SB-179). A free program is not sold to a stranger until then (SB-180).
 - **Links.** D-5, D-7, D-11, D-12, D-13, D-27; `design-2.2-purchase.md`; plan 0.4f2, 2.1, 2.2, 2.3.
