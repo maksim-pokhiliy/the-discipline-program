@@ -66,7 +66,7 @@ The rest of this document describes each context in detail: what it owns, which 
 
 - `Role` (`ATHLETE | COACH | HEAD_COACH | ADMIN`) — authorization primitive.
 - `timezone: string` — stored as IANA string.
-- `email: string` — stored lowercase by convention.
+- `email: string` — stored in lower case. `emailAddressSchema` trims and lowers what an admin types, when he creates a user and when he changes an address. An admin can change it, and so can the buyer whose order opened the account (§5), as long as it has no password.
 - `locale: string | null` — the language that the letters to this account are written in. Null means that nobody chose one, and the letters are English. It is written in one place, by Billing, when a payment of a purchase from the site is recorded (§5); nobody edits it, and no contract shows it. A letter asked for on the page of a forgotten password takes the language of that page while the account has none.
 - `isNameFromPurchase: boolean` — the name was typed by a buyer on the site, and anybody can type any name for any address. `createPendingAthleteInTx` writes `true` for the account that a paid order opens; nothing else writes the column, not a password that is set, a corrected name or a moved address. No contract shows it.
 
@@ -77,12 +77,16 @@ The rest of this document describes each context in detail: what it owns, which 
 - **Soft-deleted users should not authenticate.** Enforced by the soft-delete extension in `packages/api-server/src/db/client.ts` on every read path.
 - **A name that a buyer typed is printed only after a password was set.** Until then `recipientNameOf` (`endpoints/iam/recipient-name.ts`) answers null, so the letters of IAM and the page of an invitation greet without a name. The holder of the mailbox is known only once he set a password.
 - **Cannot remove the last admin.** Application-level check in `iamUserAdminApi.updateRole`.
+- **An address that an admin changes takes nothing of the old one along.** `changeAddressInTx` (`endpoints/iam/address-change.ts`) runs in the transaction of the admin's save. It clears `emailVerified`, raises `tokenVersion`, which ends every session of the account, and ends the open password resets and all invitations sent before. An account without a password gets a new invitation; a password that is set stays. An address that another account holds, a deleted one included, is refused with a `ConflictError` that names the field `email`, and nothing of the save is written.
+- **The locks of that change have one order and one budget.** The lock of the admins, only when the save takes the role from an admin; then the advisory lock of the account's links (`resend:<userId>`), its live invitations and its live resets, and after them the account's own row. Billing takes its part in the same order (§5). All waits for a lock in that save share 700 ms (`endpoints/iam/lock-budget.ts`); when they are used up the save answers 503 and nothing of it stays.
+- **A link that a change of the address ended is unknown from then on.** Its row stays, with a mark in place of the hash. `withdrawn:` is the mark of the buyer's repair, and such a row still counts in the limit of invitations in 24 hours. `moved:` is the mark of an admin's change, and such a row does not count, so the letters to a wrong address take nothing from the right one.
+- **The letter to a changed address is sent after the commit and never undoes it.** The save waits up to 3 seconds for the mail service and answers with `letter`: `SENT`, `NOT_CONFIRMED`, or `NOT_DUE` when the address stayed. `NOT_CONFIRMED` does not say that the letter was lost. The same two outcomes answer an invitation that an admin sends again.
 
 ### Where it lives today
 
 - **DB:** `User` and the `Role` enum in `schema.prisma`.
 - **Contracts:** `packages/contracts/src/entities/iam/auth/`, `iam/user/` (subpath exports `@repo/contracts/iam/*`).
-- **API — `api-server`:** `endpoints/iam/users-admin.ts`, `endpoints/iam/users-search.ts`, `endpoints/iam/auth-service.ts`.
+- **API — `api-server`:** `endpoints/iam/users-admin.ts`, `endpoints/iam/users-search.ts`, `endpoints/iam/auth-service.ts`. The save of an admin is `endpoints/iam/users-admin-update.ts`, its letter `endpoints/iam/send-changed-address-email.ts`.
 - **Consumer apps:** all three. Each app has its own NextAuth route handler that proxies into `iamAuthService`.
 
 ### Dependencies
@@ -136,6 +140,7 @@ The rest of this document describes each context in detail: what it owns, which 
 - **At most one featured blog post / featured product at a time.** Enforced inside `$transaction` by create, update and the featured toggle.
 - **The public product order is `createdAt`, then `id`.** The home page, the storefront and the contact form read products in that order; the admin list keeps its own (newest first).
 - **Read-time is derived, not authoritative.** Computed from `content` word count during create/update.
+- **A message from the contact form is stored first and told by a letter after.** `createSubmission` (`endpoints/cms/contact/inbound.ts`) writes the row and then sends one letter to the head coach, in English. The visitor's request waits for the letter up to 3 seconds and succeeds whatever becomes of it. Delivery is not guaranteed: nothing tries again, a failure is only a line in the log, and without a head coach no letter is sent. The inbox of the admin holds every message.
 
 ### Where it lives today
 
@@ -146,7 +151,8 @@ The rest of this document describes each context in detail: what it owns, which 
 
 ### Dependencies
 
-- **CMS → IAM:** admin authoring side requires authenticated admin session.
+- **CMS → IAM:** admin authoring side requires authenticated admin session. The letter about a message reads the name and the address of the head coach from the `User` row, by Prisma (`endpoints/cms/contact/head-coach-recipient.ts`).
+- **CMS → external (Resend):** the letter about a message, through `infrastructure/email/`, with the words in `packages/email`.
 - **CMS → Billing:** CMS reads `Product` and `Price` to render the storefront and to populate the contact-form program dropdown. See §7.
 
 ---
