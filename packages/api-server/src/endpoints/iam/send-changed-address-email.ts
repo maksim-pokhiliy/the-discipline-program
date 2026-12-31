@@ -8,13 +8,13 @@ import {
   type RenderedEmail,
   renderEmail,
 } from "@repo/email";
-import { baseEnv } from "@repo/env/base";
 
 import { deliverInRequest } from "../../infrastructure/email/deliver-in-request";
 import { type EmailDelivery } from "../../infrastructure/email/email-delivery";
 import { ROLE_MAP } from "../../mappers/iam";
 
 import { type AddressChange } from "./address-change";
+import { platformUrlOf } from "./platform-url";
 import { recipientNameOf } from "./recipient-name";
 import { inviteUrlOf, linkHoursOf } from "./send-invitation-email";
 
@@ -25,9 +25,6 @@ type DeliverChangedAddressEmailInput = {
   >;
   link: AddressChange["link"];
 };
-
-const signInUrlOf = (language: string): string =>
-  `${baseEnv.NEXT_PUBLIC_PLATFORM_URL}/login?lang=${language}`;
 
 const renderLetter = ({
   account,
@@ -46,7 +43,7 @@ const renderLetter = ({
 
   return renderEmail(addressChangedEmail, {
     ...common,
-    signInUrl: ROLE_MAP[account.role] === UserRole.ADMIN ? null : signInUrlOf(language),
+    signInUrl: ROLE_MAP[account.role] === UserRole.ADMIN ? null : platformUrlOf("/login", language),
   });
 };
 

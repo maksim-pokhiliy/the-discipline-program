@@ -1,5 +1,4 @@
 import { invitationEmail, type InvitationEmailProps, renderEmail } from "@repo/email";
-import { baseEnv } from "@repo/env/base";
 
 import { deliverInRequest } from "../../infrastructure/email/deliver-in-request";
 import { type EmailDelivery } from "../../infrastructure/email/email-delivery";
@@ -10,6 +9,7 @@ import {
 } from "../../infrastructure/email/email-sender";
 
 import { hashPlainToken } from "./plain-token";
+import { platformUrlOf } from "./platform-url";
 
 const MS_PER_HOUR = 3_600_000;
 
@@ -25,11 +25,8 @@ type SendInvitationEmailInput = {
   language?: string;
 };
 
-export const inviteUrlOf = (plainToken: string, language?: string): string => {
-  const query = language === undefined ? "" : `?lang=${encodeURIComponent(language)}`;
-
-  return `${baseEnv.NEXT_PUBLIC_PLATFORM_URL}/invite/${plainToken}${query}`;
-};
+export const inviteUrlOf = (plainToken: string, language?: string): string =>
+  platformUrlOf(`/invite/${plainToken}`, language);
 
 export const linkHoursOf = (expiresAt: Date): number =>
   Math.max(1, Math.round((expiresAt.getTime() - Date.now()) / MS_PER_HOUR));

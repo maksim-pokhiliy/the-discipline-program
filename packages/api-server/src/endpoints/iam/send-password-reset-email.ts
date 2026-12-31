@@ -1,7 +1,8 @@
 import { passwordResetEmail } from "@repo/email";
-import { baseEnv } from "@repo/env/base";
 
 import { sendTransactionalEmail } from "../../infrastructure/email/email-sender";
+
+import { platformUrlOf } from "./platform-url";
 
 type SendPasswordResetEmailInput = {
   userId: string;
@@ -14,13 +15,11 @@ type SendPasswordResetEmailInput = {
 
 export const sendPasswordResetEmail = async (input: SendPasswordResetEmailInput): Promise<void> => {
   const { language } = input;
-  const query = language === undefined ? "" : `?lang=${encodeURIComponent(language)}`;
-  const resetUrl = `${baseEnv.NEXT_PUBLIC_PLATFORM_URL}/reset-password/${input.plainToken}${query}`;
 
   await sendTransactionalEmail({
     template: passwordResetEmail,
     props: {
-      resetUrl,
+      resetUrl: platformUrlOf(`/reset-password/${input.plainToken}`, language),
       recipientName: input.recipientName,
       expiresInHours: input.expiresInHours,
       ...(language === undefined ? {} : { language }),
