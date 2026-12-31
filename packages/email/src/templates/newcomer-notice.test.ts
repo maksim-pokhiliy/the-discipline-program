@@ -24,6 +24,7 @@ const TITLE = "Strength Base";
 const LINK = /<a\b[^>]*\bhref="([^"]*)"[^>]*>(.*?)<\/a>/gs;
 const TAG = /<[^>]*>/g;
 const MSO_ONLY = /<!--\[if mso\]>.*?<!\[endif\]-->/gs;
+const COMMENT = /<!--.*?-->/gs;
 const PASSWORD_SENTENCE =
   "Your account has no password yet. Set it with the button below, and you can sign in.";
 const SMALL_PRINT =
@@ -57,11 +58,7 @@ const renderNewcomer = (
   });
 
 const wordsOf = (html: string): string =>
-  html
-    .replace(MSO_ONLY, "")
-    .replace(/<!--.*?-->/gs, "")
-    .replace(TAG, " ")
-    .replace(/\s+/g, " ");
+  html.split(MSO_ONLY).join("").split(COMMENT).join("").split(TAG).join(" ").split(/\s+/).join(" ");
 
 const countOf = (whole: string, part: string): number => whole.split(part).length - 1;
 
@@ -95,7 +92,7 @@ describe("the letter with a link to set the password", () => {
     const { html, text } = await renderNewcomer();
     const links = [...html.matchAll(LINK)].map(([, href, words = ""]) => ({
       href,
-      words: words.replace(MSO_ONLY, "").replace(TAG, "").trim(),
+      words: words.split(MSO_ONLY).join("").split(TAG).join("").trim(),
     }));
 
     expect(links).toEqual([
