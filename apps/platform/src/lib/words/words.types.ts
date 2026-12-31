@@ -1,6 +1,6 @@
-import { type WordsLike } from "@repo/shared";
+import type { WordsLike } from "@repo/shared";
 
-import { type enWords } from "./en";
+import type { enWords } from "./en";
 
 export type PageWords = WordsLike<typeof enWords>;
 
