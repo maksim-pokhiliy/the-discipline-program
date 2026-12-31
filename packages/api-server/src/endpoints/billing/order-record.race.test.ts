@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createBillingFixtureIds } from "../../test/billing-helpers";
 import { observeBilling } from "../../test/billing-observers";
-import { outcomeOf, refusalCodesOf } from "../../test/concurrency";
-import { cleanupRaw } from "../../test/helpers";
+import { holdTransaction, outcomeOf } from "../../test/concurrency";
+import { untilAllWait } from "../../test/lock-waiters";
 import {
   cleanupOrderFixtures,
   createOrderStand,
@@ -13,6 +13,8 @@ import {
 import { orderDataOf, requestOf } from "../../test/order-flows";
 import { MS_PER_DAY, MS_PER_SECOND } from "../../test/purchase-stand";
 import { after } from "../../test/renewal-fixtures";
+
+const STARTS_LOCK = "billing-order-starts";
 
 const ids = createBillingFixtureIds();
 
@@ -25,28 +27,31 @@ afterEach(async () => {
   await cleanupOrderFixtures(ids);
 });
 
-describe("a burst of starts with one place left in the minute", () => {
-  it("lets one through, and the bank is asked for one page", async () => {
+describe("a start beside the one that takes the last place of the minute", () => {
+  it("waits for it and is refused, and the bank is not asked for a page", async () => {
     const stand = await createOrderStand(ids);
 
     stand.clock.advance(400 * MS_PER_DAY);
 
-    const createdAt = after(stand.clock.now(), -30 * MS_PER_SECOND);
-
-    await cleanupRaw.purchaseOrder.createMany({
-      data: Array.from({ length: 59 }, () => ({
-        ...orderDataOf(stand),
-        email: newEmail(),
-        createdAt,
-      })),
+    const data = Array.from({ length: 60 }, () => ({
+      ...orderDataOf(stand),
+      email: newEmail(),
+      createdAt: after(stand.clock.now(), -30 * MS_PER_SECOND),
+    }));
+    const sixty = await holdTransaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${STARTS_LOCK}))`;
+      await tx.purchaseOrder.createMany({ data });
     });
+    const start = outcomeOf(stand.orders.start(requestOf(stand)));
 
-    const outcomes = await Promise.all(
-      Array.from({ length: 5 }, () => outcomeOf(stand.orders.start(requestOf(stand)))),
-    );
+    try {
+      await untilAllWait([start], STARTS_LOCK);
+    } finally {
+      await sixty.commit();
+    }
 
-    expect(refusalCodesOf(outcomes)).toEqual(Array(4).fill("TOO_MANY_REQUESTS"));
+    expect(await start).toMatchObject({ kind: "refused", statusCode: 429 });
     expect(await listOrdersFor(stand)).toHaveLength(60);
-    expect(stand.payment.countCalls("createPurchase")).toBe(1);
+    expect(stand.payment.countCalls("createPurchase")).toBe(0);
   });
 });
