@@ -12,6 +12,7 @@ import { TX_BUDGET_DEFAULT } from "../../db/transaction-config";
 import { type TxClient } from "../../db/tx";
 import { handlePrismaError, withMappedErrors } from "../../utils";
 import {
+  endResetLinksInTx,
   holdLiveLinksInTx,
   moveAddressInTx,
   readAddressOwner,
@@ -128,10 +129,7 @@ const repairInTx = async (tx: TxClient, repair: Repair): Promise<FixOrderEmailRe
     return WRITE_TO_US;
   }
 
-  await tx.passwordResetToken.updateMany({
-    where: { userId, consumedAt: null },
-    data: { consumedAt: now },
-  });
+  await endResetLinksInTx(tx, userId, now);
   await tx.purchaseOrder.update({ where: { id: order.id }, data: { email } });
   await withdrawLinksInTx(tx, userId);
   await oweLetterAgainInTx(tx, purchase.id, now);

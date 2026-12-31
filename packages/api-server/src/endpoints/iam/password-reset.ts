@@ -11,6 +11,7 @@ import { logger } from "@repo/shared";
 import { prisma } from "../../db/client";
 import { type TxClient } from "../../db/tx";
 
+import { endResetLinksInTx } from "./account-by-email";
 import { iamAuthService } from "./auth-service";
 import { lockAccountLinks } from "./invite-token";
 import { generatePlainToken, hashPlainToken } from "./plain-token";
@@ -56,10 +57,7 @@ const issueInTx = async (
   const tokenHash = hashPlainToken(plainToken);
   const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_HOURS * MS_PER_HOUR);
 
-  await tx.passwordResetToken.updateMany({
-    where: { userId, consumedAt: null },
-    data: { consumedAt: new Date() },
-  });
+  await endResetLinksInTx(tx, userId, new Date());
 
   await tx.passwordResetToken.create({
     data: { userId, tokenHash, expiresAt },

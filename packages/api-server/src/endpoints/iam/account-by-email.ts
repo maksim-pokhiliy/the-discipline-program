@@ -8,6 +8,9 @@ import { type TxClient } from "../../db/tx";
 import { applyRoleEnter } from "./users-admin-role-lifecycle";
 
 const PENDING_TIMEZONE = "UTC";
+const WITHDRAWN_LINK_MARK = "withdrawn:";
+
+export const MOVED_LINK_MARK = "moved:";
 
 export type AddressOwner =
   | { kind: "NOBODY" }
@@ -91,12 +94,11 @@ export const holdLiveLinksInTx = async (
   `;
 };
 
-export const endResetLinksInTx = async (
-  _tx: TxClient,
-  _userId: string,
-  _now: Date,
-): Promise<void> => {
-  throw new Error("endResetLinksInTx is not implemented");
+export const endResetLinksInTx = async (tx: TxClient, userId: string, now: Date): Promise<void> => {
+  await tx.passwordResetToken.updateMany({
+    where: { userId, consumedAt: null },
+    data: { consumedAt: now },
+  });
 };
 
 export const withdrawLinksInTx = async (
@@ -104,12 +106,10 @@ export const withdrawLinksInTx = async (
   userId: string,
   { isCounted = true }: { isCounted?: boolean } = {},
 ): Promise<void> => {
-  if (!isCounted) {
-    throw new Error("withdrawLinksInTx with isCounted: false is not implemented");
-  }
+  const mark = isCounted ? WITHDRAWN_LINK_MARK : MOVED_LINK_MARK;
 
   await tx.$executeRaw`
-    UPDATE app_user_invite_tokens SET "tokenHash" = 'withdrawn:' || id WHERE "userId" = ${userId}
+    UPDATE app_user_invite_tokens SET "tokenHash" = ${mark} || id WHERE "userId" = ${userId}
   `;
 };
 
@@ -122,11 +122,13 @@ export const moveAddressInTx = async (
     by = "BUYER",
   }: { userId: string; from: string; to: string; by?: "BUYER" | "ADMIN" },
 ): Promise<"MOVED" | "NOT_EXPECTED_ACCOUNT" | "ADDRESS_TAKEN"> => {
-  if (by === "ADMIN") {
-    throw new Error("moveAddressInTx by an ADMIN is not implemented");
-  }
-
-  const expected = { id: userId, email: from, password: null, deletedAt: null };
+  const isByAdmin = by === "ADMIN";
+  const expected = {
+    id: userId,
+    email: from,
+    deletedAt: null,
+    ...(isByAdmin ? {} : { password: null }),
+  };
   const account = await tx.user.findFirst({ where: expected, select: { id: true } });
 
   if (account === null) {
@@ -137,7 +139,13 @@ export const moveAddressInTx = async (
     return "ADDRESS_TAKEN";
   }
 
-  const { count } = await tx.user.updateMany({ where: expected, data: { email: to } });
+  const { count } = await tx.user.updateMany({
+    where: expected,
+    data: {
+      email: to,
+      ...(isByAdmin ? { emailVerified: null, tokenVersion: { increment: 1 } } : {}),
+    },
+  });
 
   return count === 0 ? "NOT_EXPECTED_ACCOUNT" : "MOVED";
 };

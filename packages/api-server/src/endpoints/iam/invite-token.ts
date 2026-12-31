@@ -10,6 +10,7 @@ import { prisma } from "../../db/client";
 import { type TxClient } from "../../db/tx";
 import { mapToInviteToken, ROLE_MAP } from "../../mappers/iam";
 
+import { MOVED_LINK_MARK } from "./account-by-email";
 import { iamAuthService } from "./auth-service";
 import { generatePlainToken, hashPlainToken } from "./plain-token";
 import { recipientNameOf } from "./recipient-name";
@@ -116,6 +117,7 @@ const issueWithinLimitInTx = async (
     where: {
       userId: input.userId,
       createdAt: { gte: new Date(now.getTime() - LIMIT_WINDOW_MS) },
+      NOT: { tokenHash: { startsWith: MOVED_LINK_MARK } },
     },
   });
 
