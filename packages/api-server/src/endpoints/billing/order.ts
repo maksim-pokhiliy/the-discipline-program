@@ -10,6 +10,8 @@ import {
 import type { PaymentPort } from "../../infrastructure/payment";
 import { notImplemented } from "../../utils";
 
+import { startOrder } from "./order-start";
+
 export type BillingOrderDeps = {
   getPayment: () => PaymentPort;
   now?: (() => Date) | undefined;
@@ -26,8 +28,11 @@ export type BillingOrderApi = {
   openForAthlete(orderId: string, userId: string): Promise<{ location: string }>;
 };
 
-export const createBillingOrderApi = (_deps: BillingOrderDeps): BillingOrderApi => ({
-  start: async () => notImplemented("billingOrderApi.start"),
+export const createBillingOrderApi = ({
+  getPayment,
+  now = () => new Date(),
+}: BillingOrderDeps): BillingOrderApi => ({
+  start: (request) => startOrder({ getPayment, now }, request),
   readStatus: async () => notImplemented("billingOrderApi.readStatus"),
   askBank: async () => notImplemented("billingOrderApi.askBank"),
   fixEmail: async () => notImplemented("billingOrderApi.fixEmail"),

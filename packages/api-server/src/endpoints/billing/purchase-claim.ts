@@ -79,12 +79,12 @@ const splitInTheWay = (inTheWay: Purchase[], terms: PurchaseTerms): PagesInTheWa
   };
 };
 
-const hasUndeliveredPayment = async (
-  tx: TxClient,
+export const hasUndeliveredPayment = async (
+  client: Pick<TxClient, "purchase">,
   userId: string,
   productId: string,
 ): Promise<boolean> => {
-  const undelivered = await tx.purchase.findFirst({
+  const undelivered = await client.purchase.findFirst({
     where: { userId, productId, stage: "PAID", deliveredAt: null },
     select: { id: true },
   });
@@ -247,4 +247,22 @@ export const isReturnedInFull = async (
   });
 
   return refund !== null && refund.amountCents >= amountCents;
+};
+
+export const findKeptPurchase = async (
+  client: Pick<TxClient, "purchase" | "transaction">,
+  userId: string,
+): Promise<Purchase | null> => {
+  const paid = await client.purchase.findMany({
+    where: { userId, stage: "PAID", amountCents: { gt: 0 } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  });
+
+  for (const purchase of paid) {
+    if (!(await isReturnedInFull(client, purchase))) {
+      return purchase;
+    }
+  }
+
+  return null;
 };

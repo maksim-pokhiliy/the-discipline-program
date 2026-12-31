@@ -29,7 +29,7 @@ const priceToBuySelect = {
   product: { select: productForSaleSelect },
 } satisfies Prisma.PriceSelect;
 
-type PriceToBuy = Prisma.PriceGetPayload<{ select: typeof priceToBuySelect }>;
+export type PriceToBuy = Prisma.PriceGetPayload<{ select: typeof priceToBuySelect }>;
 
 const buyerSubscriptionSelect = {
   ...subscriptionStateSelect,
@@ -49,19 +49,28 @@ type SaleInputs = {
 
 type Sale = { terms: PurchaseTerms; alreadyPaid: AlreadyPaidPlan[] };
 
+export const readPriceToBuy = (
+  client: Pick<TxClient, "price">,
+  priceId: string,
+): Promise<PriceToBuy> =>
+  findOrThrow(
+    client.price.findUnique({ where: { id: priceId }, select: priceToBuySelect }),
+    "Price",
+  );
+
+export const readBuyerSubscriptions = (
+  client: Pick<TxClient, "subscription">,
+  userId: string,
+): Promise<BuyerSubscription[]> =>
+  client.subscription.findMany({ where: { userId }, select: buyerSubscriptionSelect });
+
 export const readSaleInputs = async (
   tx: TxClient,
   userId: string,
   priceId: string,
 ): Promise<SaleInputs> => ({
-  price: await findOrThrow(
-    tx.price.findUnique({ where: { id: priceId }, select: priceToBuySelect }),
-    "Price",
-  ),
-  subscriptions: await tx.subscription.findMany({
-    where: { userId },
-    select: buyerSubscriptionSelect,
-  }),
+  price: await readPriceToBuy(tx, priceId),
+  subscriptions: await readBuyerSubscriptions(tx, userId),
 });
 
 export const decideSale = (
