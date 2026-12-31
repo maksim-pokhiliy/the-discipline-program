@@ -34,15 +34,24 @@ type OtherPlacesOf<P extends string> = [P] extends [never]
   ? [places?: Places<P>]
   : [places: Places<P>];
 
-export const fillWords = <S extends string>(_text: S, _places: PlacesOf<S>): string => {
-  throw new Error("fillWords is not implemented");
+const PLACE = /\{(\w+)\}/g;
+
+const fillPlaces = (text: string, places: Readonly<Record<string, string>>): string => {
+  const values = new Map(Object.entries(places));
+
+  return text.replace(PLACE, (place: string, name: string) => values.get(name) ?? place);
 };
 
+export const fillWords = <S extends string>(text: S, places: PlacesOf<S>): string =>
+  fillPlaces(text, places);
+
 export const fillCounted = <F extends Counted>(
-  _forms: F,
-  _count: number,
-  _tag: string,
-  ..._places: OtherPlacesOf<Exclude<NamesIn<F["other"]>, "count">>
+  forms: F,
+  count: number,
+  tag: string,
+  ...[places]: OtherPlacesOf<Exclude<NamesIn<F["other"]>, "count">>
 ): string => {
-  throw new Error("fillCounted is not implemented");
+  const form = forms[new Intl.PluralRules(tag).select(count)] ?? forms.other;
+
+  return fillPlaces(form, { ...places, count: String(count) });
 };
