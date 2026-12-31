@@ -60,7 +60,7 @@ describe("a start for an address that has a password", () => {
 
     expect(answer).toEqual({
       outcome: "SIGN_IN",
-      signInUrl: `${PLATFORM_URL}/athlete/checkout/${order?.id}`,
+      signInUrl: `${PLATFORM_URL}/athlete/checkout/${order?.id}?lang=en`,
     });
     expect(others).toEqual([]);
     expect(order).toMatchObject({
@@ -96,7 +96,7 @@ describe("a start for an address that has a password", () => {
 
     expect(answer).toEqual({
       outcome: "SIGN_IN",
-      signInUrl: `${PLATFORM_URL}/athlete/checkout/${order?.id}`,
+      signInUrl: `${PLATFORM_URL}/athlete/checkout/${order?.id}?lang=en`,
     });
     expect(await listEmailsOf(holder.id)).toEqual([]);
   });

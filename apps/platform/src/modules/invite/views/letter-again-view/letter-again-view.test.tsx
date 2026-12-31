@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { en } from "@app/lib/words/en";
 import { render } from "@app/test/render";
 
 const { refresh, toastError } = vi.hoisted(() => ({
@@ -18,6 +19,11 @@ vi.mock("sonner", () => ({
 import { LetterAgainView } from "./index";
 
 const TOKEN = "synthetic-token-of-a-dead-link-0123456789-a";
+const ENGLISH_PAGE = {
+  language: { code: "en", tag: en.tag },
+  languages: [],
+  words: en.words,
+};
 const TITLE_AFTER = "Check your inbox";
 const BUTTON = "Send a new letter";
 const BUSY_BUTTON = "Sending...";
@@ -57,7 +63,7 @@ afterEach(() => {
 
 describe("the page of a dead link", () => {
   it("says what has happened and offers a new letter", () => {
-    render(<LetterAgainView token={TOKEN} />);
+    render(<LetterAgainView token={TOKEN} {...ENGLISH_PAGE} />);
 
     expect(
       screen.getByRole("heading", { level: 1, name: "This link no longer works" }),
@@ -73,7 +79,7 @@ describe("the page of a dead link", () => {
   });
 
   it("sends one letter by one press and says to look in the inbox", async () => {
-    render(<LetterAgainView token={TOKEN} />);
+    render(<LetterAgainView token={TOKEN} {...ENGLISH_PAGE} />);
     press();
 
     expect(await screen.findByRole("heading", { name: TITLE_AFTER })).toBeInTheDocument();
@@ -99,7 +105,7 @@ describe("the page of a dead link", () => {
           answer = resolve;
         }),
     );
-    render(<LetterAgainView token={TOKEN} />);
+    render(<LetterAgainView token={TOKEN} {...ENGLISH_PAGE} />);
 
     const button = screen.getByRole("button", { name: BUTTON });
 
@@ -140,7 +146,7 @@ describe("a letter that was not sent", () => {
     const [, answer, text] = failure;
 
     fetchSpy.mockImplementation(answer);
-    render(<LetterAgainView token={TOKEN} />);
+    render(<LetterAgainView token={TOKEN} {...ENGLISH_PAGE} />);
     press();
 
     await waitFor(() => expect(toastError.mock.calls.map(([told]) => told)).toEqual([text]));
@@ -154,7 +160,7 @@ describe("a letter that was not sent", () => {
     fetchSpy.mockImplementation(async () =>
       answerOf(410, { error: { code: "GONE", message: "This invite link is no longer valid" } }),
     );
-    render(<LetterAgainView token={TOKEN} />);
+    render(<LetterAgainView token={TOKEN} {...ENGLISH_PAGE} />);
     press();
 
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));

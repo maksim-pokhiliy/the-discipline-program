@@ -43,6 +43,8 @@ const makeUser = (overrides = {}) => ({
   timezone: "Europe/Kyiv",
   emailVerified: NOW,
   password: "hashed_password",
+  locale: null,
+  isNameFromPurchase: false,
   createdAt: NOW,
   updatedAt: LATER,
   tokenVersion: 0,

@@ -149,7 +149,9 @@ describe("the access told by the secret of an order paid without a sign-in", () 
       state: "RECEIVED",
       access: { endsAt, nextChargeAt: null },
     });
-    expect((await readRow(ofOwner)).currentPeriodEnd).toEqual(fourWeeksAfter(endsAt));
+    expect((await readRow(ofOwner)).currentPeriodEnd).toEqual(
+      hasPassword ? fourWeeksAfter(endsAt) : endsAt,
+    );
   });
 
   it("tells the next charge until its instant and not after it", async () => {

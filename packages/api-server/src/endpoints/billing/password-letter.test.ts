@@ -191,14 +191,14 @@ describe("the letter of an account that has a password", () => {
 });
 
 describe("a renewal of an account without a password", () => {
-  it("brings today's letter and no link", async () => {
+  it("does not happen, and brings the letter about it and no link", async () => {
     const stand = await createOrderStandWithoutPassword(ids);
 
     await createRenewingSubscription(stand);
     payCharges(stand);
     await runOf(stand);
 
-    expect(await listOwedEmails(stand.buyer.id)).toMatchObject([{ kind: "RENEWED" }]);
+    expect(await listOwedEmails(stand.buyer.id)).toMatchObject([{ kind: "NO_PASSWORD" }]);
     expect(await listLinksOf(stand.buyer.id)).toEqual([]);
   });
 });

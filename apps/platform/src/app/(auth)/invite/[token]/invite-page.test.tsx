@@ -12,6 +12,7 @@ const { validate, canAskForLetter } = vi.hoisted(() => ({
 }));
 
 vi.mock("@repo/api-server/iam", () => ({ iamInviteTokenApi: { validate, canAskForLetter } }));
+vi.mock("next/headers", async () => (await import("@app/test/sign-in-mocks")).nextHeaders);
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
 }));
@@ -27,7 +28,23 @@ const TODAYS_WORDS = [
 ];
 const NEW_BUTTON = "Send a new letter";
 
-const open = async () => render(await InvitePage({ params: Promise.resolve({ token: TOKEN }) }));
+const open = async () =>
+  render(
+    await InvitePage({
+      params: Promise.resolve({ token: TOKEN }),
+      searchParams: Promise.resolve({ lang: "en" }),
+    }),
+  );
+
+const wordsBesideTheSwitch = (page: HTMLElement): string | null => {
+  const copy = page.cloneNode(true);
+
+  if (copy instanceof HTMLElement) {
+    copy.querySelectorAll("nav").forEach((languages) => languages.remove());
+  }
+
+  return copy.textContent;
+};
 
 beforeEach(() => {
   validate.mockReset().mockRejectedValue(new GoneError("This invite link is no longer valid"));
@@ -51,7 +68,7 @@ describe("the page of a link", () => {
   it("is today's, word for word, when the link is dead and may bring none", async () => {
     const { container } = await open();
 
-    expect(container.textContent).toBe(TODAYS_WORDS.join(""));
+    expect(wordsBesideTheSwitch(container)).toBe(TODAYS_WORDS.join(""));
     expect(screen.getByRole("link", { name: "Go to login" })).toHaveAttribute("href", "/login");
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
