@@ -19,11 +19,12 @@ import { findOrThrow, handlePrismaError } from "../../utils";
 
 import { assertCoachesExist, syncAthleteAssignments } from "./assignment-sync";
 import { iamInviteTokenApi, lockAccountLinks } from "./invite-token";
+import { tellLetterOutcome } from "./letter-outcome";
 import { recipientNameOf } from "./recipient-name";
 import {
+  deliverInvitationEmail,
   linkHoursOf,
   resolveInviteEmailConfig,
-  sendInvitationEmail,
 } from "./send-invitation-email";
 import { iamUserCreationApi } from "./user-creation";
 import {
@@ -206,15 +207,19 @@ export const iamUserAdminApi = {
       return { user: invitee, ...issued };
     });
 
-    await sendInvitationEmail({
-      userId: user.id,
-      recipientEmail: user.email,
-      recipientName: recipientNameOf(user),
-      plainToken,
-      expiresInHours: linkHoursOf(expiresAt),
-      language: letterLanguageOf(user.locale),
-    });
+    const letter = await tellLetterOutcome(
+      () =>
+        deliverInvitationEmail({
+          userId: user.id,
+          recipientEmail: user.email,
+          recipientName: recipientNameOf(user),
+          plainToken,
+          expiresInHours: linkHoursOf(expiresAt),
+          language: letterLanguageOf(user.locale),
+        }),
+      { event: "invite.email_send_failed", userId: user.id },
+    );
 
-    return { expiresAt, letter: "NOT_CONFIRMED" };
+    return { expiresAt, letter };
   },
 };
