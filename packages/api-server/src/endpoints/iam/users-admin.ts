@@ -20,7 +20,11 @@ import { findOrThrow, handlePrismaError } from "../../utils";
 import { assertCoachesExist, syncAthleteAssignments } from "./assignment-sync";
 import { iamInviteTokenApi, lockAccountLinks } from "./invite-token";
 import { recipientNameOf } from "./recipient-name";
-import { resolveInviteEmailConfig, sendInvitationEmail } from "./send-invitation-email";
+import {
+  linkHoursOf,
+  resolveInviteEmailConfig,
+  sendInvitationEmail,
+} from "./send-invitation-email";
 import { iamUserCreationApi } from "./user-creation";
 import {
   applyRoleEnter,
@@ -28,8 +32,6 @@ import {
   assertNotLastAdminDemotion,
 } from "./users-admin-role-lifecycle";
 import { updateUserImpl } from "./users-admin-update";
-
-const MS_PER_HOUR = 3_600_000;
 
 const dedupe = <T>(xs: T[]): T[] => Array.from(new Set(xs));
 
@@ -204,17 +206,12 @@ export const iamUserAdminApi = {
       return { user: invitee, ...issued };
     });
 
-    const expiresInHours = Math.max(
-      1,
-      Math.round((expiresAt.getTime() - Date.now()) / MS_PER_HOUR),
-    );
-
     await sendInvitationEmail({
       userId: user.id,
       recipientEmail: user.email,
       recipientName: recipientNameOf(user),
       plainToken,
-      expiresInHours,
+      expiresInHours: linkHoursOf(expiresAt),
       language: letterLanguageOf(user.locale),
     });
 

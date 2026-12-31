@@ -7,10 +7,8 @@ import { type TxClient } from "../../db/tx";
 import { mapToUser, ROLE_TO_PRISMA_MAP } from "../../mappers/iam";
 
 import { iamInviteTokenApi } from "./invite-token";
-import { sendInvitationEmail } from "./send-invitation-email";
+import { linkHoursOf, sendInvitationEmail } from "./send-invitation-email";
 import { applyRoleEnter } from "./users-admin-role-lifecycle";
-
-const MS_PER_HOUR = 3_600_000;
 
 type CreatePendingUserInput = {
   email: string;
@@ -50,17 +48,12 @@ export const iamUserCreationApi = {
       createdByAdminId: actorId,
     });
 
-    const expiresInHours = Math.max(
-      1,
-      Math.round((expiresAt.getTime() - Date.now()) / MS_PER_HOUR),
-    );
-
     await sendInvitationEmail({
       userId: recipient.id,
       recipientEmail: recipient.email,
       recipientName: recipient.name,
       plainToken,
-      expiresInHours,
+      expiresInHours: linkHoursOf(expiresAt),
       language: letterLanguageOf(account?.locale),
     });
 
