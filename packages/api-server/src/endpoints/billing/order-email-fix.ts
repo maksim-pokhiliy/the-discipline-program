@@ -18,12 +18,8 @@ import { hashPlainToken } from "../iam/plain-token";
 import { type AnsweredOrder, isOfHolder, readFate, readOrderBySecret } from "./order-answers";
 import { lockOrder } from "./order-conversion";
 import { hasNoPassword, oweLetterAgainInTx } from "./password-link";
-import {
-  findKeptPurchase,
-  isReturnedInFull,
-  lockAthletePurchases,
-  START_LOCK_WAIT_MS,
-} from "./purchase-claim";
+import { lockAthletePurchases, START_LOCK_WAIT_MS } from "./purchase-claim";
+import { findKeptPurchase, isReturnedInFull } from "./purchase-kept";
 
 const UNIQUE_VIOLATION = "P2002";
 const WRITE_TO_US = { outcome: "WRITE_TO_US" } as const;

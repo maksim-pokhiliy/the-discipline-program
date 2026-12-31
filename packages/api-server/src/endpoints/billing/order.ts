@@ -8,9 +8,9 @@ import {
 } from "@repo/contracts/billing/purchase";
 
 import type { PaymentPort } from "../../infrastructure/payment";
-import { notImplemented } from "../../utils";
 
 import { askBankAbout, readOrderStatus } from "./order-answers";
+import { openOrderForAthlete } from "./order-checkout";
 import { fixOrderEmail, sendOrderLetter, sendOrderLetterByLink } from "./order-email-fix";
 import { startOrder } from "./order-start";
 
@@ -30,9 +30,12 @@ export type BillingOrderApi = {
   openForAthlete(orderId: string, userId: string): Promise<{ location: string }>;
 };
 
+const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
 export const createBillingOrderApi = ({
   getPayment,
   now = () => new Date(),
+  wait = pause,
 }: BillingOrderDeps): BillingOrderApi => ({
   start: (request) => startOrder({ getPayment, now }, request),
   readStatus: (secret) => readOrderStatus(secret, now()),
@@ -40,5 +43,6 @@ export const createBillingOrderApi = ({
   fixEmail: (request) => fixOrderEmail(request, now()),
   sendLetter: (secret) => sendOrderLetter(secret, now()),
   sendLetterByLink: (inviteToken) => sendOrderLetterByLink(inviteToken, now()),
-  openForAthlete: async () => notImplemented("billingOrderApi.openForAthlete"),
+  openForAthlete: (orderId, userId) =>
+    openOrderForAthlete({ getPayment, now, wait }, orderId, userId),
 });

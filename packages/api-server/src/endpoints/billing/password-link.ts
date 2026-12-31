@@ -14,8 +14,8 @@ import { hashPlainToken } from "../iam/plain-token";
 import { eventKeyOf, writeOwedEmail } from "./owed-email";
 import { paidFactsOf } from "./owed-email-facts";
 import { type ClaimedEmail, type LetterLink, type PasswordLink } from "./owed-email-truth";
-import { isReturnedInFull } from "./purchase-claim";
 import { platformUrl } from "./purchase-invoice";
+import { isReturnedInFull } from "./purchase-kept";
 
 const LINK_KEY_INFO = "tdp:billing:password-link:v1";
 const LINK_KEY_BYTES = 32;
