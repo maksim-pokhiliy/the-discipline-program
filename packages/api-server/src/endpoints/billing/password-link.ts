@@ -87,7 +87,7 @@ export const oweLetterAgainInTx = async (
   tx: TxClient,
   purchaseId: string,
   now: Date,
-  { isForStart = false }: { isForStart?: boolean } = {},
+  { keepsLastLink = false }: { keepsLastLink?: boolean } = {},
 ): Promise<void> => {
   const purchase = await findOrThrow(
     tx.purchase.findUnique({ where: { id: purchaseId } }),
@@ -106,7 +106,7 @@ export const oweLetterAgainInTx = async (
     createdByAdminId: null,
     plainToken: derivePlainToken(eventKey),
     now,
-    isForStart,
+    keepsLastLink,
   });
   const facts = paidFactsOf(subscription, purchase);
 
