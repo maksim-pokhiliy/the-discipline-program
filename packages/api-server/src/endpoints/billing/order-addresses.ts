@@ -37,9 +37,7 @@ const siteDialogUrl = (params: Record<string, string>): string => {
   return url.toString();
 };
 
-export const programsUrlOf = (_language: string): string => {
-  throw new Error("programsUrlOf is not implemented");
-};
+export const programsUrlOf = (language: string): string => siteDialogUrl({ lang: language });
 
 export const unknownLinkUrl = (): string =>
   siteDialogUrl({ purchase: "LINK_UNKNOWN" satisfies CheckoutRefusal });

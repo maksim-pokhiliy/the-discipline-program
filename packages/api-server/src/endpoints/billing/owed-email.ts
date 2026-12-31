@@ -55,7 +55,7 @@ export const eventKeyOf = (
     case "PROGRAM_CLOSED":
       return `program-closed:${subscriptionId}:${event.periodEnd.toISOString()}`;
     case "NO_PASSWORD":
-      throw new Error("The key of a NO_PASSWORD letter is not implemented");
+      return `no-password:${subscriptionId}:${event.periodEnd.toISOString()}`;
   }
 };
 
@@ -78,13 +78,12 @@ const lapseOf = (event: BillingEmailEvent, now: Date): Date => {
       return lapsesAt;
     case "ENDS_SOON":
       return event.periodEnd;
-    case "PROGRAM_CLOSED": {
+    case "PROGRAM_CLOSED":
+    case "NO_PASSWORD": {
       const { accessEndsAt } = event.facts;
 
       return accessEndsAt > lapsesAt ? accessEndsAt : lapsesAt;
     }
-    case "NO_PASSWORD":
-      throw new Error("The lapse of a NO_PASSWORD letter is not implemented");
   }
 };
 

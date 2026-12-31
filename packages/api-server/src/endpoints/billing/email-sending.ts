@@ -7,9 +7,11 @@ import {
   lastDayWording,
   letterLanguageOf,
   newcomerWording,
+  noPasswordWording,
   programClosedWording,
   renderEmail,
   renewedWording,
+  type SubscriptionNotice,
   subscriptionNoticeEmail,
   type SubscriptionWording,
 } from "@repo/email";
@@ -19,6 +21,7 @@ import { logger } from "@repo/shared";
 import { failureCodeOf, reportBillingProblem } from "./billing-report";
 import { type Reply, readReply } from "./email-reply";
 import { type SendBillingEmail } from "./email-sender-lazy";
+import { programsUrlOf } from "./order-addresses";
 import {
   claimEmail,
   giveUpEmail,
@@ -82,9 +85,18 @@ const wordingOf = ({ kind, facts }: LetterContent, language: string): Subscripti
     case "PROGRAM_CLOSED":
       return programClosedWording(facts, language);
     case "NO_PASSWORD":
-      throw new Error("The wording of a NO_PASSWORD letter is not implemented");
+      return noPasswordWording(facts, language);
   }
 };
+
+const addressesOf = (
+  content: LetterContent,
+  language: string,
+): Pick<SubscriptionNotice, "profileUrl" | "programsUrl" | "passwordLink"> => ({
+  profileUrl: athleteProfileUrl(language),
+  ...(content.kind === "NEWCOMER" ? { passwordLink: content.passwordLink } : {}),
+  ...(content.kind === "NO_PASSWORD" ? { programsUrl: programsUrlOf(language) } : {}),
+});
 
 const send = async (
   { sendEmail }: EmailSendingDeps,
@@ -95,9 +107,8 @@ const send = async (
   const language = letterLanguageOf(locale);
   const email = await renderEmail(subscriptionNoticeEmail, {
     ...wordingOf(content, language),
+    ...addressesOf(content, language),
     language,
-    profileUrl: athleteProfileUrl(language),
-    ...(content.kind === "NEWCOMER" ? { passwordLink: content.passwordLink } : {}),
   });
 
   try {
