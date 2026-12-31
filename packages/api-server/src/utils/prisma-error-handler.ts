@@ -11,27 +11,31 @@ import {
 } from "@repo/errors";
 
 const LOCK_NOT_AVAILABLE = "55P03";
+const QUERY_CANCELED = "57014";
 
-const isLockWaitCut = (error: unknown): boolean => {
+const hasSqlState = (error: unknown, sqlState: string): boolean => {
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
-    return error.code === "P2010" && error.meta?.code === LOCK_NOT_AVAILABLE;
+    return error.code === "P2010" && error.meta?.code === sqlState;
   }
 
   return (
     error instanceof Prisma.PrismaClientUnknownRequestError &&
-    error.message.includes(`code: "${LOCK_NOT_AVAILABLE}"`)
+    error.message.includes(`code: "${sqlState}"`)
   );
 };
 
 export const handlePrismaError = (
   error: unknown,
-  context: { entity: string; field?: string },
+  context: { entity: string; field?: string; hasStatementBudget?: boolean },
 ): never => {
   if (error instanceof AppError) {
     throw error;
   }
 
-  if (isLockWaitCut(error)) {
+  if (
+    hasSqlState(error, LOCK_NOT_AVAILABLE) ||
+    (context.hasStatementBudget && hasSqlState(error, QUERY_CANCELED))
+  ) {
     throw new ServiceUnavailableError(`${context.entity} operation timed out, please retry`);
   }
 

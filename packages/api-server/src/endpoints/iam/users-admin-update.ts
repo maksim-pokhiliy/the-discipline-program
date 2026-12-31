@@ -149,6 +149,8 @@ const applyInTx = async (
   const change =
     asked === null ? null : await changeAddressInTx(tx, { userId: id, actorId, ...asked });
 
+  await asked?.budget.liftStatementLimit();
+
   const account = await tx.user.update({
     where: { id },
     data: plan.updateData,
@@ -169,7 +171,10 @@ const applyUpdate = async (request: UpdateRequest): Promise<AppliedUpdate> => {
   try {
     return await prisma.$transaction((tx) => applyInTx(tx, request));
   } catch (error) {
-    return handlePrismaError(error, { entity: "User" });
+    return handlePrismaError(error, {
+      entity: "User",
+      hasStatementBudget: request.askedAddress !== null,
+    });
   }
 };
 
