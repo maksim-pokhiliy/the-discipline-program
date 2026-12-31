@@ -9,6 +9,8 @@
 - branches are pushed, the pull request is opened, documents are merged; the pull request with the code waits for his check and his word;
 - he does not read the contour, so what is his to rule the planner rules under his veto and names in the handoff. A departure from the architecture would wait for him.
 
+At 14:03 UTC he made it wider: «вот это касается двух шагов - шага 2.1b и того что после него, я вернусь через сутки». So 2.1c runs the same way right after this step, and he gets the checklists of 2.1a, 2.1b and 2.1c together.
+
 The same day, on the card «списывать ли дальше, если покупатель так и не поставил пароль?», he chose «Остановить» (D-34). The card's example: «Купил 1 января за 1000 UAH, пароля нет к 29 января: второй раз не спишем, пришлём письмо.»
 
 ## The contour, 2026-12-31 (not read by him, by his word)
@@ -25,3 +27,29 @@ The same day, on the card «списывать ли дальше, если по�
 - An invitation by a coach or an admin stays English, as today, and opens the page in English; the switch is on the page.
 - A password reset for somebody who never bought comes in the language of the page he asked from.
 - The rule about the password holds for every subscription that renews by itself, also when the account came from a coach's invitation.
+
+## The plan gate, 2026-12-31 (claude)
+
+The design and the plan are ratified: 20 tasks, about 90 files, one pull request, one additive migration. No question in them is one of architecture.
+
+**How it is built.**
+
+- A language is one set of plain sentences with named places and plural forms. The letters keep theirs in `packages/email`, the pages theirs in `apps/platform`; one helper in `@repo/shared` fills both. A third language is two sets and one line in each list. `@repo/email` gets its first dependency inside the monorepo, so the lock file changes by those lines.
+- The sign-in and the forgotten-password page are drawn by the server on each request, because their language depends on the address and on what the browser remembers. The cabinet stays as it is.
+- The language of an account is written when a payment is first recorded, never by an unpaid order. A letter fixes its language and the program's title when it is owed, so a repeated try is the same letter.
+- The renewal without a password stops inside the claim, after everything that waits (a page he is paying, a charge without an answer, a program closed for good) and before anything that asks monobank.
+
+**Ruled at the gate.**
+
+- The mark "this name was typed by whoever paid" stands on the account itself. The design wanted IAM to read the orders of billing; IAM reads no other context (`docs/BOUNDED-CONTEXTS.md` section 9), so the account carries the fact.
+- Without a name the page of the link says «Привіт», not «Привіт, address»: a long address does not fit a phone, and every buyer would have met it.
+- Measured: without a network the sign-in library sends the window to an error address instead of answering. The page asks first and says so in its own words.
+- The proxy remembers a language only from the load of a page. Next hides its prefetch mark from the proxy, so the browser's own header decides.
+- A link sent before the release opens in Ukrainian, or in the language chosen in that browser. Such links live 72 hours at most.
+- The program's name stands in the letters as «Name», without the word «програма»: one day a product can be a set of programs.
+- What monobank's page and its receipt say about a purchase stays English and is decided with the screens of the site (SB-190).
+
+**What he should know.**
+
+- After the first letter of the new kind ("not renewed, because there was no password") the older code of the server sends no letters until that one has left. `docs/DEPLOY.md` says it.
+- A renewal stopped for want of a password does not come back by itself: the card is dropped, and the person buys again.

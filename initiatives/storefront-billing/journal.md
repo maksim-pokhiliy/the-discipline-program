@@ -1250,3 +1250,10 @@ The owner asked for the next step in the same session, on top of #512, with the 
 - The owner has no time for the checklist of 2.1a today. He asked for the next step from start to end without reading its contour, in the same mode, size and merge rules, and walks both checklists together when it is ready (`step-2.1b-gate.md`). So 2.1b stands on the branch of #541, and #541 is merged first.
 - He answered the open card: an account without a password by the end of the paid period is not charged again (D-34, SB-183). It is built in 2.1b, beside the letters it needs.
 - **Next:** 2.1b by `step-2.1b-prompt.md`.
+
+## 2026-12-31 — 2.1b: the plan is ratified, 2.1c joins the run (claude)
+
+- He widened his word at 14:03 UTC: it covers 2.1b and the step after it, and he is back in a day (`step-2.1b-gate.md`).
+- **What the gate changed in the design.** One thing went against the architecture and was turned: IAM was to read the orders of billing to know who typed a name. The account carries the fact itself. One promise of the design was measured and did not hold: without a network the sign-in library does not fail, it leaves the page.
+- **New:** SB-190.
+- **Next:** the contract and the tests from the prompt.
