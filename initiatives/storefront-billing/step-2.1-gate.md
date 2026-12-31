@@ -4,7 +4,16 @@
 
 ## The contour, 2026-12-31
 
-Sent to him in Russian, his answers are awaited.
+Sent to him in Russian; he answered the same night.
+
+**His answers (2026-12-31).** «1. согласен 2. да 3. автопродление», then «погнали делать» and «дальше без меня, я спать, вернусь на чек-лист». So:
+
+- the split into 2.1a, 2.1b and 2.1c in this order, a pull request each;
+- the full mode, and his hand check at the end of 2.1a;
+- auto-renewal is chosen when the dialog opens;
+- 2.1a runs overnight without him. What is his to rule the planner rules under his veto and names in the morning; a departure from the architecture waits for him; the pull request with the code is not merged before his check and his word.
+
+He added about languages: «мы со временем будем делать i18n так же как для маркетинг сайта, т.е. набор языков в админке и переводы каждого языка. просто учти это». The base of 2.1b therefore keeps the words apart from the screens and takes the list of languages from one place, so that both can move to the admin later.
 
 **Three parts, each with a pull request of its own.** One would carry the purchase, the languages and two unrelated repairs, too much for one review.
 
@@ -36,7 +45,7 @@ Sent to him in Russian, his answers are awaited.
 
 What goes out is not asked: work branches and pull requests are pushed, documents are merged, the code waits for his word.
 
-**For the plan gate, not for him.**
+**For the plan gate of 2.1a, not for him** (carried into `step-2.1a-prompt.md`).
 
 - `Purchase.userId` is mandatory and `userId` is the key of the purchase lock, of the saved card's wallet and of the card cipher (D-20). Either the order is a record of its own that becomes a `Purchase` at the payment, or the column turns nullable. The first keeps the billing core as it is.
 - `UserInviteToken.createdByAdminId` is mandatory, and nobody invites a buyer.
