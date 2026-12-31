@@ -21,6 +21,7 @@ import { LoginForm, type LoginFormWords } from "@repo/ui";
 import { SignInFrame, type SignInFrameProps } from "@app/lib/components";
 import type { PageWords } from "@app/lib/words/words.types";
 
+const WRONG_CREDENTIALS = "CredentialsSignin";
 const PLATFORM_ALLOWED_ROLES = [UserRole.ATHLETE, UserRole.COACH, UserRole.HEAD_COACH] as const;
 const { MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } = AUTH_CONSTANTS;
 
@@ -44,7 +45,7 @@ const signInWith = async ({ email, password }: LoginFormData): Promise<SignInOut
     const result = await signIn("credentials", { email, password, redirect: false });
 
     if (result?.error) {
-      return { refusal: "wrongCredentials" };
+      return { refusal: result.error === WRONG_CREDENTIALS ? "wrongCredentials" : "unreachable" };
     }
 
     const session = result ? await getSession() : null;
