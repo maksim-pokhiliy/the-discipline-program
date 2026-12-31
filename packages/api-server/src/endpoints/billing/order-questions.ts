@@ -16,7 +16,7 @@ import {
   settlementFailureCodeOf,
   type SettlementTarget,
 } from "./payment-confirmation";
-import { INVOICE_VALIDITY_SECONDS } from "./purchase-claim";
+import { PAGE_LIFE_MS } from "./purchase-claim";
 import { EXPIRY_MARGIN_MS } from "./purchase-invoice";
 import { NO_END } from "./purchase-mismatch";
 import { askMonobank, findToldMessage, tryToSettle, type WorkResult } from "./purchase-work";
@@ -26,7 +26,7 @@ import { readUnfinishedMessagesOfOrders, type UnfinishedMessage } from "./webhoo
 
 const MAX_ORDERS = 50;
 const ORDERS_MS = 30_000;
-const PAGE_ASKED_AFTER_MS = INVOICE_VALIDITY_SECONDS * 1_000 + EXPIRY_MARGIN_MS;
+const PAGE_ASKED_AFTER_MS = PAGE_LIFE_MS + EXPIRY_MARGIN_MS;
 
 type OrderWhere = Prisma.PurchaseOrderWhereInput;
 

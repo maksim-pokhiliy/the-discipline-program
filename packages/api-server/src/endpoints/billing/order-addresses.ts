@@ -1,3 +1,4 @@
+import { PAGE_SLUG_PATH_MAP, PageSlug } from "@repo/contracts/cms/pages";
 import { baseEnv } from "@repo/env/base";
 
 import { kyivDateOf } from "./kyiv-calendar";
@@ -5,7 +6,6 @@ import { platformUrl } from "./purchase-invoice";
 
 export const PURCHASE_RETURN_PATH = "/purchase";
 
-const STOREFRONT_PATH = "/storefront";
 const ATHLETE_HOME_PATH = "/athlete";
 const ISO_DATE_LENGTH = 10;
 
@@ -29,7 +29,7 @@ export const signInUrlOf = (orderId: string): string => platformUrl(`/athlete/ch
 export const athleteHomeUrl = (): string => platformUrl(ATHLETE_HOME_PATH);
 
 const siteDialogUrl = (params: Record<string, string>): string => {
-  const url = new URL(STOREFRONT_PATH, baseEnv.NEXT_PUBLIC_MARKETING_URL);
+  const url = new URL(PAGE_SLUG_PATH_MAP[PageSlug.STOREFRONT], baseEnv.NEXT_PUBLIC_MARKETING_URL);
 
   url.search = new URLSearchParams(params).toString();
 

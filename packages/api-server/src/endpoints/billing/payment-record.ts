@@ -173,26 +173,39 @@ const recordFirstSight = async (
   };
 };
 
-const recordInTx = async (tx: TxClient, input: RecordPaymentInput): Promise<RecordedPayment> => {
+const readRecord = (tx: TxClient, id: string): Promise<Purchase> =>
+  findOrThrow(tx.purchase.findUnique({ where: { id } }), "Purchase");
+
+const readBuyer = async (
+  tx: TxClient,
+  input: RecordPaymentInput,
+): Promise<{ userId: string; became: BecomePurchase | null }> => {
   const { purchaseId, state, now } = input;
-  const findPurchase = () => tx.purchase.findUnique({ where: { id: purchaseId } });
-  const readPurchase = () => findOrThrow(findPurchase(), "Purchase");
-  const known = await findPurchase();
-  const became =
-    known === null
-      ? await becomePurchaseInTx(tx, {
-          orderId: purchaseId,
-          providerRef: state.providerRef,
-          now,
-          readPaidAt: () => paymentInstantOf(tx, input),
-        })
-      : null;
-  const { userId } = known ?? became ?? (await readPurchase());
+  const known = await tx.purchase.findUnique({ where: { id: purchaseId } });
+
+  if (known !== null) {
+    return { userId: known.userId, became: null };
+  }
+
+  const became = await becomePurchaseInTx(tx, {
+    orderId: purchaseId,
+    providerRef: state.providerRef,
+    now,
+    readPaidAt: () => paymentInstantOf(tx, input),
+  });
+  const { userId } = became ?? (await readRecord(tx, purchaseId));
+
+  return { userId, became };
+};
+
+const recordInTx = async (tx: TxClient, input: RecordPaymentInput): Promise<RecordedPayment> => {
+  const { purchaseId, state } = input;
+  const { userId, became } = await readBuyer(tx, input);
 
   await lockAthletePurchases(tx, userId, PAYMENT_LOCK_WAIT_MS);
 
   const { providerRef } = state;
-  const purchase = await readPurchase();
+  const purchase = await readRecord(tx, purchaseId);
 
   if (purchase.providerRef !== null && purchase.providerRef !== providerRef) {
     throw new InternalServerError("The purchase holds another invoice", { purchaseId });

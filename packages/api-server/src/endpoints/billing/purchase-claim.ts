@@ -26,8 +26,7 @@ export const START_LOCK_WAIT_MS = 4_000;
 export const PAYMENT_LOCK_WAIT_MS = 30_000;
 
 export const INVOICE_VALIDITY_SECONDS = 3_600;
-
-const PAGE_LIFE_MS = INVOICE_VALIDITY_SECONDS * MS_PER_SECOND;
+export const PAGE_LIFE_MS = INVOICE_VALIDITY_SECONDS * MS_PER_SECOND;
 
 export type ClaimedPurchase = Pick<Purchase, "id" | "userId" | "expiresAt" | "startedBy"> &
   PurchaseTerms & { productTitle: string };

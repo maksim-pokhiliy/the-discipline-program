@@ -8,7 +8,7 @@ import { TX_BUDGET_DEFAULT } from "../../db/transaction-config";
 import { type TxClient } from "../../db/tx";
 import { withMappedErrors } from "../../utils";
 
-import { INVOICE_VALIDITY_SECONDS } from "./purchase-claim";
+import { PAGE_LIFE_MS } from "./purchase-claim";
 import { NO_END } from "./purchase-mismatch";
 
 const MS_PER_SECOND = 1_000;
@@ -18,7 +18,7 @@ const MAX_STARTS_PER_WINDOW = 60;
 export type NewOrder = Omit<Prisma.PurchaseOrderUncheckedCreateInput, "id" | "createdAt">;
 
 export const pageEndOf = ({ createdAt }: Pick<PurchaseOrder, "createdAt">): Date =>
-  new Date(createdAt.getTime() + INVOICE_VALIDITY_SECONDS * MS_PER_SECOND);
+  new Date(createdAt.getTime() + PAGE_LIFE_MS);
 
 const refuseCrowdIn = async (client: Pick<TxClient, "purchaseOrder">, now: Date): Promise<void> => {
   const last = await client.purchaseOrder.findFirst({
