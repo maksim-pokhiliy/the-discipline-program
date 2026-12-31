@@ -12,6 +12,7 @@ import { mapToInviteToken, ROLE_MAP } from "../../mappers/iam";
 
 import { iamAuthService } from "./auth-service";
 import { generatePlainToken, hashPlainToken } from "./plain-token";
+import { recipientNameOf } from "./recipient-name";
 
 const MS_PER_HOUR = 3_600_000;
 const LIMIT_WINDOW_MS = 24 * MS_PER_HOUR;
@@ -171,7 +172,7 @@ export const iamInviteTokenApi = {
       return throwGenericGone(user ? "DELETED_USER" : "NOT_FOUND", { tokenId: row.id });
     }
 
-    return mapToInviteToken(user, row.expiresAt);
+    return mapToInviteToken(user, recipientNameOf(user), row.expiresAt);
   },
 
   consume: async (

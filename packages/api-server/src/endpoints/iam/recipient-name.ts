@@ -1,7 +1,8 @@
 import { type User } from "@prisma/client";
 
-export const recipientNameOf = (
-  _account: Pick<User, "name" | "password" | "isNameFromPurchase">,
-): string | null => {
-  throw new Error("recipientNameOf is not implemented");
-};
+export const recipientNameOf = ({
+  name,
+  password,
+  isNameFromPurchase,
+}: Pick<User, "name" | "password" | "isNameFromPurchase">): string | null =>
+  password === null && isNameFromPurchase ? null : name;

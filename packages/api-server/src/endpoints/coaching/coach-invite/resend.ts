@@ -1,4 +1,5 @@
 import { UserRole } from "@repo/contracts/iam/auth";
+import { letterLanguageOf } from "@repo/email";
 import { BadRequestError, ConflictError } from "@repo/errors";
 
 import { resolveCoachId, verifyAthleteBelongsToCoach } from "../../../authz/guards";
@@ -7,14 +8,15 @@ import { type TxClient } from "../../../db/tx";
 import { ROLE_MAP } from "../../../mappers/iam";
 import { findOrThrow } from "../../../utils";
 import { iamInviteTokenApi, lockAccountLinks } from "../../iam/invite-token";
+import { recipientNameOf } from "../../iam/recipient-name";
 import { resolveInviteEmailConfig, sendInvitationEmail } from "../../iam/send-invitation-email";
 
 const MS_PER_HOUR = 3_600_000;
 
-type Invitee = { id: string; email: string; name: string | null };
+type Invitee = { id: string; email: string; recipientName: string | null; language: string };
 
 const readInvitee = async (tx: TxClient, inviteeUserId: string): Promise<Invitee> => {
-  const { role, password, ...invitee } = await findOrThrow(
+  const { id, email, name, role, password, isNameFromPurchase, locale } = await findOrThrow(
     tx.user.findUnique({
       where: { id: inviteeUserId, deletedAt: null },
       select: {
@@ -23,6 +25,8 @@ const readInvitee = async (tx: TxClient, inviteeUserId: string): Promise<Invitee
         name: true,
         role: true,
         password: true,
+        isNameFromPurchase: true,
+        locale: true,
       },
     }),
     "User",
@@ -36,7 +40,12 @@ const readInvitee = async (tx: TxClient, inviteeUserId: string): Promise<Invitee
     throw new ConflictError("User has already set a password — invite cannot be resent");
   }
 
-  return invitee;
+  return {
+    id,
+    email,
+    recipientName: recipientNameOf({ name, password, isNameFromPurchase }),
+    language: letterLanguageOf(locale),
+  };
 };
 
 export const resend = async (
@@ -67,9 +76,10 @@ export const resend = async (
   await sendInvitationEmail({
     userId: invitee.id,
     recipientEmail: invitee.email,
-    recipientName: invitee.name,
+    recipientName: invitee.recipientName,
     plainToken,
     expiresInHours,
+    language: invitee.language,
   });
 
   return { expiresAt };
