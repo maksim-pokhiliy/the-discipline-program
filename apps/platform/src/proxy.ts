@@ -5,6 +5,8 @@ import { AUTH_ROUTES, getToken, hasSessionCookie, isPublicRoute } from "@repo/au
 import { ROLE_HOMES, UserRole } from "@repo/contracts/iam/auth";
 import { logger } from "@repo/shared";
 
+import { LANGUAGE_PARAM, languageOfAddress, rememberLanguage } from "./lib/language-choice";
+
 const PLATFORM_ROLE_HOMES: Record<string, string> = {
   [UserRole.ATHLETE]: ROLE_HOMES[UserRole.ATHLETE],
   [UserRole.COACH]: ROLE_HOMES[UserRole.COACH],
@@ -14,76 +16,71 @@ const PLATFORM_ROLE_HOMES: Record<string, string> = {
 const getRoleHome = (role?: string | null): string | null =>
   role ? (PLATFORM_ROLE_HOMES[role] ?? null) : null;
 
-export const proxy = async (req: NextRequest) => {
-  const path = req.nextUrl.pathname;
-  const publicPath = isPublicRoute(path);
-
-  if (!hasSessionCookie(req)) {
-    if (publicPath) {
-      return createCspResponse(req);
-    }
-
-    const loginUrl = new URL(AUTH_ROUTES.LOGIN, req.url);
-
-    loginUrl.searchParams.set("callbackUrl", path);
-
-    return applyCspHeaders(req, NextResponse.redirect(loginUrl));
-  }
-
-  let token: Awaited<ReturnType<typeof getToken>> = null;
-
+const readToken = async (req: NextRequest) => {
   try {
-    token = await getToken({ req });
+    return await getToken({ req });
   } catch (error) {
     logger.error("Proxy auth failed", {
-      path,
+      path: req.nextUrl.pathname,
       error: error instanceof Error ? error.message : String(error),
     });
     getMonitoring()?.captureException(error, {
       tags: { component: "proxy-auth", app: "platform" },
       level: "warning",
     });
+
+    return null;
+  }
+};
+
+const leadHome = (req: NextRequest, home: string): NextResponse =>
+  applyCspHeaders(req, NextResponse.redirect(new URL(home, req.url)));
+
+const leadToSignIn = (req: NextRequest, callbackPath?: string): NextResponse => {
+  const loginUrl = new URL(AUTH_ROUTES.LOGIN, req.url);
+  const language = languageOfAddress(req);
+
+  if (callbackPath !== undefined) {
+    loginUrl.searchParams.set("callbackUrl", callbackPath);
   }
 
-  if (token && path === AUTH_ROUTES.LOGIN) {
-    const home = getRoleHome(token.role);
-
-    if (home) {
-      return applyCspHeaders(req, NextResponse.redirect(new URL(home, req.url)));
-    }
+  if (language !== null) {
+    loginUrl.searchParams.set(LANGUAGE_PARAM, language);
   }
 
-  if (!token && !publicPath) {
-    const loginUrl = new URL(AUTH_ROUTES.LOGIN, req.url);
+  return rememberLanguage(req, applyCspHeaders(req, NextResponse.redirect(loginUrl)));
+};
 
-    loginUrl.searchParams.set("callbackUrl", path);
+const letThrough = (req: NextRequest): NextResponse => {
+  const response = createCspResponse(req);
 
-    return applyCspHeaders(req, NextResponse.redirect(loginUrl));
+  return isPublicRoute(req.nextUrl.pathname) ? rememberLanguage(req, response) : response;
+};
+
+export const proxy = async (req: NextRequest) => {
+  const path = req.nextUrl.pathname;
+  const publicPath = isPublicRoute(path);
+  const token = hasSessionCookie(req) ? await readToken(req) : null;
+
+  if (!token) {
+    return publicPath ? letThrough(req) : leadToSignIn(req, path);
   }
 
-  if (token && path === "/") {
-    const home = getRoleHome(token.role);
+  const home = getRoleHome(token.role);
 
-    if (home) {
-      return applyCspHeaders(req, NextResponse.redirect(new URL(home, req.url)));
-    }
-
-    return applyCspHeaders(req, NextResponse.redirect(new URL(AUTH_ROUTES.LOGIN, req.url)));
+  if (home && (path === AUTH_ROUTES.LOGIN || path === "/")) {
+    return leadHome(req, home);
   }
 
-  if (token && !publicPath) {
-    const home = getRoleHome(token.role);
-
-    if (!home) {
-      return applyCspHeaders(req, NextResponse.redirect(new URL(AUTH_ROUTES.LOGIN, req.url)));
-    }
-
-    if (!path.startsWith(home)) {
-      return applyCspHeaders(req, NextResponse.redirect(new URL(home, req.url)));
-    }
+  if (publicPath) {
+    return letThrough(req);
   }
 
-  return createCspResponse(req);
+  if (!home) {
+    return leadToSignIn(req);
+  }
+
+  return path.startsWith(home) ? letThrough(req) : leadHome(req, home);
 };
 
 export const config = {
