@@ -3,7 +3,7 @@ import { type ReactElement, useState } from "react";
 import { ThemeProvider } from "@mui/material/styles";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type RenderResult } from "@testing-library/react";
-import { type Metadata } from "next";
+import type { Metadata } from "next";
 import { renderToString } from "react-dom/server";
 
 import { GoneError } from "@repo/errors";
