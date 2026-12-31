@@ -13,6 +13,7 @@ import { AUTH_ROUTES } from "@repo/auth";
 import { orderIdParamsSchema } from "@repo/contracts/billing/purchase";
 import { UserRole } from "@repo/contracts/iam/auth";
 
+import { LANGUAGE_PARAM } from "@app/lib/language-choice";
 import { afterAnswer } from "@app/lib/server/after-answer";
 import { withAuthenticated } from "@app/lib/server/auth";
 import { paymentsDownUrl } from "@app/lib/server/site-origin";
@@ -30,7 +31,7 @@ const loginUrlOf = (request: Request, orderId: string, language: string | null):
   url.searchParams.set("callbackUrl", `/athlete/checkout/${orderId}`);
 
   if (language !== null) {
-    url.searchParams.set("lang", language);
+    url.searchParams.set(LANGUAGE_PARAM, language);
   }
 
   return url;
