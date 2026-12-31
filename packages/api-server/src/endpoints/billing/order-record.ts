@@ -99,15 +99,6 @@ export const noteDecline = async (id: string, failureCode: string | null): Promi
   );
 };
 
-export const isPageOfOrder = async (purchaseId: string): Promise<boolean> =>
-  (await withMappedErrors(
-    prisma.purchaseOrder.findFirst({
-      where: { purchaseId, stage: "SIGN_IN" },
-      select: { id: true },
-    }),
-    "Purchase order",
-  )) !== null;
-
 export const leaveWithoutEnd = (id: string): Promise<boolean> =>
   moveOrder({ id, stage: "OPEN" }, { stage: "UNCONFIRMED", failureCode: NO_END });
 

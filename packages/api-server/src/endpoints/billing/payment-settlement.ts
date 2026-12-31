@@ -5,7 +5,7 @@ import type { PurchaseState } from "../../infrastructure/payment";
 import { withMappedErrors } from "../../utils";
 
 import { CHALLENGE, NO_CODE } from "./charge-verdict";
-import { isPageOfOrder, noteDecline } from "./order-record";
+import { noteDecline } from "./order-record";
 import { isOrderEndedByDecline, settleOrder } from "./order-settlement";
 import {
   applyMoney,
@@ -153,22 +153,14 @@ export const settlePayment = async (
   return settleReading(deps, purchase, target, await readStatus(deps, providerRef));
 };
 
-const isDeclineAsked = async (
-  purchase: Purchase,
-  declinedRef: string,
-  now: Date,
-): Promise<boolean> => {
-  const { id, kind, stage, providerRef } = purchase;
+const isEndedByDecline = (purchase: Purchase, declinedRef: string, now: Date): boolean => {
+  const { kind, stage, providerRef } = purchase;
 
   if (kind === "RENEWAL") {
     return isChargeAwaited(stage) && (providerRef === null || providerRef === declinedRef);
   }
 
-  return (
-    stage === "OPEN" &&
-    providerRef === declinedRef &&
-    (isPastItsLife(purchase, now) || (await isPageOfOrder(id)))
-  );
+  return stage === "OPEN" && providerRef === declinedRef && isPastItsLife(purchase, now);
 };
 
 export const settleDeclined = async (
@@ -177,12 +169,12 @@ export const settleDeclined = async (
   providerRef: string,
 ): Promise<SettlementOutcome> => {
   const purchase = await readRecord(purchaseId);
-  const isAsked =
+  const isEnded =
     purchase === null
       ? await isOrderEndedByDecline(purchaseId, providerRef, deps.now())
-      : await isDeclineAsked(purchase, providerRef, deps.now());
+      : isEndedByDecline(purchase, providerRef, deps.now());
 
-  return isAsked
+  return isEnded
     ? settlePayment(deps, { purchaseId, providerRef, toldStatus: null, toldReturnedCents: 0 })
     : "NOTHING_DUE";
 };
