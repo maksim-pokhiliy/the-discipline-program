@@ -30,6 +30,12 @@ const nextChargeSchema = z.discriminatedUnion("kind", [
 
 export type NextCharge = z.infer<typeof nextChargeSchema>;
 
+const nextPageSchema = z.object({
+  kind: z.enum(["PAID", "PAID_MESSAGE_LOST", "HELD", "WRONG_AMOUNT"]),
+});
+
+export type NextPage = z.infer<typeof nextPageSchema>;
+
 const currencySchema = z.number().transform((ccy, context): Currency => {
   const found = CURRENCY_CODES.find(([, code]) => code === ccy);
 
@@ -62,6 +68,8 @@ const chargeInitiationSchema = z.discriminatedUnion("initiationKind", [
 
 const removeRequestSchema = z.object({ invoiceId: z.string() });
 
+const refundRequestSchema = z.object({ reference: z.string() });
+
 const pageOutcomeSchema = z.enum(["paid", "declined"]);
 
 export type PageOutcome = z.infer<typeof pageOutcomeSchema>;
@@ -82,6 +90,11 @@ export const redirectReply = (location: string): StubReply => ({
 
 export const readNextCharge = (body: string): NextCharge =>
   nextChargeSchema.parse(JSON.parse(body));
+
+export const readNextPage = (body: string): NextPage => nextPageSchema.parse(JSON.parse(body));
+
+export const readRefundedReference = (body: string): string =>
+  refundRequestSchema.parse(JSON.parse(body)).reference;
 
 const toPaymentInput = (body: unknown): CreatePurchaseInput => {
   const request = paymentRequestSchema.parse(body);

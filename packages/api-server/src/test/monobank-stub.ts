@@ -28,6 +28,8 @@ startFromCommandLine({
     return [
       `the local Monobank listens: MONOBANK_API_URL=${url}`,
       `the next charge is chosen by: POST ${url}/stub/next-charge`,
+      `the next press of "Pay" is chosen by: POST ${url}/stub/next-page`,
+      `a paid invoice is returned by: POST ${url}/stub/refund`,
     ];
   },
 });
