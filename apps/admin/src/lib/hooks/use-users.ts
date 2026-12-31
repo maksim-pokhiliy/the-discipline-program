@@ -60,6 +60,7 @@ export const useCoachesList = () =>
   });
 
 const readUserAgain = (queryClient: QueryClient, id: string): void => {
+  queryClient.removeQueries({ queryKey: adminKeys.users.byId(id), type: "inactive" });
   queryClient.invalidateQueries({ queryKey: adminKeys.users.page() });
   queryClient.invalidateQueries({ queryKey: adminKeys.users.byId(id) });
   queryClient.invalidateQueries({ queryKey: adminKeys.users.coaches() });
