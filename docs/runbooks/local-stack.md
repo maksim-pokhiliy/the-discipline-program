@@ -207,8 +207,10 @@ server on 4711 needs a public HTTPS address. `cloudflared` (installed 2026-09-25
 
 `NEXTAUTH_URL` stays `http://localhost:4711` — webhooks carry no session, and Next's
 `allowedDevOrigins` only concerns browser asset requests, not server-to-server POSTs. The platform builds an
-invoice's webhook and return addresses from `NEXT_PUBLIC_PLATFORM_URL`, so set it to the tunnel's
-address in `apps/platform/.env.local` and restart the dev server while Monobank has to reach it.
+invoice's webhook address from `NEXT_PUBLIC_PLATFORM_URL`, so set it to the tunnel's address in
+`apps/platform/.env.local` and restart the dev server while Monobank has to reach it. The return address of
+a purchase by a signed-in athlete is built from it too. A buyer who came from the site returns to
+`NEXT_PUBLIC_MARKETING_URL`, which stays `http://localhost:4710`: only his own browser opens it.
 
 ### Checking a payment end to end
 
@@ -313,8 +315,9 @@ pnpm --filter @repo/api-server exec tsx src/test/monobank-stub.ts
 pnpm --filter @repo/api-server exec tsx src/test/resend-stub.ts
 ```
 
-The first prints its address and the address that chooses the next charge, the second its address, where
-a browser lists the emails, the newest first.
+Each prints its address and those of its commands. The first has three: the outcome of the next charge, the
+outcome of the next press of "Pay", and the return of a payment. The second has one, the answer to the next
+email; at its own address a browser lists the emails, the newest first.
 
 **2. Variables**, all in `apps/platform/.env.local`. Then start the platform with
 `pnpm --filter platform dev`, or restart it:
@@ -510,6 +513,194 @@ sends it.
 
 Afterwards stop both and take `MONOBANK_API_URL` and the three email variables out of
 `apps/platform/.env.local`.
+
+## Buying without an account by hand (the local Monobank and mailbox)
+
+The site's dialog and its page after the payment do not exist yet, so the terminal stands in for them.
+Start the two local servers, the platform and the product as in steps 1 to 3 of the section above. One
+more variable goes into `apps/platform/.env.local`: `NEXT_PUBLIC_MARKETING_URL`, `http://localhost:4710`.
+The site itself need not run: the browser comes back to its address after the payment, and an error page
+there is what you should see.
+
+**1. The commands of a terminal** (bash). Put the price id of the product in the first line:
+
+```bash
+PRICE_ID='<price id>'
+order() {
+  curl -sS -X POST "http://localhost:4711/api/billing/orders$1" \
+    -H 'Origin: http://localhost:4710' -H 'Content-Type: application/json' -d "$2"
+  echo
+}
+start() {
+  order '' '{"priceId":"'"$PRICE_ID"'","autoRenew":true,"name":"Local Buyer","email":"'"$1"'","locale":"en"}'
+}
+status() { order /status '{"secret":"'"$1"'"}'; }
+next_page() { curl -sS -X POST http://127.0.0.1:4714/stub/next-page -d '{"kind":"'"$1"'"}'; echo; }
+run() { curl -sS -H 'Authorization: Bearer local-cron-secret' http://localhost:4711/api/cron/billing; echo; }
+```
+
+The platform takes these requests only from the site's own address, so without the `Origin` line it
+answers 403. The limits by caller and by email address need the Redis store of a deployment and do not
+apply here.
+
+**2. Look at the rows** after every step, in `task stack:psql`:
+
+```sql
+SELECT id, stage, email, "isAccountOpened", "failureCode", "purchaseId" FROM app_purchase_orders ORDER BY "createdAt";
+SELECT kind, stage, "failureCode" FROM app_purchases ORDER BY "createdAt";
+SELECT kind, outcome, "failureCode", "lapsesAt" FROM app_billing_emails ORDER BY "createdAt";
+SELECT u.email, t."expiresAt", t."consumedAt" FROM app_user_invite_tokens t JOIN users u ON u.id = t."userId" ORDER BY t."createdAt";
+```
+
+**3. A stranger buys.**
+
+```bash
+start buyer@example.com
+```
+
+The answer is `PAGE` with a `pageUrl`. Before the payment there is an order `OPEN` and nothing else: no
+account, no purchase. Open the page in a browser and press "Pay". The browser ends at
+`http://localhost:4710/purchase?secret=…`. Copy the secret out of the address bar:
+
+```bash
+SECRET='<secret>'
+status "$SECRET"
+```
+
+`RECEIVED`, with the program, the amount, the end of the access and `hasPassword: false`. The order is `PAID`
+and `isAccountOpened`, a purchase of the same id is `PAID`, and the mailbox holds "Payment received: Local
+renewal" with the button "Set your password". Do not open its link yet.
+
+**4. The address had a mistake.**
+
+```bash
+order /email '{"secret":"'"$SECRET"'","email":"right@example.com"}'
+```
+
+`FIXED` with the new address. The letter comes there with a new link, and the link of the first letter
+opens "This link no longer works".
+
+**5. The letter again.**
+
+```bash
+order /letter '{"secret":"'"$SECRET"'"}'
+```
+
+`SENT`; again only the newest link works. That was the third letter of this account in 24 hours, so the same
+command now answers 429, and so does the button of step 6 for this account.
+
+**6. A dead link.** Start and pay for `late@example.com` as in step 3, then let the 72 hours of its link
+pass:
+
+```sql
+UPDATE app_user_invite_tokens t
+SET "createdAt" = t."createdAt" - interval '73 hours', "expiresAt" = t."expiresAt" - interval '73 hours'
+FROM users u
+WHERE u.id = t."userId" AND u.email = 'late@example.com';
+```
+
+Its link opens "This link no longer works" with the button "Send a new letter". Press it: "Check your
+inbox", and the mailbox holds a letter whose link opens "Set your password". Set one: you are signed in, and
+the program is there.
+
+**7. A declined payment.** `start declined@example.com`, press "Decline" on the page and ask with the
+secret of that address. The first answer can still be `CHECKING`, because the platform asks Monobank only after
+it; the next one is `NOT_PAID` with what the dialog needs to begin again. The order stays `OPEN` with
+`failureCode` 59, for an hour, and there is no account.
+
+**8. A lost message.**
+
+```bash
+next_page PAID_MESSAGE_LOST
+start lost@example.com
+```
+
+Press "Pay". Nobody told the platform of the money: the order is `OPEN`. `status` with the secret answers
+`CHECKING` and then `RECEIVED`, because the question itself settles the order. When the buyer never comes
+back, the hourly run does it. Do the same for `lost-run@example.com`, ask nothing, let the hour of the page
+pass and call the run:
+
+```sql
+\set gap '61 minutes'
+\set buyer 'lost-run@example.com'
+UPDATE app_purchase_orders
+SET "createdAt" = "createdAt" - :'gap'::interval, "checkedAt" = "checkedAt" - :'gap'::interval
+WHERE email = :'buyer';
+```
+
+```bash
+run
+```
+
+`orders.done` is 1, the order is `PAID` and the letter came.
+
+**9. The address belongs to an account with a password.**
+
+```bash
+start demo-athlete@thedisciplineprogram.com
+```
+
+The answer is `SIGN_IN` with a `signInUrl`, and Monobank knows nothing of it yet. Open the address in a
+window where nobody is signed in: the login comes first, and right after it the page of the local Monobank.
+Opened once more, the address leads to the same page. Press "Pay": the purchase is his, and the letter has no link
+for a password. Now the address leads to `http://localhost:4710/storefront?…&purchase=ALREADY_YOURS…`.
+
+**10. The other outcomes.** A choice holds for the next press of "Pay", and a press without a choice is
+paid.
+
+| Before "Pay"                  | What the local Monobank does               | What `status` answers                                                                     |
+| ----------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `next_page PAID`              | takes the money and sends the message      | `RECEIVED`                                                                                |
+| `next_page PAID_MESSAGE_LOST` | takes the money and sends no message       | see step 8                                                                                |
+| `next_page HELD`              | holds the money, which is not a payment    | `CHECKING`; the order stays `OPEN`                                                        |
+| `next_page WRONG_AMOUNT`      | takes 1.00 more than the invoice asked for | `CHECKING`; the order is `UNCONFIRMED`, `MISMATCH`, and the log has an error for a person |
+
+To give a payment back, name the id of its order; `status` then answers `NOT_PAID`:
+
+```bash
+curl -sS -X POST http://127.0.0.1:4714/stub/refund -d '{"reference":"<order id>"}'
+```
+
+To let the mailbox refuse the next email with a status from 400 to 599, once:
+
+```bash
+curl -sS -X POST http://127.0.0.1:4715/stub/next-email -d '{"status":503}'
+```
+
+The letter stays without an outcome, and a run ten minutes later sends it, with the same link.
+
+**11. An order that nobody paid leaves after 30 days.** Repeat the SQL of step 8 with `31 days` and
+`declined@example.com`, then call `run`: the order is `CLOSED`. The nightly sweep of the admin deletes it. Start
+the admin with the same `CRON_SECRET` in `apps/admin/.env.local`, then:
+
+```bash
+curl -sS -H 'Authorization: Bearer local-cron-secret' http://localhost:4712/api/cron/retention
+```
+
+`purchaseOrderDeleted` is 1. Paid, returned and unclear orders stay.
+
+**12. Clean up.** This deletes every purchase of the local database, those of the section above too, and the
+accounts that orders opened. The product, the plan and the demo athlete stay:
+
+```sql
+BEGIN;
+CREATE TEMP TABLE opened ON COMMIT DROP AS
+SELECT p."userId" AS id
+FROM app_purchase_orders o
+JOIN app_purchases p ON p.id = o."purchaseId"
+WHERE o."isAccountOpened";
+DELETE FROM app_billing_webhook_events;
+DELETE FROM app_purchase_orders;
+DELETE FROM app_transactions;
+DELETE FROM lms_plan_enrollments WHERE "subscriptionId" IS NOT NULL;
+DELETE FROM app_purchases;
+DELETE FROM app_subscriptions;
+DELETE FROM users WHERE id IN (SELECT id FROM opened);
+COMMIT;
+```
+
+Then stop the two local servers, as at the end of the section above, and restart them before the next check:
+their invoices and emails would outlive the rows.
 
 ## Troubleshooting
 
