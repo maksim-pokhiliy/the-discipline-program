@@ -1,9 +1,16 @@
-import { type RouteHandler } from "@repo/api-routes";
+import { createCrossOrigin, type CrossOrigin, type RouteHandler } from "@repo/api-routes";
+import { baseEnv } from "@repo/env/base";
 
-export const fromSite = (_handler: RouteHandler): RouteHandler => {
-  throw new Error("fromSite is not implemented");
-};
+const siteUrl = (path: string): URL => new URL(path, baseEnv.NEXT_PUBLIC_MARKETING_URL);
 
-export const sitePreflight: RouteHandler = async () => {
-  throw new Error("sitePreflight is not implemented");
-};
+const openToSite = (): CrossOrigin => createCrossOrigin({ origin: siteUrl("/").origin });
+
+export const paymentsDownUrl = (): URL => siteUrl("/storefront?purchase=PAYMENTS_DOWN");
+
+export const fromSite =
+  (handler: RouteHandler): RouteHandler =>
+  (request, context) =>
+    openToSite().guard(handler)(request, context);
+
+export const sitePreflight: RouteHandler = (request, context) =>
+  openToSite().preflight(request, context);
