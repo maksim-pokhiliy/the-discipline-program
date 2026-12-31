@@ -5,6 +5,7 @@ import {
   closedWording,
   endsSoonWording,
   lastDayWording,
+  newcomerWording,
   programClosedWording,
   renderEmail,
   renewedWording,
@@ -17,7 +18,6 @@ import { logger } from "@repo/shared";
 import { failureCodeOf, reportBillingProblem } from "./billing-report";
 import { type Reply, readReply } from "./email-reply";
 import { type SendBillingEmail } from "./email-sender-lazy";
-import { type OwedContent } from "./owed-email-facts";
 import {
   claimEmail,
   giveUpEmail,
@@ -28,7 +28,8 @@ import {
   takeClaimBack,
   warnNotSent,
 } from "./owed-email-records";
-import { type ClaimedEmail, judgeEmail } from "./owed-email-truth";
+import { type ClaimedEmail, judgeEmail, type LetterContent } from "./owed-email-truth";
+import { readLetterLink } from "./password-link";
 import { athleteProfileUrl } from "./purchase-invoice";
 import { type ListResult, type RunBudget } from "./reconciliation";
 
@@ -59,8 +60,10 @@ export type BillingEmailApi = {
 
 type Attempt = { count: "done" | "failed" | null; reply: Reply | null };
 
-const wordingOf = ({ kind, facts }: OwedContent): SubscriptionWording => {
+const wordingOf = ({ kind, facts }: LetterContent): SubscriptionWording => {
   switch (kind) {
+    case "NEWCOMER":
+      return newcomerWording(facts);
     case "ACTIVE":
       return activeWording(facts);
     case "RENEWED":
@@ -83,12 +86,13 @@ const wordingOf = ({ kind, facts }: OwedContent): SubscriptionWording => {
 const send = async (
   { sendEmail }: EmailSendingDeps,
   { eventKey: idempotencyKey, subscription }: ClaimedEmail,
-  content: OwedContent,
+  content: LetterContent,
 ): Promise<Reply> => {
   const to = { email: subscription.user.email };
   const email = await renderEmail(subscriptionNoticeEmail, {
     ...wordingOf(content),
     profileUrl: athleteProfileUrl(),
+    ...(content.kind === "NEWCOMER" ? { passwordLink: content.passwordLink } : {}),
   });
 
   try {
@@ -140,7 +144,8 @@ const sendOne = async (
     return { count: null, reply: null };
   }
 
-  const verdict = judgeEmail(email, owed.firstTriedAt, deps.now());
+  const link = await readLetterLink(email, deps.now());
+  const verdict = judgeEmail(email, link, owed.firstTriedAt, deps.now());
 
   if (verdict.kind === "SEND") {
     const reply = await send(deps, email, verdict.content);

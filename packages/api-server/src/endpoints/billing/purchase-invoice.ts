@@ -53,7 +53,7 @@ const READING_BY_STATUS: Record<PurchaseStatus, InvoiceReading> = {
   EXPIRED: "DEAD",
 };
 
-const platformUrl = (path: string): string =>
+export const platformUrl = (path: string): string =>
   new URL(path, baseEnv.NEXT_PUBLIC_PLATFORM_URL).toString();
 
 export const athleteProfileUrl = (): string => platformUrl(PROFILE_PATH);

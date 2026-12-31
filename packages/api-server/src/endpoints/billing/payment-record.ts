@@ -160,8 +160,8 @@ const recordFirstSight = async (
 
   const isPeriodOver = bought !== null && bought.periodEnd <= now;
 
-  if (bought !== null && !isPeriodOver) {
-    await owePaid(tx, bought.subscription, purchase, now);
+  if (bought !== null) {
+    await owePaid(tx, bought.subscription, purchase, isPeriodOver, now);
   }
 
   return {

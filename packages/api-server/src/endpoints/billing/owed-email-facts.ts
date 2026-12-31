@@ -1,7 +1,9 @@
-import { type BillingEmail } from "@prisma/client";
+import { type BillingEmail, type Purchase, type Subscription } from "@prisma/client";
 import { z } from "zod";
 
 import { Currency } from "@repo/contracts/common";
+
+import { CURRENCY_MAP } from "../../mappers/common";
 
 const factsSchema = z.object({ productTitle: z.string() });
 
@@ -74,3 +76,14 @@ export type ClosedFacts = FactsOfEvent<typeof closedFactsSchema>;
 export type CanceledFacts = FactsOfEvent<typeof canceledFactsSchema>;
 export type EndsSoonFacts = FactsOfEvent<typeof endsSoonFactsSchema>;
 export type ProgramClosedFacts = FactsOfEvent<typeof programClosedFactsSchema>;
+
+export const paidFactsOf = (
+  { status, autoRenew, currentPeriodEnd: accessEndsAt }: Subscription,
+  { amountCents, currency }: Pick<Purchase, "amountCents" | "currency">,
+): PaidFacts => ({
+  amountCents,
+  currency: CURRENCY_MAP[currency],
+  accessEndsAt,
+  nextChargeAt: status === "ACTIVE" && autoRenew ? accessEndsAt : null,
+  isCanceled: status === "CANCELED",
+});

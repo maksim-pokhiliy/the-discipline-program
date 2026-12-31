@@ -226,3 +226,25 @@ export const findPaymentOf = (
             kind: paymentKindOf(purchase),
           },
   });
+
+export const isReturnedInFull = async (
+  client: Pick<TxClient, "transaction">,
+  { providerRef, amountCents }: Pick<Purchase, "providerRef" | "amountCents">,
+): Promise<boolean> => {
+  if (providerRef === null) {
+    return false;
+  }
+
+  const refund = await client.transaction.findUnique({
+    where: {
+      provider_providerTxId_kind: {
+        provider: "MONOBANK",
+        providerTxId: providerRef,
+        kind: "REFUND",
+      },
+    },
+    select: { amountCents: true },
+  });
+
+  return refund !== null && refund.amountCents >= amountCents;
+};

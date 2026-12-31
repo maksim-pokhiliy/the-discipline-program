@@ -3,40 +3,38 @@ import { type Purchase, type Subscription } from "@prisma/client";
 import { SubscriptionStatus } from "@repo/contracts/billing/subscription";
 
 import { type TxClient } from "../../db/tx";
-import { CURRENCY_MAP } from "../../mappers/common";
 
 import { oweEmail } from "./owed-email";
+import { paidFactsOf } from "./owed-email-facts";
 import { countDeclinedAttempts, MAX_OWN_ATTEMPTS } from "./own-charge-rules";
 import { canBuyAgain } from "./own-subscriptions";
+import { hasNoPassword, oweLetterWithLinkInTx } from "./password-link";
 import { canceledAccessEnd } from "./subscription-state-machine";
 import { type SubscriptionState } from "./subscription-state-machine.types";
 
 type AppliedPurchase = Pick<Purchase, "id" | "kind" | "amountCents" | "currency">;
 
-export const owePaid = (
+export const owePaid = async (
   tx: TxClient,
   paid: Subscription,
-  { id: purchaseId, kind, amountCents, currency }: AppliedPurchase,
+  purchase: AppliedPurchase,
+  isPeriodOver: boolean,
   now: Date,
 ): Promise<void> => {
-  const { status, autoRenew, currentPeriodEnd: accessEndsAt } = paid;
+  const { id: purchaseId, kind } = purchase;
 
-  return oweEmail(
-    tx,
-    paid,
-    {
-      kind: kind === "RENEWAL" ? "RENEWED" : "ACTIVE",
-      purchaseId,
-      facts: {
-        amountCents,
-        currency: CURRENCY_MAP[currency],
-        accessEndsAt,
-        nextChargeAt: status === "ACTIVE" && autoRenew ? accessEndsAt : null,
-        isCanceled: status === "CANCELED",
-      },
-    },
-    now,
-  );
+  if (kind !== "RENEWAL" && (await hasNoPassword(tx, paid.userId))) {
+    await oweLetterWithLinkInTx(tx, paid, purchase, now);
+  } else if (!isPeriodOver) {
+    const facts = paidFactsOf(paid, purchase);
+
+    await oweEmail(
+      tx,
+      paid,
+      { kind: kind === "RENEWAL" ? "RENEWED" : "ACTIVE", purchaseId, facts },
+      now,
+    );
+  }
 };
 
 export const oweChargeFailed = async (
