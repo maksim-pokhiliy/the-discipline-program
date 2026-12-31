@@ -1,4 +1,4 @@
-import { type Prisma } from "@prisma/client";
+import { type BillingWebhookEvent, type Prisma } from "@prisma/client";
 
 import { logger } from "@repo/shared";
 
@@ -79,9 +79,11 @@ const toCleanPayload = (rawBody: string): Prisma.InputJsonValue =>
     ),
   );
 
-const findPurchaseId = async (reference: string | null): Promise<string | null> => {
+const findRecord = async (
+  reference: string | null,
+): Promise<Pick<BillingWebhookEvent, "purchaseId" | "orderId">> => {
   if (reference === null) {
-    return null;
+    return { purchaseId: null, orderId: null };
   }
 
   const purchase = await prisma.purchase.findUnique({
@@ -89,8 +91,21 @@ const findPurchaseId = async (reference: string | null): Promise<string | null> 
     select: { id: true },
   });
 
-  return purchase?.id ?? null;
+  if (purchase !== null) {
+    return { purchaseId: purchase.id, orderId: null };
+  }
+
+  const order = await prisma.purchaseOrder.findUnique({
+    where: { id: reference },
+    select: { id: true },
+  });
+
+  return { purchaseId: null, orderId: order?.id ?? null };
 };
+
+const isAbout = (id: string): Prisma.BillingWebhookEventWhereInput => ({
+  OR: [{ purchaseId: id }, { orderId: id }],
+});
 
 export const recordWebhookEvent = async ({
   rawBody,
@@ -105,21 +120,24 @@ export const recordWebhookEvent = async ({
         provider: PROVIDER,
         eventKey,
         payload: toCleanPayload(rawBody),
-        purchaseId: await findPurchaseId(state.reference),
+        ...(await findRecord(state.reference)),
         receivedAt: now,
       },
       skipDuplicates: true,
     });
-    const { id, purchaseId, purchase, processedAt } =
+    const { id, orderId, purchase, processedAt, ...event } =
       await prisma.billingWebhookEvent.findUniqueOrThrow({
         where: { provider_eventKey: { provider: PROVIDER, eventKey } },
         select: {
           id: true,
           purchaseId: true,
+          orderId: true,
           purchase: { select: { kind: true } },
           processedAt: true,
         },
       });
+
+    const purchaseId = event.purchaseId ?? orderId;
 
     if (count > 0) {
       logger.info("billing.webhook.recorded", { eventId: id, purchaseId, status: state.status });
@@ -165,7 +183,7 @@ export const finishEventsOfPurchase = (
   error: FinishedWith = null,
 ): Promise<void> =>
   updateEvents(
-    { purchaseId, processedAt: null, receivedAt: { lte: receivedBefore } },
+    { ...isAbout(purchaseId), processedAt: null, receivedAt: { lte: receivedBefore } },
     { processedAt: now, error },
   );
 
@@ -174,6 +192,7 @@ export const finishUnknownEvents = (receivedBefore: Date, now: Date): Promise<vo
     {
       provider: PROVIDER,
       purchaseId: null,
+      orderId: null,
       processedAt: null,
       receivedAt: { lte: receivedBefore },
     },
@@ -186,7 +205,7 @@ export const readToldPaymentInstant = async (
   providerRef: string,
 ): Promise<Date | null> => {
   const events = await tx.billingWebhookEvent.findMany({
-    where: { provider: PROVIDER, purchaseId },
+    where: { provider: PROVIDER, ...isAbout(purchaseId) },
     select: { eventKey: true },
   });
   const instants = events.flatMap(({ eventKey }) => {
@@ -202,17 +221,20 @@ export const readToldPaymentInstant = async (
   return instants.length === 0 ? null : new Date(Math.min(...instants));
 };
 
-export const readUnfinishedMessages = async (userId: string): Promise<UnfinishedMessage[]> => {
+const readUnfinishedWhere = async (
+  where: Prisma.BillingWebhookEventWhereInput,
+): Promise<UnfinishedMessage[]> => {
   const events = await withMappedErrors(
     prisma.billingWebhookEvent.findMany({
-      where: { provider: PROVIDER, processedAt: null, purchase: { userId } },
+      where: { provider: PROVIDER, processedAt: null, ...where },
       orderBy: [{ receivedAt: "asc" }, { id: "asc" }],
-      select: { purchaseId: true, eventKey: true },
+      select: { purchaseId: true, orderId: true, eventKey: true },
     }),
     "Billing event",
   );
 
-  return events.flatMap(({ purchaseId, eventKey }) => {
+  return events.flatMap(({ orderId, eventKey, ...event }) => {
+    const purchaseId = event.purchaseId ?? orderId;
     const message = readMoneyMessage(eventKey);
 
     if (purchaseId === null || message === null) {
@@ -224,3 +246,9 @@ export const readUnfinishedMessages = async (userId: string): Promise<Unfinished
     return [{ purchaseId, providerRef, toldStatus, toldReturnedCents }];
   });
 };
+
+export const readUnfinishedMessages = (userId: string): Promise<UnfinishedMessage[]> =>
+  readUnfinishedWhere({ OR: [{ purchase: { userId } }, { order: { purchase: { userId } } }] });
+
+export const readUnfinishedMessagesAbout = (purchaseId: string): Promise<UnfinishedMessage[]> =>
+  readUnfinishedWhere(isAbout(purchaseId));

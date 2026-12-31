@@ -4,13 +4,13 @@ import { logger } from "@repo/shared";
 import type { PaymentPort, PurchaseState, SignedWebhook } from "../../infrastructure/payment";
 
 import { reportBillingProblem, toServerError } from "./billing-report";
+import { closeOrder } from "./order-record";
 import {
-  settleDeclined,
   type SettlementDeps,
   settlementFailureCodeOf,
   type SettlementOutcome,
-  settlePayment,
-} from "./payment-settlement";
+} from "./payment-confirmation";
+import { settleDeclined, settlePayment } from "./payment-settlement";
 import { closeOpenPurchase } from "./purchase-claim";
 import { holdInvoice } from "./renewal-invoice";
 import {
@@ -101,6 +101,7 @@ const workMessage = async (
     case "EXPIRED":
       if (purchaseId !== null) {
         await closeOpenPurchase(purchaseId, providerRef);
+        await closeOrder(purchaseId, providerRef);
       }
 
       return null;

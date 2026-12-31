@@ -4,7 +4,7 @@ import { prisma } from "../../db/client";
 import { withMappedErrors } from "../../utils";
 
 import { reportBillingProblem } from "./billing-report";
-import { readStatus, type SettlementDeps } from "./payment-settlement";
+import { readStatus, type SettlementDeps } from "./payment-confirmation";
 import { readProductsInTheWay } from "./purchase-in-the-way";
 import {
   askMonobank,

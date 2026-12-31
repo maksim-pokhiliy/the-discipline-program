@@ -20,7 +20,7 @@ import { callAndSettle, type SettleChallenge } from "./charge-call";
 import { chargeEndOf } from "./charge-verdict";
 import { openConfirmation } from "./confirmation-page";
 import { claimOwnCharge, type OwnChargeClaim } from "./own-charge-claim";
-import { type SettlementDeps } from "./payment-settlement";
+import { type SettlementDeps } from "./payment-confirmation";
 import { toOpenPurchase } from "./purchase-in-the-way";
 import { settlePurchasesInTheWay } from "./purchase-page-settlement";
 import { recoverUnappliedPurchases } from "./purchase-recovery";

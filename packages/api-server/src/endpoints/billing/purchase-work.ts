@@ -13,9 +13,9 @@ import {
   settlementFailureCodeOf,
   type SettlementOutcome,
   type SettlementTarget,
-  settleReading,
   type StatusReading,
-} from "./payment-settlement";
+} from "./payment-confirmation";
+import { settleReading } from "./payment-settlement";
 import { findPaymentOf } from "./purchase-claim";
 import { deliverPurchase } from "./purchase-delivery";
 import { type UnfinishedMessage } from "./webhook-ledger";

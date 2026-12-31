@@ -1,6 +1,7 @@
 import { type Prisma, type PurchaseOrder } from "@prisma/client";
 
 import { InternalServerError, TooManyRequestsError } from "@repo/errors";
+import { logger } from "@repo/shared";
 
 import { prisma } from "../../db/client";
 import { TX_BUDGET_DEFAULT } from "../../db/transaction-config";
@@ -8,6 +9,7 @@ import { type TxClient } from "../../db/tx";
 import { withMappedErrors } from "../../utils";
 
 import { INVOICE_VALIDITY_SECONDS } from "./purchase-claim";
+import { NO_END } from "./purchase-mismatch";
 
 const MS_PER_SECOND = 1_000;
 const CROWD_WINDOW_MS = 60 * MS_PER_SECOND;
@@ -49,18 +51,46 @@ export const insertOrder = (order: NewOrder, now: Date): Promise<PurchaseOrder> 
     "Purchase order",
   );
 
-export const publishPage = async (id: string, providerRef: string): Promise<void> => {
+export const readOrderRecord = (id: string): Promise<PurchaseOrder | null> =>
+  withMappedErrors(prisma.purchaseOrder.findUnique({ where: { id } }), "Purchase order");
+
+const moveOrder = async (
+  where: Prisma.PurchaseOrderWhereInput,
+  data: Prisma.PurchaseOrderUncheckedUpdateManyInput,
+): Promise<boolean> => {
   const { count } = await withMappedErrors(
-    prisma.purchaseOrder.updateMany({
-      where: { id, stage: "CLAIMED" },
-      data: { stage: "OPEN", providerRef },
-    }),
+    prisma.purchaseOrder.updateMany({ where, data }),
     "Purchase order",
   );
 
-  if (count === 0) {
+  return count === 1;
+};
+
+export const publishPage = async (id: string, providerRef: string): Promise<void> => {
+  if (!(await moveOrder({ id, stage: "CLAIMED" }, { stage: "OPEN", providerRef }))) {
     throw new InternalServerError("The order was settled before its page was given", {
       orderId: id,
     });
   }
 };
+
+export const closeOrder = async (id: string, providerRef: string): Promise<void> => {
+  const isClosed = await moveOrder(
+    { id, providerRef, OR: [{ stage: "OPEN" }, { stage: "UNCONFIRMED", failureCode: NO_END }] },
+    { stage: "CLOSED" },
+  );
+
+  if (isClosed) {
+    logger.info("billing.order.closed", { orderId: id });
+  }
+};
+
+export const noteDecline = async (id: string, failureCode: string | null): Promise<void> => {
+  await moveOrder({ id, stage: "OPEN" }, { failureCode });
+};
+
+export const markRefunded = (id: string, providerRef: string): Promise<boolean> =>
+  moveOrder(
+    { id, stage: { notIn: ["PAID", "REFUNDED"] } },
+    { stage: "REFUNDED", providerRef, failureCode: null },
+  );

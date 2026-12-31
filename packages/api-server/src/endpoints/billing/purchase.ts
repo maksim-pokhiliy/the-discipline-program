@@ -20,7 +20,7 @@ import type { CreatePurchaseResult, PaymentPort } from "../../infrastructure/pay
 import { withMappedErrors } from "../../utils";
 
 import { readGraceTerms } from "./grace-terms";
-import { type SettlementDeps } from "./payment-settlement";
+import { type SettlementDeps } from "./payment-confirmation";
 import {
   type ClaimedPurchase,
   type ClaimOutcome,

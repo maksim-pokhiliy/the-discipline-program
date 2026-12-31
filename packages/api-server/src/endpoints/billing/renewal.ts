@@ -14,7 +14,7 @@ import {
   settleInvoiceOf,
 } from "./charge-call";
 import { endConfirmation } from "./confirmation-page";
-import { type SettlementDeps } from "./payment-settlement";
+import { type SettlementDeps } from "./payment-confirmation";
 import { removeInvoice } from "./purchase-invoice";
 import {
   claimRenewal,

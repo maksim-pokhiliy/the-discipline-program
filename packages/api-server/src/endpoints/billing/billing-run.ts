@@ -11,7 +11,7 @@ import { failureCodeOf, reportBillingProblem } from "./billing-report";
 import { type RenewalObstacle } from "./charge-call";
 import { type SendBillingEmail } from "./email-sender-lazy";
 import { type EmailSendingDeps, sendOwedEmails } from "./email-sending";
-import { type SettlementDeps } from "./payment-settlement";
+import { type SettlementDeps } from "./payment-confirmation";
 import {
   askOpenQuestions,
   checkRunningPayments,

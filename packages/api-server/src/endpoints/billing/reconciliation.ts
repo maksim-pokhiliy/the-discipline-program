@@ -8,8 +8,9 @@ import { MS_PER_DAY } from "../../utils/date-helpers";
 import { failureCodeOf, reportBillingProblem } from "./billing-report";
 import { findChargeInStatement } from "./charge-question";
 import { endConfirmation } from "./confirmation-page";
-import { readStatus, type SettlementDeps } from "./payment-settlement";
+import { readStatus, type SettlementDeps } from "./payment-confirmation";
 import { movePurchase } from "./purchase-claim";
+import { NO_END } from "./purchase-mismatch";
 import {
   askMonobank,
   deliverPaid,
@@ -42,7 +43,6 @@ import {
 
 const MAX_QUESTIONS = 100;
 const MAX_REFUND_CHECKS = 50;
-const NO_END = "NO_END";
 
 export type RunStop = "OUTAGE" | "REFUSED" | "LIMIT" | "TIME" | null;
 
