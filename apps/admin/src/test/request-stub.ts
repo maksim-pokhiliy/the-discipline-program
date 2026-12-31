@@ -7,6 +7,7 @@ type HeldRequest = { answer: (reply: JsonReply) => void };
 type RequestStub = {
   reply: (route: string, reply: JsonReply) => void;
   hold: (route: string) => HeldRequest;
+  cutOff: (route: string) => void;
   sentTo: (route: string) => unknown[];
   countReads: () => number;
 };
@@ -58,6 +59,11 @@ export const stubRequests = (): RequestStub => {
       replies.set(route, () => held);
 
       return { answer: (reply) => release(toResponse(reply)) };
+    },
+    cutOff: (route) => {
+      replies.set(route, async () => {
+        throw new TypeError("Failed to fetch");
+      });
     },
     sentTo: (route) => sent.filter((request) => request.route === route).map(({ body }) => body),
     countReads: () => sent.filter(({ route }) => route.startsWith("GET ")).length,

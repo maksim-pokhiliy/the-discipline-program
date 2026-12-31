@@ -1,5 +1,7 @@
-import { type User } from "@prisma/client";
+import { ActionItemSeverity, ActionItemType, type User } from "@prisma/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { UserRole } from "@repo/contracts/iam/auth";
 
 import { type AllLogged, watchAllLogged } from "../../test/all-logged";
 import { createBillingFixtureIds } from "../../test/billing-helpers";
@@ -7,6 +9,7 @@ import {
   changedTo,
   changeUser,
   createAdminOf,
+  createCoachOf,
   pictureOf,
   readUser,
   TIMED_OUT,
@@ -45,6 +48,7 @@ vi.mock("@repo/email", async (importOriginal) => {
 vi.mock("@repo/env/email", async () => (await import("../../test/scripted-mail")).mailEnv);
 
 const LINKS_HELD_MS = 550;
+const DEADLOCK_TIMEOUT_MS = 1_000;
 
 const ids = createBillingFixtureIds();
 
@@ -190,4 +194,60 @@ describe("a change of the address beside a payment of the same person", () => {
 
     expect(letters.map(({ to }) => to)).toEqual([{ email: paying.to }]);
   });
+});
+
+const writeItemAbout = async ({ buyer }: Paying) => {
+  const { coachId } = await createCoachOf(ids);
+
+  return holdTransaction((tx) =>
+    tx.coachActionItem.create({
+      data: {
+        coachId,
+        athleteId: buyer.id,
+        type: ActionItemType.HEALTH_REPORT,
+        severity: ActionItemSeverity.INFO,
+        message: "Synthetic item",
+      },
+    }),
+  );
+};
+
+const HELD_ON = [
+  { what: "the address", rest: {} },
+  { what: "the address and the role", rest: { role: UserRole.COACH } },
+].flatMap((asked) => [450, 550, 650].map((heldMs) => ({ ...asked, heldMs })));
+
+describe("a change of the address beside a payment and a third who shares the person's row", () => {
+  it.each(HELD_ON)(
+    "is over within a second and the payment is recorded: $what, the third stays $heldMs ms",
+    async ({ rest, heldMs }) => {
+      const paying = await payWithoutPassword();
+      const { admin, buyer, to } = paying;
+      const third = await writeItemAbout(paying);
+      const since = Date.now();
+      const changing = await startAndWait(() =>
+        changeUser(admin.id, buyer.id, { email: to, ...rest }),
+      );
+      const changeEnded = changing.settled.then(() => Date.now() - since);
+      const recording = await startAndWait(() => tellOrder(paying.stand, paying.paid));
+
+      await pause(heldMs);
+      await third.commit();
+
+      const tookMs = await changeEnded;
+
+      await recording.settled;
+
+      const [recorded, changed] = [await recording.end(), await changing.end()];
+      const isGranted = changed.kind === "answered";
+
+      expect(recorded).toEqual(RECORDED);
+      expect(await readPayment(paying)).toEqual(recordedOnce(paying));
+      expect(changed).toMatchObject(isGranted ? changedTo(to) : TIMED_OUT);
+      expect(tookMs).toBeLessThan(DEADLOCK_TIMEOUT_MS);
+      expect(await readUser(buyer.id)).toMatchObject(
+        isGranted ? { email: to, ...rest } : { email: buyer.email, role: buyer.role },
+      );
+    },
+  );
 });
