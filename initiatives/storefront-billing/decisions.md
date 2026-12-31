@@ -42,6 +42,7 @@ cross-initiative architecture calls go to `docs/adr/` (ADR-0044 is this initiati
 | D-30 | A raised price: the coach chooses on save, present subscribers move with a notice               | RATIFIED |
 | D-31 | The athlete's own repeat, the emails around a charge, the notice of a closed program            | RATIFIED |
 | D-32 | What the iOS app shows when the coach pauses or removes an athlete who pays by subscription     | RATIFIED |
+| D-33 | The site sells, in the program's dialog; the account appears after the payment                  | RATIFIED |
 
 ---
 
@@ -336,3 +337,20 @@ cross-initiative architecture calls go to `docs/adr/` (ADR-0044 is this initiati
 - **Decision.** (c). The newest enrollment of the athlete on a program decides, a removed one included; in the code, the live one, or else the one removed last, which is the same row in every state that the application writes. None, or one without a subscription: the training, as today. With a subscription: open, the training; closed, the text of D-8; paused or removed by the coach, "There is no program for today". A pause that ends, an athlete whom the coach adds again and a new purchase bring the trainings back.
 - **Rationale.** On the web the program disappears in both cases, and the app says the same with words it has. Nobody who has no subscription notices a change, the athletes without an enrollment included (SB-11).
 - **Links.** D-7, D-8, D-9, D-11; deferred SB-11.
+
+### D-33 — The site sells, in the program's dialog; the account appears after the payment
+
+- **Status:** RATIFIED (owner 2026-12-31, the thread about buying without an account: «да» to the layout below). It replaces "checkout on the platform" of `domain-model.md` §4 and §8 and of the first wording of 2.1, and Q11 of D-11 for what a buyer reads.
+- **Fork.** (a) A public page `/subscribe/<program>` on the platform. (b) The dialog of the program card on the marketing site. (c) A host of its own, `checkout.`.
+- **His words.** «интуитивно кажется, что продавать должен маркетинг сайт, а не платформа». On (a) with a confirmation screen after the sign-in: «зачем платформе вообще что-то знать про оплату и какое-то подтверждение? на платформе тренер пишет программы для атлетов, атлеты их выполняют».
+- **Decision.** (b).
+  1. The dialog takes the way to pay, the name and the email, and sends the buyer to monobank's page. The payment module stays where it is, in `packages/api-server`, behind the platform's routes: the site asks the platform's server for a payment and holds neither the merchant token nor billing code, so the dependency rules stay.
+  2. An email that has an account is asked to sign in. After the ordinary sign-in page of the platform he goes to monobank's page at once: no payment or confirmation screen on the platform. A program he already pays for brings him back to the dialog, which says so.
+  3. The account is created after the payment. Before it there is an order with a name and an email, and an unpaid order is deleted (30 days, the planner's number). His reason: whoever changes his mind would leave a junk account.
+  4. The page after the payment is on the site too: where the letter went, and a way to fix the address. A buyer who had an account goes on to the platform.
+  5. A wrong address that was noticed later goes through the contact form, so the form has to email the head coach, and the admin has to be able to change a user's email. Neither exists today (SB-181, SB-182).
+  6. The platform keeps two things about payments: whether the access is open (the wall, D-7, whose button of 2.3 leads to the site's dialog) and the subscription card in the athlete's profile (2.3), because cancelling takes a sign-in.
+  7. Emails follow the language of the purchase: «купившему на украинском я бы слал на украинском - принято». The platform gets a base for languages without a CMS, and single pages in Ukrainian by default.
+- **Rationale.** The cards, the texts and the direct links to a program are on the site. A separate host would be a fourth app that cannot see the platform's sign-in, and it adds no safety, since the card is typed on monobank's page. The platform's part is six thin routes, so moving later is cheap.
+- **Consequences.** What is "already paid" inside a bundle (D-27) has no screen before the payment; there are no bundles before 3.1, which decides it (SB-179). A free program is not sold to a stranger until then (SB-180).
+- **Links.** D-5, D-7, D-11, D-12, D-13, D-27; `design-2.2-purchase.md`; plan 0.4f2, 2.1, 2.2, 2.3.
