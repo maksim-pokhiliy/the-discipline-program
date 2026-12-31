@@ -79,7 +79,7 @@ For each `ProductPlan` of the product:
 - **JOIN**: upsert `PlanEnrollment(planId, athleteId)` → `ACTIVE`, `boardedAt = today` on first creation (an existing `PAUSED` row → `ACTIVE`, `boardedAt` unchanged), `subscriptionId` set.
 - **COPY**: create a new `TrainingPlan` (creator = the source plan's creator, name = source + athlete, status `ACTIVE`), clone every week of the source re-anchored to the boarding Monday + k·7 days (existing `deepCloneSessionsInto` per day), then enroll as JOIN. _(step 1.2: what a second purchase of the same COPY product does — a fresh copy vs re-activating the previous one; lean: re-activate if the previous copy still exists and the athlete is its only rider.)_
 - Ensure `CoachAthleteAssignment(coach = plan creator, athlete)` exists.
-- Newcomer: `createPendingUser(ATHLETE)` at checkout (or on the webhook if the email is new) + `issueInviteAndSendEmail` — the existing invite flow; the actor for system-issued invites is a fixed system admin id _(step 1.2)_.
+- Newcomer: `createPendingUser(ATHLETE)` once the payment is confirmed, never before it (D-33) + `issueInviteAndSendEmail` — the existing invite flow; the actor for system-issued invites is a fixed system admin id _(step 1.2)_.
 
 ## 6. Provider seam
 
@@ -91,11 +91,11 @@ Hourly (D-29; built in 1.3a except the emails and the reminders): expire `PAST_D
 
 ## 8. Surfaces (what each role sees)
 
-- **Athlete (web):** profile "Subscription" card per product: status, next charge / period end, amount, cancel, renew, one-off renew; the wall replaces the timetable entry / session when CLOSED, with the reason and the renew button.
+- **Athlete (web):** profile "Subscription" card per product: status, next charge / period end, amount, cancel, renew, one-off renew; the wall replaces the timetable entry / session when CLOSED, with the reason and the renew button, which leads to the program's dialog on the site (D-33).
 - **Athlete (iOS):** the real day, or the text day (D-8). Never a link.
 - **Coach:** roster chip paid / grace / closed per athlete and plan, filter, drawer detail; head coach: "grant access until <date>" (MANUAL). Data via a billing-owned endpoint (SB-7).
 - **Admin:** product form: plan bindings with delivery, prices (UAH, period, auto-renew); user page: subscriptions, transactions, grant / extend / revoke; subscriptions list with status filters.
-- **Public:** storefront (`en` + `uk`) → checkout on the platform (`/subscribe/<product>`; existing email → sign in first) → mono page → return page.
+- **Public:** storefront (`en` + `uk`) → the program's dialog on the site (existing email → the platform's sign-in, then straight on) → mono page → the page after the payment, on the site (D-33).
 
 ## 9. Rollout (D-9, plan 4.1–4.3)
 

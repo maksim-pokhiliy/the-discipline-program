@@ -1218,3 +1218,11 @@ The owner asked for the next step in the same session, on top of #512, with the 
 - The stand of Appetize has one slot, so the app looked at his tunnel for the check and goes back to production after it. The first of these builds found no free Mac at GitHub and passed on the second attempt. The check used up the free minutes of the month; the limits are in `docs/runbooks/appetize-stand.md` now.
 - SB-176 stays with 4.1, SB-177 and SB-178 stay open.
 - P1 is over. The order of what follows is the owner's: 2.1 is proposed, then 0.4f2 before 2.2.
+
+## 2026-12-31 — where a program is sold, and the contour of 2.1 (claude)
+
+- The planner had proposed a public page on the platform, because "all the payment code is on the platform". The owner argued, and the code proved him right: about ten thousand lines of it are a module in `packages/api-server`, and the platform holds six thin routes. The rule that keeps billing out of the site is ours and temporary (#512).
+- He took one more thing out: the confirmation screen on the platform after the sign-in. The layout is D-33, «да» the same day.
+- Artifacts searched for a payment screen: none of the 14 of this project has one by the names of its files, and the storefront page of the canvas, read whole, has the dialog and the lead form to build on. So the brief went first (`design-2.2-purchase.md`).
+- Found on the way: the contact form emails nobody (SB-181), the admin cannot change an email (SB-182), neither app has any code for languages yet.
+- **Next:** his answers to the contour (`step-2.1-gate.md`).
