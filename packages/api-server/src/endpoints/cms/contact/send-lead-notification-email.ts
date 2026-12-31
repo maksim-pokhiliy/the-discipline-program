@@ -1,14 +1,13 @@
-import { UserRole } from "@repo/contracts/iam/auth";
 import { leadNotificationEmail } from "@repo/email";
 import { logger } from "@repo/shared";
 
-import { prisma } from "../../../db/client";
 import {
   resolveEmailConfig,
   type ResolvedEmailConfig,
   sendTransactionalEmail,
 } from "../../../infrastructure/email/email-sender";
-import { ROLE_TO_PRISMA_MAP } from "../../../mappers/iam";
+
+import { readHeadCoach } from "./head-coach-recipient";
 
 type SendLeadNotificationEmailInput = {
   program: string;
@@ -23,11 +22,9 @@ export const resolveLeadEmailConfig = (): ResolvedEmailConfig | null =>
 export const sendLeadNotificationEmail = async (
   input: SendLeadNotificationEmailInput,
 ): Promise<void> => {
-  const headCoach = await prisma.user.findFirst({
-    where: { role: ROLE_TO_PRISMA_MAP[UserRole.HEAD_COACH] },
-  });
+  const headCoach = await readHeadCoach();
 
-  if (!headCoach?.email) {
+  if (headCoach === null) {
     logger.info("lead.no_head_coach", { program: input.program });
 
     return;
