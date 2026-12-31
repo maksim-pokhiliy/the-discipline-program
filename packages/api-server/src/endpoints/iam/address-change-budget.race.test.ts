@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { watchAllLogged } from "../../test/all-logged";
 import { createBillingFixtureIds } from "../../test/billing-helpers";
 import {
+  changedTo,
   changeUser,
   createAdminOf,
   createCoachOf,
@@ -82,6 +83,21 @@ describe("the budget of a change of the address", () => {
     expect(outcome).toMatchObject(TIMED_OUT);
     expect(tookMs).toBeLessThan(DEADLOCK_TIMEOUT_MS);
     expect(await pictureOf(person.id)).toEqual(before);
+  });
+
+  it("gives the row of the admin all that is left of it", async () => {
+    const [admin, person, to] = [
+      await createAdminOf(ids),
+      await createWithoutPassword(ids),
+      newEmail(),
+    ];
+    const held = await holdPerson(admin.id);
+    const changing = await startAndWait(() => changeUser(admin.id, person.id, { email: to }));
+
+    await Promise.race([changing.settled, pause(HELD_FIRST_MS)]);
+    await held.commit();
+
+    expect(await changing.end()).toMatchObject(changedTo(to));
   });
 
   it("is shared by the statements that write what the role needs", async () => {
