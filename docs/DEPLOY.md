@@ -87,13 +87,13 @@ All optional, platform only. A purchase with a price above 0, an order from the 
 
 - `RESEND_API_KEY`, `EMAIL_FROM` and the optional `EMAIL_REPLY_TO` send the billing emails as well as the others. Without the first two, or with a malformed address, no money is affected: each email stays owed until its `lapsesAt`, or until what it tells is no longer true, and is not sent after it, and the run says `billing.email.not_configured` once an hour while one is owed. A key that Resend refuses, a malformed one included, does the same to the emails, and the run says `billing.email.sender_refused`. `RESEND_BASE_URL` is for a local mailbox and stays unset in deployments.
 
-`NEXT_PUBLIC_PLATFORM_URL` must be the platform's own host, reached without a redirect: every invoice carries the webhook address built from it, and every billing email the link to the profile. `NEXT_PUBLIC_MARKETING_URL` must be the site's own host in the same way, on the platform project too: an order whose `Origin` differs from it, by `www` or by a scheme, is refused with a 403, and the buyer's browser returns to it with the secret of his order.
+`NEXT_PUBLIC_PLATFORM_URL` must be the platform's own host, reached without a redirect: every invoice carries the webhook address built from it, and the billing emails their link to the profile or to set a password. `NEXT_PUBLIC_MARKETING_URL` must be the site's own host in the same way, on the platform project too: an order whose `Origin` differs from it, by `www` or by a scheme, is refused with a 403, and the buyer's browser returns to it with the secret of his order. The letter `NO_PASSWORD` leads to its programs.
 
 #### Turning payments on
 
 The order is migration, code, variables:
 
-1. **Migration.** `20261227225222_storefront_billing_purchases`, `20261228034658_storefront_billing_payments`, `20261228150512_storefront_billing_renewals`, `20261229181203_storefront_billing_emails`, then `20261231040827_storefront_billing_orders`, through the `db-migrate` workflow (`docs/runbooks/db-migrate-dispatch.md`). The last four only add nullable columns, two tables, indexes, foreign keys and enums or their values, and the orders one lets `app_user_invite_tokens."createdByAdminId"` be empty, so the code that is live keeps working on them. The other way round does not work: the new Prisma client names the new `PlanEnrollment` column in every query that reads or writes a whole enrollment, so without the payments migration more than billing fails; without the renewals, the emails or the orders one, billing does, and without the orders one the admin's nightly sweep as well.
+1. **Migration.** `20261227225222_storefront_billing_purchases`, `20261228034658_storefront_billing_payments`, `20261228150512_storefront_billing_renewals`, `20261229181203_storefront_billing_emails`, `20261231040827_storefront_billing_orders`, then `20261231144152_storefront_billing_buyer_language`, through the `db-migrate` workflow (`docs/runbooks/db-migrate-dispatch.md`). The last five only add nullable columns, one column with a default (`users."isNameFromPurchase"`), two tables, indexes, foreign keys and enums or their values, and the orders one lets `app_user_invite_tokens."createdByAdminId"` be empty, so the code that is live keeps working on them. The other way round does not work: the new Prisma client names the new `PlanEnrollment` column in every query that reads or writes a whole enrollment, so without the payments migration more than billing fails; without the renewals, the emails or the orders one, billing does, and without the orders one the admin's nightly sweep as well. The last one weighs most: the client names its two columns of `users` in every read of a whole account, so without it nobody signs in, on the admin either.
 2. **Code.** The release below, the platform and the admin together: the nightly sweep that deletes unpaid orders after 30 days and spares the links of new buyers runs in the admin. Without the variables a priced purchase, an order, a retry and the webhook answer 503. A free product needs none of them: one that is on sale with a plan bound to it can be taken as soon as the platform is live.
 3. **Variables.** Set `BILLING_ENCRYPTION_KEY`, `MONOBANK_MERCHANT_TOKEN` and `CRON_SECRET` on the platform project for Production, check that it has `RESEND_API_KEY` and `EMAIL_FROM` and that `NEXT_PUBLIC_MARKETING_URL` is the address of the site, then deploy the platform again: a deployment keeps the variables it was made with.
 
@@ -105,6 +105,20 @@ curl -sS -o /dev/null -w '%{http_code}\n' -X OPTIONS https://platform.thediscipl
 ```
 
 **No rollback of the platform's code after the first purchase without an account.** The older code does not know the orders: a message of Monobank about one that is open would be taken for an unknown purchase, and its money for nobody's. It cannot read a link to set a password without an issuer either. An admin older than the orders deletes those links 30 days after they end. Fix forward. As long as `app_purchase_orders` is empty, a rollback is free.
+
+**A rollback after the first letter `NO_PASSWORD`.** The run owes it when it finds that an account without a password would be charged. The code before step 2.1b does not know that kind, and Prisma fails on a value it does not know: one such row that is not settled makes the whole list of owed letters unreadable, so the older code sends no letters at all until that row is settled, and cannot settle it itself. Nothing else is touched, neither payments nor access. Before a rollback, count them:
+
+```sql
+SELECT count(*) FROM app_billing_emails WHERE kind = 'NO_PASSWORD' AND "settledAt" IS NULL;
+```
+
+At 0 a rollback harms no letter. Otherwise call the run by hand first ("The hourly run" below), which sends them. When the newer code cannot run any more, settle them in the production database; those people then get no letter:
+
+```sql
+UPDATE app_billing_emails
+SET outcome = 'LAPSED', "settledAt" = now() AT TIME ZONE 'UTC'
+WHERE kind = 'NO_PASSWORD' AND "settledAt" IS NULL;
+```
 
 #### The hourly run
 
@@ -234,7 +248,8 @@ There is **no automated database rollback**. Prisma does not generate down-migra
 2. Check database connectivity: `curl https://<app-url>/api/ready`
 3. If app-only issue: Vercel instant rollback to previous deployment.
 4. If the platform has tried to charge a renewal, even without success: do NOT roll it back to code from before step 1.3a ("The hourly run" above).
-5. If database issue: do NOT roll back the app without first assessing schema compatibility. A rolled-back app may not work with a forward-migrated schema.
+5. If the platform owes a letter `NO_PASSWORD`: settle it before a rollback to code from before step 2.1b ("Turning payments on" above).
+6. If database issue: do NOT roll back the app without first assessing schema compatibility. A rolled-back app may not work with a forward-migrated schema.
 
 ## Deployment topology
 
