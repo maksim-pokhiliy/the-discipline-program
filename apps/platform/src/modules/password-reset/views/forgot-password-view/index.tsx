@@ -60,7 +60,14 @@ export const ForgotPasswordView = ({ language, languages, words }: ForgotPasswor
               {forgotPassword.sent}
             </Typography>
 
-            <Button component={NextLink} href="/login" variant="contained" size="large" fullWidth>
+            <Button
+              component={NextLink}
+              href="/login"
+              variant="contained"
+              size="large"
+              fullWidth
+              sx={{ textAlign: "center" }}
+            >
               {forgotPassword.toLogin}
             </Button>
           </Stack>

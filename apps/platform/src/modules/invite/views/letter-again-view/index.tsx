@@ -43,7 +43,7 @@ export const LetterAgainView = ({ token, language, languages, words }: LetterAga
           variant="contained"
           size="large"
           fullWidth
-          sx={{ maxWidth: (theme) => theme.spacing(48) }}
+          sx={{ maxWidth: (theme) => theme.spacing(48), textAlign: "center" }}
         >
           {letterAgain.toLogin}
         </Button>

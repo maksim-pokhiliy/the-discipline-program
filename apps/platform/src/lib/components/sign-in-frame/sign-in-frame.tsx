@@ -55,6 +55,7 @@ export const SignInFrame = ({
       justifyContent="center"
       sx={{
         minHeight: "100dvh",
+        py: 3,
         background: (theme) =>
           `radial-gradient(ellipse at 50% 20%, ${alpha(theme.palette.primary.main, 0.08)}, transparent 70%)`,
       }}

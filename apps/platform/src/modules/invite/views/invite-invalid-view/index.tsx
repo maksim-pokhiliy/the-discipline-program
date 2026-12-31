@@ -29,7 +29,7 @@ export const InviteInvalidView = ({
       variant="contained"
       size="large"
       fullWidth
-      sx={{ maxWidth: (theme) => theme.spacing(48) }}
+      sx={{ maxWidth: (theme) => theme.spacing(48), textAlign: "center" }}
     >
       {inviteInvalid.toLogin}
     </Button>
