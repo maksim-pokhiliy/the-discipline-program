@@ -1,26 +1,28 @@
 import type { Metadata } from "next";
 
-import { DEFAULT_LOCALE_CODE } from "@repo/contracts/common";
-
-import { type PageSearchParams } from "@app/lib/server/page-language";
-import { en } from "@app/lib/words/en";
+import {
+  type PageSearchParams,
+  readPageMetadata,
+  readSpokenPage,
+} from "@app/lib/server/page-language";
 import { ForgotPasswordView } from "@app/modules/password-reset";
 
 type ForgotPasswordPageProps = {
   searchParams: Promise<PageSearchParams>;
 };
 
-const ENGLISH = { code: DEFAULT_LOCALE_CODE, tag: en.tag };
+export const generateMetadata = async ({
+  searchParams,
+}: ForgotPasswordPageProps): Promise<Metadata> => readPageMetadata(searchParams);
 
-export const generateMetadata = async (_props: ForgotPasswordPageProps): Promise<Metadata> => ({});
-
-const ForgotPasswordPage = (_props: ForgotPasswordPageProps) => {
-  const { frame, fields, forgotPassword } = en.words;
+const ForgotPasswordPage = async ({ searchParams }: ForgotPasswordPageProps) => {
+  const { language, languages, words } = await readSpokenPage(searchParams);
+  const { frame, fields, forgotPassword } = words;
 
   return (
     <ForgotPasswordView
-      language={ENGLISH}
-      languages={[]}
+      language={language}
+      languages={languages}
       words={{ frame, fields, forgotPassword }}
     />
   );

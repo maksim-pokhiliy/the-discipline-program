@@ -9,17 +9,26 @@ import {
   requestPasswordResetRequestSchema,
 } from "@repo/contracts/iam/password-reset";
 
+import type { PageWords } from "@app/lib/words/words.types";
+
+type ForgotPasswordData = Pick<RequestPasswordResetRequest, "email">;
+
 type ForgotPasswordFormProps = {
-  onSubmit: (data: RequestPasswordResetRequest) => void;
+  onSubmit: (data: ForgotPasswordData) => void;
   isLoading?: boolean;
+  words: Pick<PageWords, "fields" | "forgotPassword">;
 };
 
-export const ForgotPasswordForm = ({ onSubmit, isLoading = false }: ForgotPasswordFormProps) => {
+export const ForgotPasswordForm = ({
+  onSubmit,
+  isLoading = false,
+  words: { fields, forgotPassword },
+}: ForgotPasswordFormProps) => {
   const {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<Pick<RequestPasswordResetRequest, "email">>({
+  } = useForm<ForgotPasswordData>({
     resolver: zodResolver(requestPasswordResetRequestSchema.pick({ email: true })),
     defaultValues: {
       email: "",
@@ -27,20 +36,20 @@ export const ForgotPasswordForm = ({ onSubmit, isLoading = false }: ForgotPasswo
   });
 
   return (
-    <Stack component="form" onSubmit={handleSubmit(onSubmit)} spacing={3}>
+    <Stack component="form" onSubmit={handleSubmit(onSubmit)} noValidate spacing={3}>
       <TextField
-        label="Email"
+        label={fields.email}
         type="email"
         autoComplete="email"
         fullWidth
         disabled={isLoading}
         error={!!errors.email}
-        helperText={errors.email?.message}
+        helperText={errors.email && forgotPassword.emailInvalid}
         {...register("email")}
       />
 
       <Button type="submit" variant="contained" size="large" fullWidth disabled={isLoading}>
-        {isLoading ? "Sending..." : "Send reset link"}
+        {isLoading ? forgotPassword.submitting : forgotPassword.submit}
       </Button>
     </Stack>
   );
