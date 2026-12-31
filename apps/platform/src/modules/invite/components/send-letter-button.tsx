@@ -9,6 +9,7 @@ import { toast } from "sonner";
 type SendLetterButtonProps = {
   token: string;
   onSent: () => void;
+  onGone: () => void;
 };
 
 const SEND_TIMEOUT_MS = 10_000;
@@ -29,7 +30,7 @@ const askForLetter = async (token: string): Promise<Response> => {
   }
 };
 
-export const SendLetterButton = ({ token, onSent }: SendLetterButtonProps) => {
+export const SendLetterButton = ({ token, onSent, onGone }: SendLetterButtonProps) => {
   const router = useRouter();
   const [isSending, setIsSending] = useState(false);
 
@@ -44,6 +45,7 @@ export const SendLetterButton = ({ token, onSent }: SendLetterButtonProps) => {
       } else if (status === GONE) {
         toast.error("This link cannot bring a new letter.");
         router.refresh();
+        onGone();
       } else if (status === TOO_MANY_REQUESTS) {
         toast.error(
           "Three letters were sent in the last 24 hours. Use the newest one, or try again later.",

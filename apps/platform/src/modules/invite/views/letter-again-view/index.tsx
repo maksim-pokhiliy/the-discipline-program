@@ -9,6 +9,7 @@ import Link from "next/link";
 import { Logo } from "@repo/ui";
 
 import { SendLetterButton } from "../../components";
+import { InviteInvalidView } from "../invite-invalid-view";
 
 type LetterAgainViewProps = {
   token: string;
@@ -27,7 +28,13 @@ const SENT_WORDS = {
 };
 
 export const LetterAgainView = ({ token }: LetterAgainViewProps) => {
-  const [isSent, setIsSent] = useState(false);
+  const [answer, setAnswer] = useState<"SENT" | "GONE" | null>(null);
+
+  if (answer === "GONE") {
+    return <InviteInvalidView />;
+  }
+
+  const isSent = answer === "SENT";
   const { title, line, text } = isSent ? SENT_WORDS : DEAD_LINK_WORDS;
 
   return (
@@ -76,7 +83,11 @@ export const LetterAgainView = ({ token }: LetterAgainViewProps) => {
               Go to login
             </Button>
           ) : (
-            <SendLetterButton token={token} onSent={() => setIsSent(true)} />
+            <SendLetterButton
+              token={token}
+              onSent={() => setAnswer("SENT")}
+              onGone={() => setAnswer("GONE")}
+            />
           )}
         </Stack>
       </Container>
