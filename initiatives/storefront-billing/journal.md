@@ -1232,3 +1232,15 @@ The owner asked for the next step in the same session, on top of #512, with the 
 - His answers are quoted in `step-2.1-gate.md`: three parts, full mode, his check at the end, auto-renewal chosen by default. The night run is his word: «дальше без меня, я спать, вернусь на чек-лист».
 - He told us where the platform's languages go: to the admin, like the site's. It binds the base of 2.1b (D-33 point 7).
 - **Next:** 2.1a by `step-2.1a-prompt.md`.
+
+## 2026-12-31 — 2.1a: built, reviewed twice (claude)
+
+- **The code.** An order that becomes a purchase, an account and a letter in the transaction of the money; the four routes for the site and the way through the sign-in; the dead link that brings a new letter; orders in the hourly run and in the nightly cleanup. The account is in `step-2.1a-gate.md`.
+- **How it ran.** A cloud container, overnight, every stage an agent launched by the planner: research, design and plan, contract, a tester who saw no code, one implementer, two reviews of three lenses, refuters and a breaker, one fix pass after each. The docs of the code were written by the implementer and read by the second review, not by an agent of their own.
+- **Counts.** Points: 22 at boundary 1, 7 at boundary 2, 8 escalations of the reviews (6 and 2) and 2 of the tester after them, none returned, none critical; rulings R-1 to R-56. Tests from the prompt: 700 in 52 new files. Two of them changed after the code, each by a ruling and by the tester. Candidates before any cap: 74 and 55, reported 31 and 11, merged to 29 and 9; refuted whole 6 and 0. The breakers: 6 and 4 breakages, 82 mutations with 67 red, 55 with 52 red. Freeze violations: 0.
+- **What the reviews taught.** A page that anybody with its address can open has to tell what it was made for and never the state of the account behind it: the state goes on living and the address stays. And a mark that says "killed" has to survive the nightly cleanup, or the cleanup brings the dead thing back.
+- **What the planner got wrong.** He ruled that a decline told by monobank's message reaches the order of a signed-in buyer; the design believes only an answer to our own question. The contract author and the tester showed it, and the code was taken back the same night (R-55).
+- **His checklist, walked first by the planner,** changed twice by it: the local bank does not end an unpaid page by itself, so the abandoned payment is shown by a declined card; and a second page of an order comes with a new secret.
+- **Dropped with a reason:** a 503 that can be repeated when the database is slow; a reload of the dead link's page that shows the button again (its first press tells the truth); the noise a signed-in person makes for himself by opening pages; an address of the site without a scheme in the variables (only a wrong setup, `docs/DEPLOY.md` gives the form).
+- **New:** SB-185 to SB-189.
+- **Next:** the owner's check of the pull request, the merge on his word, then 2.1b.
