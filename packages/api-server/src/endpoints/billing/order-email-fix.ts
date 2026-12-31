@@ -34,7 +34,8 @@ type Repair = {
   now: Date;
 };
 
-const holdAccountLinks = async (tx: TxClient, userId: string): Promise<void> => {
+const holdAccount = async (tx: TxClient, userId: string): Promise<void> => {
+  await lockAthletePurchases(tx, userId, START_LOCK_WAIT_MS);
   await lockAccountLinks(tx, userId);
   await holdLiveLinksInTx(tx, userId);
 };
@@ -45,7 +46,7 @@ const sendAgain = (
 ): Promise<SendOrderLetterResponse> =>
   withMappedErrors(
     prisma.$transaction(async (tx) => {
-      await holdAccountLinks(tx, userId);
+      await holdAccount(tx, userId);
 
       if (!(await hasNoPassword(tx, userId))) {
         return PASSWORD_SET;
@@ -81,8 +82,7 @@ const lockRepair = async (tx: TxClient, { order, purchase }: Repair): Promise<vo
     throw new ConflictError("The address of this order has just been changed");
   }
 
-  await lockAthletePurchases(tx, purchase.userId, START_LOCK_WAIT_MS);
-  await holdAccountLinks(tx, purchase.userId);
+  await holdAccount(tx, purchase.userId);
 };
 
 const refusalOf = async (

@@ -1,3 +1,5 @@
+import { type Purchase } from "@prisma/client";
+
 import { type StartOrderRequest, type StartOrderResponse } from "@repo/contracts/billing/purchase";
 import { localeCodeSchema } from "@repo/contracts/cms/locale";
 import { NotForSaleError, TooManyRequestsError, ValidationError } from "@repo/errors";
@@ -13,7 +15,7 @@ import { generatePlainToken, hashPlainToken } from "../iam/plain-token";
 import { returnUrlOf, signInUrlOf } from "./order-addresses";
 import { insertOrder, type NewOrder, pageEndOf, publishPage, refuseCrowd } from "./order-record";
 import { oweLetterAgainInTx } from "./password-link";
-import { hasUndeliveredPayment } from "./purchase-claim";
+import { hasUndeliveredPayment, lockAthletePurchases, START_LOCK_WAIT_MS } from "./purchase-claim";
 import { readProductsInTheWay } from "./purchase-in-the-way";
 import { createInvoice } from "./purchase-invoice";
 import { findKeptPurchase } from "./purchase-kept";
@@ -127,9 +129,15 @@ const canBeSoldTo = async (
   );
 };
 
-const sendLetterAgain = async (purchaseId: string, now: Date): Promise<void> => {
+const sendLetterAgain = async (
+  { id: purchaseId, userId }: Pick<Purchase, "id" | "userId">,
+  now: Date,
+): Promise<void> => {
   try {
-    await prisma.$transaction((tx) => oweLetterAgainInTx(tx, purchaseId, now), TX_BUDGET_DEFAULT);
+    await prisma.$transaction(async (tx) => {
+      await lockAthletePurchases(tx, userId, START_LOCK_WAIT_MS);
+      await oweLetterAgainInTx(tx, purchaseId, now);
+    }, TX_BUDGET_DEFAULT);
   } catch (error) {
     if (!(error instanceof TooManyRequestsError)) {
       throw error;
@@ -144,7 +152,7 @@ const askForPassword = async (userId: string, now: Date): Promise<StartOrderResp
     return { outcome: "WRITE_TO_US" };
   }
 
-  await sendLetterAgain(kept.id, now);
+  await sendLetterAgain(kept, now);
 
   return { outcome: "SET_PASSWORD" };
 };
