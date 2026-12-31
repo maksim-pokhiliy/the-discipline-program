@@ -106,18 +106,56 @@ curl -sS -o /dev/null -w '%{http_code}\n' -X OPTIONS https://platform.thediscipl
 
 **No rollback of the platform's code after the first purchase without an account.** The older code does not know the orders: a message of Monobank about one that is open would be taken for an unknown purchase, and its money for nobody's. It cannot read a link to set a password without an issuer either. An admin older than the orders deletes those links 30 days after they end. Fix forward. As long as `app_purchase_orders` is empty, a rollback is free.
 
-**A rollback after the first letter `NO_PASSWORD`.** The run owes it when it finds that an account without a password would be charged. The code before step 2.1b does not know that kind, and Prisma fails on a value it does not know: one such row that is not settled makes the whole list of owed letters unreadable, so the older code sends no letters at all until that row is settled, and cannot settle it itself. Nothing else is touched, neither payments nor access. Before a rollback, count them:
+**A rollback to code from before step 2.1b.** That code does not know the letter `NO_PASSWORD`, does not ask for a password before a charge, and writes neither the language nor the mark of the name. So it takes work before, during and after.
+
+_Before._ The run owes the letter `NO_PASSWORD` when it finds that an account without a password would be charged. Prisma fails on a value it does not know: one such row that is not settled makes the whole list of owed letters unreadable, so the older code sends no letters at all until that row is settled, and cannot settle it itself. Count them:
 
 ```sql
 SELECT count(*) FROM app_billing_emails WHERE kind = 'NO_PASSWORD' AND "settledAt" IS NULL;
 ```
 
-At 0 a rollback harms no letter. Otherwise call the run by hand first ("The hourly run" below), which sends them. When the newer code cannot run any more, settle them in the production database; those people then get no letter:
+At 0 no letter gets stuck. Otherwise call the run by hand first ("The hourly run" below), which sends them. When the newer code cannot run any more, settle them in the production database; those people then get no letter:
 
 ```sql
 UPDATE app_billing_emails
 SET outcome = 'LAPSED', "settledAt" = now() AT TIME ZONE 'UTC'
 WHERE kind = 'NO_PASSWORD' AND "settledAt" IS NULL;
+```
+
+_While the older code runs_, whatever that count was:
+
+- **It charges accounts without a password.** Every renewal that is due on one is charged. Only "Disable Cron Jobs" ("The hourly run" below) prevents it, and it stops all other charges, the ends of subscriptions, the reconciliation and the repeated letters with it.
+- **All its letters are English**, those owed in Ukrainian too.
+- **It keeps no language and no mark.** A purchase that is paid meanwhile leaves no language on the account. An account that a purchase opens meanwhile is not marked as named by a buyer, so the typed name is printed by the reset, by the repeated invitations and by the invitation page until a password is set.
+
+_After the newer code is live again_, repair both in the production database. The first statement marks the accounts, the second gives each buyer the language of his last payment. They find the account through the purchase, because the address of an order can be corrected later, and a repeat changes nothing:
+
+```sql
+UPDATE users u
+SET "isNameFromPurchase" = true
+FROM app_purchases p
+JOIN app_purchase_orders o ON o."purchaseId" = p.id
+WHERE p."userId" = u.id
+  AND o."isAccountOpened"
+  AND NOT u."isNameFromPurchase"
+  AND u."deletedAt" IS NULL;
+
+UPDATE users u
+SET locale = last.locale
+FROM (
+  SELECT DISTINCT ON (p."userId") p."userId", o.locale
+  FROM app_purchase_orders o
+  JOIN app_purchases p ON p.id = o."purchaseId"
+  JOIN app_transactions t
+    ON t.provider = 'MONOBANK'
+    AND t."providerTxId" = p."providerRef"
+    AND t.kind IN ('INITIAL', 'ONE_OFF')
+    AND t."periodStart" IS NOT NULL
+  ORDER BY p."userId", t."createdAt" DESC, o."createdAt" DESC, o.id DESC
+) last
+WHERE last."userId" = u.id
+  AND u."deletedAt" IS NULL
+  AND u.locale IS DISTINCT FROM last.locale;
 ```
 
 #### The hourly run
@@ -248,7 +286,7 @@ There is **no automated database rollback**. Prisma does not generate down-migra
 2. Check database connectivity: `curl https://<app-url>/api/ready`
 3. If app-only issue: Vercel instant rollback to previous deployment.
 4. If the platform has tried to charge a renewal, even without success: do NOT roll it back to code from before step 1.3a ("The hourly run" above).
-5. If the platform owes a letter `NO_PASSWORD`: settle it before a rollback to code from before step 2.1b ("Turning payments on" above).
+5. Before a rollback of the platform to code from before step 2.1b: settle the owed letters `NO_PASSWORD`, and disable the cron jobs, or that code charges accounts without a password. After the newer code is live again: enable them and run the two repairs ("Turning payments on" above).
 6. If database issue: do NOT roll back the app without first assessing schema compatibility. A rolled-back app may not work with a forward-migrated schema.
 
 ## Deployment topology
