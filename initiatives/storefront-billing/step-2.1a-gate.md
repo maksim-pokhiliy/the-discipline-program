@@ -67,7 +67,7 @@ Stages before it: one research agent, one agent for design and plan, both fresh;
 
 ## The handoff
 
-Pull request [#541](https://github.com/maksim-pokhiliy/the-discipline-program/pull/541), pushed at `9dabf5d2` on 2026-12-31, open and not merged. The checklist went to him the same day.
+Pull request [#541](https://github.com/maksim-pokhiliy/the-discipline-program/pull/541), pushed at `9dabf5d2` on 2026-12-31, open and not merged. The code scanning of GitHub then named the helpers of one test, which took the tags out of our own letter by a replace; a tester rewrote them, nothing the tests expect changed, and the head is `e5d7061a`. Outside that one test file it is the tree verified at `9dabf5d2`. The checklist went to him the same day.
 
 His check is `step-2.1a-hand-check.md`; the merge waits for his word after it, and applies a migration to production only through the workflow he starts.
 
