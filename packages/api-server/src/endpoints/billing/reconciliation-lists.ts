@@ -9,8 +9,9 @@ import { MISMATCH } from "./purchase-mismatch";
 import { CLAIMED_CHARGE, latePageWhere } from "./renewal-rules";
 
 const CHARGE_ASKED_AFTER_MS = 5 * 60_000;
-const ASKED_AGAIN_AFTER_MS = 23 * 60 * 60_000;
-const DOUBT_LIFE_MS = 30 * MS_PER_DAY;
+
+export const ASKED_AGAIN_AFTER_MS = 23 * 60 * 60_000;
+export const DOUBT_LIFE_MS = 30 * MS_PER_DAY;
 
 const WAITING_SELECT = {
   id: true,

@@ -199,6 +199,22 @@ export const finishUnknownEvents = (receivedBefore: Date, now: Date): Promise<vo
     { processedAt: now, error: "UNKNOWN_PURCHASE" },
   );
 
+export const passEventsToPurchases = async (): Promise<void> => {
+  await withMappedErrors(
+    prisma.$executeRaw`
+      UPDATE app_billing_webhook_events AS event
+      SET "purchaseId" = purchase_order."purchaseId"
+      FROM app_purchase_orders AS purchase_order
+      WHERE event."orderId" = purchase_order.id
+        AND event."purchaseId" IS NULL
+        AND event."processedAt" IS NULL
+        AND purchase_order.stage = 'PAID'
+        AND purchase_order."purchaseId" IS NOT NULL
+    `,
+    "Billing event",
+  );
+};
+
 export const readToldPaymentInstant = async (
   tx: TxClient,
   purchaseId: string,
@@ -249,6 +265,12 @@ const readUnfinishedWhere = async (
 
 export const readUnfinishedMessages = (userId: string): Promise<UnfinishedMessage[]> =>
   readUnfinishedWhere({ OR: [{ purchase: { userId } }, { order: { purchase: { userId } } }] });
+
+export const readUnfinishedMessagesOfOrders = (): Promise<UnfinishedMessage[]> =>
+  readUnfinishedWhere({
+    purchaseId: null,
+    order: { stage: { in: ["OPEN", "UNCONFIRMED"] } },
+  });
 
 export const readUnfinishedMessagesAbout = (purchaseId: string): Promise<UnfinishedMessage[]> =>
   readUnfinishedWhere(isAbout(purchaseId));

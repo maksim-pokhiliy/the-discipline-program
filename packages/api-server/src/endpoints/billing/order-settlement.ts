@@ -15,6 +15,7 @@ import {
   type SettlementDeps,
   type SettlementOutcome,
   type SettlementTarget,
+  type StatusReading,
 } from "./payment-confirmation";
 import { readRefund } from "./payment-refund";
 import { isPastItsLife } from "./purchase-invoice";
@@ -76,22 +77,13 @@ const applyToOrder = (
     : applyMoney(deps, order.id, state);
 };
 
-export const settleOrder = async (
+export const settleOrderReading = async (
   deps: SettlementDeps,
+  order: PurchaseOrder,
   target: SettlementTarget,
+  reading: StatusReading,
 ): Promise<SettlementOutcome> => {
   const { purchaseId: orderId, providerRef } = target;
-  const order = await readOrderRecord(orderId);
-
-  if (order === null) {
-    return "UNKNOWN_PURCHASE";
-  }
-
-  if (order.providerRef !== null && order.providerRef !== providerRef) {
-    return refuseOrderInvoice(order, providerRef, "invoice");
-  }
-
-  const reading = await readStatus(deps, providerRef);
   const { state, readAt } = reading;
   const mismatch = findMismatch({ ...order, providerRef }, state);
 
@@ -110,6 +102,24 @@ export const settleOrder = async (
   await finishIncludedEvents(orderId, reading, deps.now());
 
   return outcome;
+};
+
+export const settleOrder = async (
+  deps: SettlementDeps,
+  target: SettlementTarget,
+): Promise<SettlementOutcome> => {
+  const { purchaseId: orderId, providerRef } = target;
+  const order = await readOrderRecord(orderId);
+
+  if (order === null) {
+    return "UNKNOWN_PURCHASE";
+  }
+
+  if (order.providerRef !== null && order.providerRef !== providerRef) {
+    return refuseOrderInvoice(order, providerRef, "invoice");
+  }
+
+  return settleOrderReading(deps, order, target, await readStatus(deps, providerRef));
 };
 
 export const isOrderEndedByDecline = async (

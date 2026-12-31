@@ -37,6 +37,7 @@ import { isConfirmationOver } from "./renewal-rules";
 import {
   finishEventsOfPurchase,
   finishUnknownEvents,
+  passEventsToPurchases,
   readUnfinishedMessages,
   type UnfinishedMessage,
 } from "./webhook-ledger";
@@ -271,6 +272,7 @@ export const askOpenQuestions = async (
   const now = deps.now();
 
   await finishUnknownEvents(before(now, MS_PER_DAY), now);
+  await passEventsToPurchases();
 
   return askAll(deps, budget, {
     where: questionsWhere(now),

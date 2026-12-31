@@ -89,11 +89,21 @@ export const noteDecline = async (id: string, failureCode: string | null): Promi
   await moveOrder({ id, stage: "OPEN" }, { failureCode });
 };
 
+export const leaveWithoutEnd = (id: string): Promise<boolean> =>
+  moveOrder({ id, stage: "OPEN" }, { stage: "UNCONFIRMED", failureCode: NO_END });
+
 export const markRefunded = (id: string, providerRef: string): Promise<boolean> =>
   moveOrder(
     { id, stage: { notIn: ["PAID", "REFUNDED"] } },
     { stage: "REFUNDED", providerRef, failureCode: null },
   );
+
+export const takeOrder = async (
+  id: string,
+  where: Prisma.PurchaseOrderWhereInput,
+  now: Date,
+): Promise<PurchaseOrder | null> =>
+  (await moveOrder({ AND: [{ id }, where] }, { checkedAt: now })) ? readOrderRecord(id) : null;
 
 export const takeQuestion = (id: string, now: Date, pauseMs: number): Promise<boolean> =>
   moveOrder(

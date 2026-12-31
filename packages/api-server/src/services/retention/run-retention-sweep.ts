@@ -1,3 +1,5 @@
+import { type Prisma } from "@prisma/client";
+
 import { logger } from "@repo/shared";
 
 import { type ExtendedPrismaClient, prisma as defaultPrisma } from "../../db/client";
@@ -8,6 +10,7 @@ import {
   RETENTION_ACTION_ITEM_TTL_DAYS,
   RETENTION_INVITE_TOKEN_TTL_DAYS,
   RETENTION_MARKETING_SUBMISSION_TTL_DAYS,
+  RETENTION_PURCHASE_ORDER_TTL_DAYS,
 } from "./constants";
 
 export type RetentionSweepResult = {
@@ -19,6 +22,16 @@ export type RetentionSweepResult = {
 };
 
 const subtractDays = (now: Date, days: number): Date => new Date(now.getTime() - days * MS_PER_DAY);
+
+const unpaidOrdersWhere = (createdBefore: Date): Prisma.PurchaseOrderWhereInput => ({
+  createdAt: { lt: createdBefore },
+  webhookEvents: { none: { processedAt: null } },
+  OR: [
+    { stage: { in: ["CLAIMED", "CLOSED"] } },
+    { stage: "SIGN_IN", purchaseId: null },
+    { stage: "SIGN_IN", purchase: { stage: "CLOSED", deliveredAt: null } },
+  ],
+});
 
 export const runRetentionSweep = async (
   client: ExtendedPrismaClient = defaultPrisma,
@@ -36,6 +49,7 @@ export const runRetentionSweep = async (
     const inviteToken = await tx.userInviteToken.deleteMany({
       where: {
         OR: [{ expiresAt: { lt: inviteTokenCutoff } }, { consumedAt: { lt: inviteTokenCutoff } }],
+        NOT: { createdByAdminId: null, user: { password: null } },
       },
     });
 
@@ -47,12 +61,16 @@ export const runRetentionSweep = async (
       DELETE FROM marketing_contact_submissions WHERE "deletedAt" < ${submissionCutoff}
     `;
 
+    const purchaseOrder = await tx.purchaseOrder.deleteMany({
+      where: unpaidOrdersWhere(subtractDays(now, RETENTION_PURCHASE_ORDER_TTL_DAYS)),
+    });
+
     return {
       requestIdempotencyDeleted: requestIdempotency.count,
       inviteTokenDeleted: inviteToken.count,
       actionItemDeleted: actionItem.count,
       contactSubmissionDeleted: contactSubmissionCount,
-      purchaseOrderDeleted: 0,
+      purchaseOrderDeleted: purchaseOrder.count,
     };
   }, TX_BUDGET_BULK);
 

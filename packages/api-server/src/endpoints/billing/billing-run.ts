@@ -11,6 +11,7 @@ import { failureCodeOf, reportBillingProblem } from "./billing-report";
 import { type RenewalObstacle } from "./charge-call";
 import { type SendBillingEmail } from "./email-sender-lazy";
 import { type EmailSendingDeps, sendOwedEmails } from "./email-sending";
+import { askOpenOrders } from "./order-questions";
 import { type SettlementDeps } from "./payment-confirmation";
 import {
   askOpenQuestions,
@@ -60,7 +61,7 @@ export type BillingRunApi = {
   run(): Promise<BillingRunReport>;
 };
 
-type ProviderWork = Pick<BillingRunReport, "questions" | "charges" | "refundChecks">;
+type ProviderWork = Pick<BillingRunReport, "questions" | "charges" | "refundChecks" | "orders">;
 
 type SubscriptionToCharge = Pick<Subscription, "id" | "userId" | "productId" | "nextChargeAt">;
 
@@ -195,7 +196,12 @@ const skipProvider = async (now: Date): Promise<ProviderWork> => {
     reportBillingProblem("billing.run.payments_unavailable", {}, new PaymentsUnavailableError());
   }
 
-  return { questions: NOTHING_DONE, charges: NOTHING_CHARGED, refundChecks: NOTHING_DONE };
+  return {
+    questions: NOTHING_DONE,
+    charges: NOTHING_CHARGED,
+    refundChecks: NOTHING_DONE,
+    orders: NOTHING_DONE,
+  };
 };
 
 const reportStops = (lists: ListResult[]): void => {
@@ -226,9 +232,15 @@ const workWithProvider = async (deps: SettlementDeps, startedAt: Date): Promise<
     : await chargeDueSubscriptions(deps, budget);
   const refundChecks = await checkRunningPayments(deps, budget, isStoppedByMonobank(charges));
 
-  reportStops([questions, charges, refundChecks]);
+  const stopped = [questions, charges, refundChecks].find(isStoppedByMonobank);
+  const orders =
+    stopped === undefined
+      ? await askOpenOrders(deps)
+      : { ...NOTHING_DONE, stoppedBy: stopped.stoppedBy };
 
-  return { questions, charges, refundChecks };
+  reportStops([questions, charges, refundChecks, orders]);
+
+  return { questions, charges, refundChecks, orders };
 };
 
 const sendEmails = async (deps: EmailSendingDeps, startedAt: Date): Promise<ListResult> => {
@@ -268,7 +280,6 @@ const runBilling = async ({
     ended,
     reminders,
     ...work,
-    orders: NOTHING_DONE,
     emails: await sendEmails({ sendEmail, now }, startedAt),
   };
 
