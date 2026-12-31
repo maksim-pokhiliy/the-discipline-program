@@ -31,7 +31,7 @@ src/
     info-row.tsx       label:value line
     index.ts           Sub-barrel for the components
   render.tsx      EmailTemplate<P> + RenderedEmail + defineEmail + renderEmail (wraps Body in EmailLayout, renders html + text)
-  templates/      One descriptor per file (defineEmail): invitation, password-reset, lead-notification, subscription-notice
+  templates/      One descriptor per file (defineEmail): invitation, address-link, address-changed, password-reset, lead-notification, subscription-notice
     subscription-facts.ts    What each billing email is told
     subscription-wording.ts  Subject + paragraphs of the nine billing emails and the newcomer's, as plain functions of their facts and a language
     index.ts           Barrel of the descriptors + their prop types
@@ -57,7 +57,7 @@ const { subject, html, text } = await renderEmail(invitationEmail, {
 
 ## Languages
 
-The invitation, the password reset, the subscription notice and every wording take an optional `language`. Without one, or with one that has no words here, the letter is English; `letterLanguageOf(code)` answers which language a letter will be in.
+The invitation, the two letters about a changed address (`address-link` for an account without a password, `address-changed` for one with it), the password reset, the subscription notice and every wording take an optional `language`. Without one, or with one that has no words here, the letter is English; `letterLanguageOf(code)` answers which language a letter will be in.
 
 A set is data: `format` (the `Intl` tag and how an amount is written) and `texts`, plain strings with named places in braces and, where a number decides, one string per category of `Intl.PluralRules`. The code picks whole sentences and fills them with `fillWords` and `fillCounted` of `@repo/shared`, the only workspace dependency of this package; two sentences of one paragraph are joined by `paragraphOf`. No function, no markup and no half of a sentence stands in a set.
 
