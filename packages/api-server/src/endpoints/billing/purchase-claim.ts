@@ -38,14 +38,20 @@ export type ClaimOutcome = { alreadyPaid: AlreadyPaidPlan[] } & (
   | ({ kind: "open-in-the-way" } & PagesInTheWay)
 );
 
-export const lockAthletePurchases = async (
+export const takeLock = async (
   tx: Pick<Prisma.TransactionClient, "$executeRaw">,
-  userId: string,
+  name: string,
   waitMs: number,
 ): Promise<void> => {
   await tx.$executeRaw`SELECT set_config('lock_timeout', ${String(waitMs)}, true)`;
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`billing-purchase:${userId}`}))`;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${name}))`;
 };
+
+export const lockAthletePurchases = (
+  tx: Pick<Prisma.TransactionClient, "$executeRaw">,
+  userId: string,
+  waitMs: number,
+): Promise<void> => takeLock(tx, `billing-purchase:${userId}`, waitMs);
 
 export const sortInTheWay = (
   inTheWay: Purchase[],
