@@ -1,4 +1,4 @@
-import { type User } from "@prisma/client";
+import { type PurchaseOrder, type User } from "@prisma/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createBillingFixtureIds } from "../../test/billing-helpers";
@@ -151,6 +151,38 @@ describe("the order of an account holder whose purchase never got an invoice", (
       expect(kept).toEqual([young]);
       expect(purchase.providerRef).toBeNull();
       expect(await readPurchase(purchase.id)).toEqual(purchase);
+    },
+  );
+
+  it.each(["CLAIMED", "UNCONFIRMED"] as const)(
+    "is kept at 31 days while that purchase is of this minute, and deleted when it is as old: %s",
+    async (stage) => {
+      const createdAt = new Date(NOW.getTime() - 31 * MS_PER_DAY);
+      const orders: PurchaseOrder[] = [];
+
+      for (const startedAt of [NOW, createdAt]) {
+        const { id } = await createTestPurchase(stand.buyer.id, stand.onSale, startedAt, { stage });
+
+        orders.push(
+          await cleanupRaw.purchaseOrder.create({
+            data: {
+              ...orderDataOf(stand),
+              email: newEmail(),
+              stage: "SIGN_IN",
+              purchaseId: id,
+              createdAt,
+            },
+          }),
+        );
+      }
+
+      await runRetentionSweep();
+
+      const kept = await cleanupRaw.purchaseOrder.findMany({
+        where: { id: { in: orders.map(({ id }) => id) } },
+      });
+
+      expect(kept).toEqual(orders.slice(0, 1));
     },
   );
 });
