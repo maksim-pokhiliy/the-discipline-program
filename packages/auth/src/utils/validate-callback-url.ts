@@ -6,6 +6,18 @@ const DEFAULT_ALLOWED_PREFIXES = Array.from(
   new Set([...Object.values(ROLE_HOMES), AUTH_ROUTES.LOGIN]),
 );
 
+const OWN_ORIGIN = "https://own-site.invalid";
+
+const readOwnPath = (raw: string): string | null => {
+  try {
+    const { origin, pathname } = new URL(raw, OWN_ORIGIN);
+
+    return origin === OWN_ORIGIN && !pathname.startsWith("//") ? pathname : null;
+  } catch {
+    return null;
+  }
+};
+
 const isAllowedPrefix = (path: string, allowedPrefixes: readonly string[]): boolean =>
   allowedPrefixes.some(
     (prefix) => path === prefix || path === `${prefix}/` || path.startsWith(`${prefix}/`),
@@ -20,19 +32,15 @@ export const validateCallbackUrl = (
   raw: string | null | undefined,
   options: ValidateCallbackUrlOptions = {},
 ): string | null => {
-  if (typeof raw !== "string" || raw.length === 0) {
+  if (!raw?.startsWith("/")) {
     return null;
   }
 
-  if (!raw.startsWith("/")) {
+  const path = readOwnPath(raw);
+
+  if (path === null) {
     return null;
   }
-
-  if (raw.startsWith("//") || raw.startsWith("/\\")) {
-    return null;
-  }
-
-  const path = raw.split("?")[0]?.split("#")[0] ?? raw;
 
   if (path === "/") {
     return raw;
