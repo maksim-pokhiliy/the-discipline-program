@@ -198,6 +198,7 @@ const readOpenedAccountIds = async (productIds: string[]): Promise<string[]> => 
 export const cleanupBillingFixtures = async (ids: BillingFixtureIds): Promise<void> => {
   const buyerIds = [...ids.buyerIds, ...(await readOpenedAccountIds(ids.productIds))];
   const ofBuyers = { in: buyerIds };
+  const ofAccounts = { in: [...buyerIds, ...ids.planCreatorIds] };
   const ofProducts = { in: ids.productIds };
   const planIds = [...ids.planIds, ...(await readPersonalCopyIds(buyerIds))];
 
@@ -217,6 +218,9 @@ export const cleanupBillingFixtures = async (ids: BillingFixtureIds): Promise<vo
   await cleanupRaw.subscription.deleteMany({ where: { userId: ofBuyers } });
   await cleanupRaw.purchase.deleteMany({ where: { userId: ofBuyers } });
   await cleanupRaw.trainingPlan.deleteMany({ where: { id: { in: planIds } } });
+  await cleanupRaw.userInviteToken.deleteMany({
+    where: { OR: [{ userId: ofAccounts }, { createdByAdminId: ofAccounts }] },
+  });
   await cleanupRaw.user.deleteMany({ where: { id: ofBuyers } });
   await cleanupRaw.product.deleteMany({ where: { id: ofProducts } });
   await cleanupRaw.user.deleteMany({ where: { id: { in: ids.planCreatorIds } } });
