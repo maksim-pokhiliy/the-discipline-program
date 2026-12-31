@@ -15,6 +15,9 @@ describe("iamUserAdminApi — createUser / resendInvite", () => {
   const sendSpy = vi
     .spyOn(sendModule, "sendInvitationEmail")
     .mockImplementation(async () => undefined);
+  const deliverSpy = vi
+    .spyOn(sendModule, "deliverInvitationEmail")
+    .mockResolvedValue({ kind: "SENT" });
   const configSpy = vi.spyOn(sendModule, "resolveInviteEmailConfig").mockImplementation(() => ({
     apiKey: "test-key",
     from: { email: "test@example.com" },
@@ -32,11 +35,13 @@ describe("iamUserAdminApi — createUser / resendInvite", () => {
     await cleanup({ table: "user", id: adminUser.id }, { table: "user", id: regularUser.id });
 
     sendSpy.mockRestore();
+    deliverSpy.mockRestore();
     configSpy.mockRestore();
   });
 
   beforeEach(() => {
     sendSpy.mockClear();
+    deliverSpy.mockClear();
     configSpy.mockClear();
     configSpy.mockImplementation(() => ({
       apiKey: "test-key",
@@ -139,7 +144,7 @@ describe("iamUserAdminApi — createUser / resendInvite", () => {
       const target = await createTestUser();
 
       try {
-        sendSpy.mockClear();
+        deliverSpy.mockClear();
 
         const first = await cleanupRaw.userInviteToken.create({
           data: {
@@ -152,7 +157,7 @@ describe("iamUserAdminApi — createUser / resendInvite", () => {
         const result = await iamUserAdminApi.resendInvite(adminUser.id, target.id);
 
         expect(result.expiresAt).toBeInstanceOf(Date);
-        expect(sendSpy).toHaveBeenCalledTimes(1);
+        expect(deliverSpy).toHaveBeenCalledTimes(1);
 
         const firstAfter = await cleanupRaw.userInviteToken.findUnique({
           where: { id: first.id },
