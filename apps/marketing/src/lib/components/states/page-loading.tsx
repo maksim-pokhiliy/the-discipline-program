@@ -2,7 +2,7 @@
 
 import { type ReactNode } from "react";
 
-import { CircularProgress, Stack, Toolbar } from "@mui/material";
+import { CircularProgress, Stack } from "@mui/material";
 
 import { useSite } from "@app/lib/site";
 
@@ -11,9 +11,7 @@ export const PageLoading = (): ReactNode => {
   const { text, locale } = chrome.navigation.words.loadingLabel;
 
   return (
-    <Stack>
-      <Toolbar />
-
+    <Stack pt={12}>
       <Stack
         role="status"
         aria-label={text}
