@@ -94,7 +94,7 @@ The "under review" status is resolved when any of the following concrete conditi
 - A second app (admin or platform) adopts the loopback pattern — shared loopback infra (caching, error semantics, session propagation) deserves its own design pass before duplication.
 - Next.js 17 lands with first-class RSC loopback or server-action read semantics that subsume this pattern.
 
-Until one of these triggers fires, this ADR remains the canonical answer and direct-domain-call escape hatches are not permitted.
+Until one of these triggers fires, this ADR remains the canonical answer and direct-domain-call escape hatches are not permitted. [ADR-0048](0048-marketing-locale-routing-and-chrome.md) records the one exception, the marketing site's in-process reads.
 
 ## Alternatives considered
 

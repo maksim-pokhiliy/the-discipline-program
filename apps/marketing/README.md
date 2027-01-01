@@ -134,7 +134,7 @@ The compiler does not ask for two of these: the field in the response with its s
 For a page whose slug, sections and response the CMS contracts already have:
 
 1. `src/lib/api/endpoints/pages.ts`: the request, with `locale`;
-2. `src/modules/<page>/`: the content component, and `page.ts` with `defineSitePage({ slug, read, Content })`;
+2. `src/modules/<page>/`: the content component, and `page.ts` with `defineSitePage({ slug, read, Content })`. The title and description come from the `seo` section of `slug`, not from `read`;
 3. `src/app/(en)/(pages)/<page>/page.tsx` with `englishRoute`, and `src/app/[locale]/(site)/(pages)/<page>/page.tsx` with `localizedRoute`; copy the pair of `about`. A route file holds no text, no markup and no reading;
 4. `src/lib/config/navigation.ts`: `TRANSLATED_PAGES`, so that the language switch stays on the page, and `MENU_PAGES` if it belongs in the menu;
 5. `src/app/sitemap.ts`.
@@ -144,7 +144,7 @@ A page without a file under `[locale]` is a 404 in every other language. If link
 ## Conventions
 
 - Animations use `framer-motion` — only this app pulls it in.
-- Page bodies are read over the HTTP loopback, once per render, through the page's definition. The chrome and the list of languages are read in-process by `readSite`.
+- Page bodies are read over the HTTP loopback, once per render, through the page's definition. The chrome and the list of languages are read in-process by `readSite`, and the title and description of a page by `readPageSeo`, apart from its body: Next prefetches the head of every visible link, so a request made in `generateMetadata` is made once per link on the screen.
 - Marketing reads from the CMS context only — it does not import LMS or coaching contracts. See [`docs/BOUNDED-CONTEXTS.md`](../../docs/BOUNDED-CONTEXTS.md) for context boundaries.
 - Public surface — no NextAuth instance lives here. Any state-changing endpoint (contact form) MUST be rate-limited via the Upstash helper from `@repo/api-routes`.
 - Billing flow is currently stubbed (the storefront can browse but cannot charge). Real payment integration lives behind a separate ADR/feature, not yet shipped.
