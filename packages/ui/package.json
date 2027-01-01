@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./error-pages": "./src/components/error-pages/index.ts",
+    "./global-error-page": "./src/components/error-pages/global-error-page-content.tsx",
     "./brand-icon": "./src/brand-icon.tsx",
     "./rich-text-viewer": "./src/components/rich-text-viewer.tsx"
   },

@@ -4,7 +4,7 @@ import { useEffect } from "react";
 
 import * as Sentry from "@sentry/nextjs";
 
-import { GlobalErrorPageContent } from "@repo/ui/error-pages";
+import { GlobalErrorPageContent } from "@repo/ui/global-error-page";
 
 type GlobalErrorPageProps = {
   error: Error & { digest?: string };
