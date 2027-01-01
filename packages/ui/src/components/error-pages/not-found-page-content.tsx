@@ -7,17 +7,22 @@ export type NotFoundPageContentProps = {
   lang?: string | undefined;
 };
 
-export const NotFoundPageContent = ({ homeLabel = "Go home" }: NotFoundPageContentProps) => (
-  <Stack alignItems="center" justifyContent="center" sx={{ minHeight: "60vh", py: 4 }}>
+export const NotFoundPageContent = ({
+  title = "Page not found",
+  homeLabel = "Go home",
+  homeHref = "/",
+  lang,
+}: NotFoundPageContentProps) => (
+  <Stack lang={lang} alignItems="center" justifyContent="center" sx={{ minHeight: "60vh", py: 4 }}>
     <Typography variant="h2" color="text.muted">
       404
     </Typography>
 
     <Typography variant="h4" color="text.secondary" sx={{ mt: 2 }}>
-      Page not found
+      {title}
     </Typography>
 
-    <Button variant="contained" href="/" sx={{ mt: 4 }}>
+    <Button variant="contained" href={homeHref} sx={{ mt: 4 }}>
       {homeLabel}
     </Button>
   </Stack>
