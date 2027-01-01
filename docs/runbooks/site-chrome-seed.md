@@ -22,8 +22,9 @@ page. Three things are missing from a database that predates that:
 
 ## The safety model in one paragraph
 
-The script attests its target before it opens a connection: `--expect-host=<hostname>` and
-`--expect-database=<name>` are required in a dry run too, and are checked against `DATABASE_URL`. A
+The script attests its target before it opens a connection: `--expect-host=<host>` and
+`--expect-database=<name>` are required in a dry run too, and are checked against `DATABASE_URL`.
+`<host>` is the host of that address, and `host:port` when the address names a port. A
 write also takes `--write --expect-plan=<digest>`, the digest printed by the dry run you read. The
 apply reads the database again, makes the plan again and refuses when its digest differs. Right
 before each write it reads that one section once more, and a section that somebody saved in between
@@ -31,6 +32,11 @@ is left alone and reported. Writes go through the server's own section write, th
 uses, so its rules decide what goes live. **Each section is its own transaction**: there is no
 single roll-back. A failed write stops the run, the report says what was written and what was not,
 and running it again finishes the rest.
+
+The script's own lines withhold the host and the password. **A driver error can still name the
+host**: during the apply the server's own client prints one when the connection is lost. Read driver
+errors on your own terminal and never paste one into a pull request, an issue or any other public
+artifact.
 
 What is left open: the server's write replaces a whole section, so a save that lands in the
 milliseconds between that last read and the write is lost. Run it when nobody is editing pages.
@@ -74,11 +80,11 @@ the new words, and its next save of a section drops them.
 cd packages/api-server
 DATABASE_URL="$(env -u DATABASE_URL_PROD node -e "process.loadEnvFile('../../.env.prod'); process.stdout.write(process.env.DATABASE_URL_PROD)")" \
   SKIP_ENV_VALIDATION=1 pnpm exec tsx scripts/site-chrome-seed.ts \
-    --expect-host=<hostname> --expect-database=<database>
+    --expect-host=<host, or host:port when the address names a port> --expect-database=<database>
 ```
 
 Read the dry run, then run it again with `--write` and the `--expect-plan=<digest>` that report
-printed. The hostname and the database come from your own record of the production database, never
+printed. The host, its port and the database come from your own record of the production database, never
 from `.env.prod` and never from the report.
 
 The English half is visible on the public site at once, because English is always enabled. It shows

@@ -52,10 +52,12 @@ export const createNextServerClient = () =>
 Each app instantiates a `serverApi` object in its `src/lib/api/server.ts` file. Server components import it:
 
 ```tsx
-// apps/marketing/src/app/page.tsx
-const HomePage = async () => {
-  const initialData = await serverApi.pages.getHome();
-  return <HomePageClient initialData={initialData} />;
+// apps/marketing/src/app/(en)/(pages)/blog/[slug]/page.tsx, shortened
+const BlogArticlePage = async ({ params }: BlogArticlePageProps) => {
+  const { slug } = await params;
+  const data = await serverApi.blog.getArticle(slug);
+
+  return <BlogArticlePageContent slug={slug} data={data} />;
 };
 ```
 
@@ -88,7 +90,7 @@ const HomePage = async () => {
 
 The "under review" status is resolved when any of the following concrete conditions is met; at that point, open a follow-up ADR that either confirms this decision with new data or supersedes it:
 
-- Marketing `revalidate = 300` loopback p95 response time exceeds **100 ms** in Vercel Analytics for two consecutive weeks.
+- Marketing loopback p95 response time (pages render per request) exceeds **100 ms** in Vercel Analytics for two consecutive weeks.
 - A second app (admin or platform) adopts the loopback pattern — shared loopback infra (caching, error semantics, session propagation) deserves its own design pass before duplication.
 - Next.js 17 lands with first-class RSC loopback or server-action read semantics that subsume this pattern.
 
@@ -110,6 +112,6 @@ Until one of these triggers fires, this ADR remains the canonical answer and dir
 
 - `packages/api-client/src/server.ts` — `createNextServerClient` implementation.
 - `packages/api-client/src/client.ts` — the shared `ApiClient` class.
-- `apps/marketing/src/app/page.tsx` — a canonical server component that uses loopback.
+- `apps/marketing/src/lib/routes/define-site-page.tsx` — the server component that reads a marketing page over loopback; `apps/marketing/src/modules/home/page.ts` names the read.
 - ADR 0004 — NextAuth and the cookie-based session that loopback propagates.
 - ADR 0005 — contracts-first, which the route handlers validate.

@@ -87,7 +87,7 @@ export const ReadyNote = () => {
 ```
 
 - The root of a part takes `lang` from `langAttribute`; a word inside it goes through `SiteText`, which marks the word when it is in another language than the part. A dialog is drawn outside the page's tree, so its root takes `lang` too.
-- Every internal link goes through `SiteLink`, or through `href` for a component that takes an address (`<Button component={SiteLink} href={...}>`). Name a page with `PAGE_SLUG_PATH_MAP[PageSlug.FAQ]`, which is its English address; a link the coach stored is passed as it is. ESLint refuses `next/link`, `useRouter`, `redirect` and any literal `href="/..."`, but it cannot see a variable given to a plain `Button`.
+- Every internal link goes through `SiteLink`, or through `href` for a component that takes an address (`<Button component={SiteLink} href={...}>`). Name a page with `PAGE_SLUG_PATH_MAP[PageSlug.FAQ]`, which is its English address; a link the coach stored is passed as it is. ESLint refuses `next/link`, `useRouter` and `redirect`, and an `href` written as a plain string, `href="/..."`. It does not see a template literal, a variable or a spread, so an address of that kind on a plain `Button` is checked in review.
 - A section or a product of a page says its language itself: `data.servedLocales.<section>`, `product.servedLocale`. `sectionLang(servedLocale, locale)` turns the first into the section's `lang`.
 - Format numbers and dates with `Intl` and `locale`.
 
@@ -97,16 +97,37 @@ export const ReadyNote = () => {
 
 ### Add a word to the chrome
 
-No English text is written in a component. A new word of an existing `site` section needs:
+No English text is written in a component. A new word of an existing `site` section starts with its field in the schema, `packages/contracts/src/entities/cms/pages/pages.schema.ts`. From there on `pnpm check-types` names every other place until it is done:
 
-1. the field in its schema, `packages/contracts/src/entities/cms/pages/pages.schema.ts`;
-2. its English in `SECTION_DEFAULTS` (`section-defaults.ts`) and its kind in `SECTION_FIELD_KINDS` (`section-field-kinds.ts`), both beside the schema;
-3. one line in the section's resolver in `src/lib/site/site-chrome.ts`;
-4. its editor row in `apps/admin/src/modules/pages/config/site-section-fields.ts`.
+1. its English in `SECTION_DEFAULTS` (`section-defaults.ts`) and its kind in `SECTION_FIELD_KINDS` (`section-field-kinds.ts`), both beside the schema;
+2. one line in the section's resolver in `src/lib/site/site-chrome.ts`;
+3. its editor row in `apps/admin/src/modules/pages/config/site-section-fields.ts`;
+4. the samples of the tests: `src/test/site.fixtures.ts`, in both languages, and `packages/api-server/src/endpoints/cms/pages/__fixtures__/section-data.ts`;
+5. its Ukrainian in `packages/api-server/scripts/site-chrome-seed-words.ts`, as long as the seed script exists.
 
-Each of these is a type error until it is done. Rows already stored do not have the word: the site shows the default, and the coach sees a blank field, until someone fills it.
+Then the tests ask: those that compare a whole section list its words, here `src/lib/site/site-chrome.test.ts` (for the footer) and, for the seed, `packages/api-server/scripts/__fixtures__/site-chrome-seed-strings.ts` and `site-chrome-seed*.test.ts`.
+
+The seed is a script for one run. Once it has run on production, delete `packages/api-server/scripts/site-chrome-seed*`, its two files in `scripts/__fixtures__/` and [its runbook](../../docs/runbooks/site-chrome-seed.md); step 5 goes with it.
+
+Rows already stored do not have the word: the site shows the default, and the coach sees a blank field, until someone fills it.
 
 A word that belongs to a page section and may be blank there has its English in `LISTING_FALLBACKS`, `src/lib/site/listing-copy.ts`.
+
+### Add a section to the chrome
+
+A new section of `site` needs, in `packages/contracts/src/entities/cms/pages/`:
+
+1. its key in `PAGE_SECTIONS_MAP.site` (`pages.constants.ts`) and its schema in `pages.schema.ts`;
+2. in `pages-api.schema.ts`: its entry in `SECTION_SCHEMAS`, its `variantOf` and `adminVariantOf` lines, and its field in `getSitePageResponseSchema`; its entry under `site` in `served-locales.schema.ts`;
+3. its English in `SECTION_DEFAULTS` and its kinds in `SECTION_FIELD_KINDS`.
+
+And outside the contracts:
+
+4. `getSitePage` in `packages/api-server/src/endpoints/cms/pages/public.ts`, and the sample in `__fixtures__/section-data.ts` beside it;
+5. in `apps/admin/src/modules/pages/config/`: its fields in `site-section-fields.ts`, its form in `section-forms.tsx` and its name in `section-labels.ts`;
+6. here: its part in `SiteChrome` and its resolver in `src/lib/site/site-chrome.ts`, and both samples in `src/test/site.fixtures.ts`.
+
+The compiler does not ask for two of these: the field in the response with its served language (step 2), and the part in `SiteChrome` (step 6). Without them the coach can write the section and the site never shows it. The tests that count or list the sections of `site` ask for the new one in the contracts, in the server and in the admin. The admin creates the rows, with the English defaults, when somebody next opens the site page there.
 
 ### Add a page
 
