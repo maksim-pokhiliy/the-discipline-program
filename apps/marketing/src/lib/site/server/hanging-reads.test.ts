@@ -1,22 +1,29 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type LocaleCode, type PublicLocale } from "@repo/contracts/cms/locale";
-import { SECTION_DEFAULTS, type SitePageData } from "@repo/contracts/cms/pages";
+import {
+  type HomePageData,
+  PageSlug,
+  type PublicPageSlug,
+  SECTION_DEFAULTS,
+  type SitePageData,
+} from "@repo/contracts/cms/pages";
 import { logger } from "@repo/shared";
 
-import { readSite, requirePageLocale, resolvePageLocale } from "@app/lib/site/server";
+import { readPageSeo, readSite, requirePageLocale, resolvePageLocale } from "@app/lib/site/server";
 import { failureOf, isNotFoundSignal } from "@app/test/next-signals";
 import { ENGLISH_LANGUAGE, UKRAINIAN_LANGUAGE } from "@app/test/site.fixtures";
 
-const { getSitePage, getEnabledLocales } = vi.hoisted(() => ({
+const { getSitePage, getEnabledLocales, getPageSeo } = vi.hoisted(() => ({
   getSitePage: vi.fn<(locale: LocaleCode) => Promise<SitePageData>>(),
   getEnabledLocales: vi.fn<() => Promise<PublicLocale[]>>(),
+  getPageSeo: vi.fn<(slug: PublicPageSlug, locale: LocaleCode) => Promise<HomePageData["seo"]>>(),
 }));
 
 vi.mock("@repo/env/base", async () => (await import("@app/test/mocks")).buildBaseEnvMock());
 vi.mock("@repo/api-server/cms", () => ({
   cmsLocalePublicApi: { getEnabledLocales },
-  cmsPagesPublicApi: { getSitePage },
+  cmsPagesPublicApi: { getSitePage, getPageSeo },
 }));
 
 const LIMIT_MS = 5_000;
@@ -31,6 +38,8 @@ const ENGLISH_PAGE: SitePageData = {
   errors: null,
   servedLocales: { navigation: null, footer: "en", leadForm: null, errors: null },
 };
+
+const STORED_SEO = { title: "Stored title", description: "Stored" };
 
 const hang = (): Promise<never> => new Promise(() => undefined);
 
@@ -54,8 +63,10 @@ const stateAfter = async (read: Promise<unknown>, ms: number): Promise<string> =
 beforeEach(() => {
   vi.useFakeTimers();
   vi.spyOn(logger, "error").mockImplementation(() => undefined);
+  vi.spyOn(logger, "warn").mockImplementation(() => undefined);
   getSitePage.mockReset().mockResolvedValue(ENGLISH_PAGE);
   getEnabledLocales.mockReset().mockResolvedValue(LANGUAGES);
+  getPageSeo.mockReset().mockResolvedValue(STORED_SEO);
 });
 
 afterEach(() => {
@@ -127,11 +138,36 @@ describe("the language of an address while the catalog hangs", () => {
   });
 });
 
+describe("the seo section of a page while the database hangs", () => {
+  it("is given up after 5 seconds with one line in the log", async () => {
+    getPageSeo.mockImplementation(hang);
+
+    const read = readPageSeo(PageSlug.ABOUT, "uk");
+
+    expect(await stateAfter(read, LIMIT_MS - 1)).toBe("waiting");
+    expect(await stateAfter(read, 1)).toBe("answered");
+    expect(await read).toBeNull();
+    expect(logger.warn).toHaveBeenCalledOnce();
+  });
+
+  it("is the stored one when the database wakes up within the limit", async () => {
+    getPageSeo.mockImplementation(answerAfter(LIMIT_MS - 1, STORED_SEO));
+
+    const read = readPageSeo(PageSlug.ABOUT, "uk");
+
+    await vi.advanceTimersByTimeAsync(LIMIT_MS - 1);
+
+    expect(await read).toEqual(STORED_SEO);
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+});
+
 describe("the limit of a read", () => {
   it("leaves no timer behind once the reads have answered or failed", async () => {
     await readSite("en");
     getEnabledLocales.mockRejectedValue(new Error("Synthetic read failure"));
     await readSite("en");
+    await readPageSeo(PageSlug.ABOUT, "en");
     await vi.advanceTimersByTimeAsync(0);
 
     expect(vi.getTimerCount()).toBe(0);
