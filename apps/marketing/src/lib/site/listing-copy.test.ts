@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  LISTING_FALLBACKS,
-  resolveContactCopy,
-  resolveListingLabels,
-} from "@app/lib/site/listing-copy";
+import { LISTING_FALLBACKS, resolveContactCopy, resolveListingLabels } from "@app/lib/site";
 
 const { contact: CONTACT_FALLBACKS, ...GRID_FALLBACKS } = LISTING_FALLBACKS;
 

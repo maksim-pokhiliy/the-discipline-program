@@ -52,8 +52,6 @@ export const generateMetadata = async ({ params }: BlogArticlePageProps): Promis
   }
 };
 
-export const dynamic = "force-dynamic";
-
 const BlogArticlePage = async ({ params }: BlogArticlePageProps) => {
   const { slug } = await params;
   const data = await getBlogArticle(slug);

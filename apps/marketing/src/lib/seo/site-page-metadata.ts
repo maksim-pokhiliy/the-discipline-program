@@ -3,7 +3,7 @@ import { type Metadata } from "next";
 import { type LocaleCode } from "@repo/contracts/cms/locale";
 import { type PublicPageSlug, SECTION_DEFAULTS } from "@repo/contracts/cms/pages";
 
-import { localizedText } from "@app/lib/site/localized-text";
+import { localizedText } from "@app/lib/site";
 
 import { SEO_CONFIG } from "./seo";
 import { sitePageUrl } from "./site-page-url";
