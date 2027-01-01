@@ -3,7 +3,6 @@
 import { useEffect } from "react";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Alert, Button, CircularProgress, Stack, TextField, Typography } from "@mui/material";
 import { useForm } from "react-hook-form";
 
 import {
@@ -14,7 +13,10 @@ import { type ServedProduct } from "@repo/contracts/cms/product";
 import { BaseModal } from "@repo/ui";
 
 import { useSubmitLead } from "@app/lib/hooks";
-import { type LocalizedText } from "@app/lib/site";
+import { type LocalizedText, SiteText, useSite } from "@app/lib/site";
+
+import { FormSuccess } from "./form-success";
+import { LeadForm } from "./lead-form";
 
 type LeadFormModalProps = {
   product: ServedProduct | null;
@@ -23,20 +25,17 @@ type LeadFormModalProps = {
   onClose: () => void;
 };
 
-export const LeadFormModal = ({ product, open, onClose }: LeadFormModalProps) => {
-  const {
-    register,
-    handleSubmit,
-    setValue,
-    reset: resetForm,
-    formState: { errors, isValid },
-  } = useForm<CreateLeadSubmissionRequest>({
+export const LeadFormModal = ({ product, dismissLabel, open, onClose }: LeadFormModalProps) => {
+  const { chrome, langAttribute } = useSite();
+  const { locale, words } = chrome.leadForm;
+  const form = useForm<CreateLeadSubmissionRequest>({
     resolver: zodResolver(createLeadSubmissionSchema),
     defaultValues: { name: "", contact: "", program: product?.slug ?? "", message: "" },
-    mode: "onChange",
+    mode: "onTouched",
   });
+  const { setValue, reset: resetForm } = form;
 
-  const { mutate, isPending, isSuccess, error, reset: resetMutation } = useSubmitLead();
+  const { mutate, isPending, isSuccess, isError, reset: resetMutation } = useSubmitLead();
 
   const productSlug = product?.slug;
 
@@ -59,76 +58,28 @@ export const LeadFormModal = ({ product, open, onClose }: LeadFormModalProps) =>
   };
 
   return (
-    <BaseModal open={open} onClose={onClose} title="Get started">
+    <BaseModal
+      open={open}
+      onClose={onClose}
+      title={<SiteText word={words.title} within={locale} />}
+      closeLabel={dismissLabel.text}
+      lang={langAttribute(locale)}
+    >
       {isSuccess ? (
-        <Stack spacing={3} alignItems="center" sx={{ textAlign: "center" }}>
-          <Typography variant="h2" component="h2">
-            You&apos;re all set
-          </Typography>
-
-          <Typography variant="h4" color="text.secondary">
-            Thanks for your interest. We&apos;ll reach out to you shortly.
-          </Typography>
-
-          <Button variant="contained" size="large" onClick={() => resetMutation()}>
-            Send another
-          </Button>
-        </Stack>
+        <FormSuccess
+          title={<SiteText word={words.successTitle} within={locale} />}
+          message={<SiteText word={words.successMessage} within={locale} />}
+          sendAnotherLabel={<SiteText word={words.sendAnotherLabel} within={locale} />}
+          onSendAnother={resetMutation}
+        />
       ) : (
-        <Stack component="form" onSubmit={handleSubmit(onSubmit)} spacing={3}>
-          {error && (
-            <Alert severity="error">
-              <Typography variant="body2">
-                {error instanceof Error ? error.message : "Something went wrong. Please try again."}
-              </Typography>
-            </Alert>
-          )}
-
-          <Typography variant="h5" color="text.secondary">
-            You&apos;re getting: {product.title}
-          </Typography>
-
-          <TextField
-            label="Name"
-            fullWidth
-            disabled={isPending}
-            error={!!errors.name}
-            {...(errors.name?.message !== undefined && { helperText: errors.name.message })}
-            {...register("name")}
-          />
-
-          <TextField
-            label="Contact (phone, Telegram, email)"
-            required
-            fullWidth
-            disabled={isPending}
-            error={!!errors.contact}
-            {...(errors.contact?.message !== undefined && { helperText: errors.contact.message })}
-            {...register("contact")}
-          />
-
-          <TextField
-            label="Message (optional)"
-            multiline
-            rows={4}
-            fullWidth
-            disabled={isPending}
-            error={!!errors.message}
-            {...(errors.message?.message !== undefined && { helperText: errors.message.message })}
-            {...register("message")}
-          />
-
-          <Button
-            type="submit"
-            variant="contained"
-            size="large"
-            fullWidth
-            disabled={!isValid || isPending}
-            startIcon={isPending ? <CircularProgress size={20} color="inherit" /> : null}
-          >
-            {isPending ? "Sending…" : "Send"}
-          </Button>
-        </Stack>
+        <LeadForm
+          form={form}
+          product={product}
+          isPending={isPending}
+          hasFailed={isError}
+          onSubmit={onSubmit}
+        />
       )}
     </BaseModal>
   );
