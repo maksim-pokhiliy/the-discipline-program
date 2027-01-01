@@ -60,14 +60,14 @@ export const readProgramOptions = async (
     select: {
       slug: true,
       title: true,
-      translations: { where: { locale, isActive: true }, select: { title: true } },
+      translations: { where: { locale, isActive: true }, select: { locale: true, title: true } },
     },
     orderBy: PUBLIC_PRODUCT_ORDER,
   });
 
-  return products.map((product) => ({
-    slug: product.slug,
-    title: product.translations[0]?.title ?? product.title,
-    servedLocale: DEFAULT_LOCALE_CODE,
+  return products.map(({ slug, title, translations: [translation] }) => ({
+    slug,
+    title: translation?.title ?? title,
+    servedLocale: translation?.locale ?? DEFAULT_LOCALE_CODE,
   }));
 };

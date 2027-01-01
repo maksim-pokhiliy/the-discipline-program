@@ -75,6 +75,6 @@ export const mapToPublicProduct = (
     title: words.title,
     description: words.description,
     features: words.features.map(({ text }) => text),
-    servedLocale: DEFAULT_LOCALE_CODE,
+    servedLocale: translation?.locale ?? DEFAULT_LOCALE_CODE,
   };
 };
