@@ -22,7 +22,7 @@ export const ContactFormSection = ({
   servedLocale,
 }: ContactFormSectionProps) => {
   const { langAttribute } = useSite();
-  const { mutate, isPending, isSuccess, isError, reset } = useSubmitContact();
+  const { submit, isPending, isSuccess, isError, reset } = useSubmitContact();
   const copy = resolveContactCopy(form, servedLocale);
 
   return (
@@ -49,7 +49,7 @@ export const ContactFormSection = ({
           servedLocale={servedLocale}
           isPending={isPending}
           hasFailed={isError}
-          onSubmit={mutate}
+          onSubmit={submit}
         />
       )}
     </ContentSection>

@@ -1,5 +1,3 @@
-"use client";
-
 import { type ReactNode } from "react";
 
 import { Button, Stack, Typography } from "@mui/material";

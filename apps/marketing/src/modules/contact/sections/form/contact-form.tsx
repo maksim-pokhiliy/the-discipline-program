@@ -37,7 +37,7 @@ export const ContactForm = ({
 }: ContactFormProps) => {
   const fallbackError = useSite().chrome.leadForm.words.errorMessage;
   const { control, register, handleSubmit, formState } = useForm<CreateContactSubmissionRequest>({
-    resolver: zodResolver(createContactSubmissionSchema),
+    resolver: zodResolver(createContactSubmissionSchema, undefined, { raw: true }),
     defaultValues: { name: "", contact: "", program: "", message: "" },
     mode: "onTouched",
   });
