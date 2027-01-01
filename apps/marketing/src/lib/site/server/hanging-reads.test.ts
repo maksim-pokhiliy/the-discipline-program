@@ -139,7 +139,7 @@ describe("the language of an address while the catalog hangs", () => {
 });
 
 describe("the seo section of a page while the database hangs", () => {
-  it("is given up after 5 seconds with one line in the log", async () => {
+  it("is given up after 5 seconds with one line in the log that names the page and the language", async () => {
     getPageSeo.mockImplementation(hang);
 
     const read = readPageSeo(PageSlug.ABOUT, "uk");
@@ -147,7 +147,10 @@ describe("the seo section of a page while the database hangs", () => {
     expect(await stateAfter(read, LIMIT_MS - 1)).toBe("waiting");
     expect(await stateAfter(read, 1)).toBe("answered");
     expect(await read).toBeNull();
-    expect(logger.warn).toHaveBeenCalledOnce();
+    expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+      "marketing.page.seo_unavailable",
+      expect.objectContaining({ slug: PageSlug.ABOUT, locale: "uk" }),
+    );
   });
 
   it("is the stored one when the database wakes up within the limit", async () => {

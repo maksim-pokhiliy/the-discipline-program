@@ -24,6 +24,7 @@ vi.mock("@repo/env/base", async () => (await import("@app/test/mocks")).buildBas
 vi.mock("next/navigation", async () => (await import("@app/test/mocks")).buildNextNavigationMock());
 
 const ENGLISH_OPTION = { slug: "endurance", title: "Endurance", servedLocale: "en" };
+const UKRAINIAN_OPTION = { slug: "strength", title: "Сила", servedLocale: "uk" };
 
 const sendContactForm = async (site: SiteData, errorMessage?: string): Promise<void> => {
   renderOnSite(
@@ -71,21 +72,25 @@ describe("what a Ukrainian page says aloud", () => {
     ).toBeInTheDocument();
   });
 
-  it("is an English program in English in the list of a form served in English", () => {
-    renderOnSite(
-      <ContactFormSection
-        form={CONTACT_FORM_WORDS}
-        programOptions={[ENGLISH_OPTION]}
-        servedLocale="en"
-      />,
-      UKRAINIAN_SITE,
-    );
-    fireEvent.mouseDown(
-      screen.getByRole("combobox", { name: new RegExp(CONTACT_FORM_WORDS.fieldLabels.program) }),
-    );
+  it.each(["en", "uk"])(
+    "is each program in the language of its own title in the list of a form served in %s",
+    (servedLocale) => {
+      renderOnSite(
+        <ContactFormSection
+          form={CONTACT_FORM_WORDS}
+          programOptions={[ENGLISH_OPTION, UKRAINIAN_OPTION]}
+          servedLocale={servedLocale}
+        />,
+        UKRAINIAN_SITE,
+      );
+      fireEvent.mouseDown(
+        screen.getByRole("combobox", { name: new RegExp(CONTACT_FORM_WORDS.fieldLabels.program) }),
+      );
 
-    expect(languageOf(screen.getByRole("option", { name: ENGLISH_OPTION.title }))).toBe("en");
-  });
+      expect(languageOf(screen.getByRole("option", { name: ENGLISH_OPTION.title }))).toBe("en");
+      expect(languageOf(screen.getByRole("option", { name: UKRAINIAN_OPTION.title }))).toBeNull();
+    },
+  );
 
   it("is the name of the language in its own language in an English header", () => {
     renderHeaderAt("/uk", UKRAINIAN_SITE_IN_ENGLISH_WORDS);

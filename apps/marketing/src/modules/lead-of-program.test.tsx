@@ -1,6 +1,7 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, type RenderResult, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { SiteProvider } from "@app/lib/site";
 import { StorefrontProgramsPageContent } from "@app/modules/storefront";
 import {
   acceptRequest,
@@ -18,7 +19,8 @@ import {
   ENGLISH_PRODUCT,
   GRID_WORDS,
 } from "@app/test/page-data.fixtures";
-import { renderOnSite } from "@app/test/render";
+import { settle } from "@app/test/queries";
+import { renderPlain } from "@app/test/render";
 import { UKRAINIAN_CHROME, UKRAINIAN_SITE } from "@app/test/site.fixtures";
 
 vi.mock("@repo/env/base", async () => (await import("@app/test/mocks")).buildBaseEnvMock());
@@ -30,6 +32,17 @@ const ENDURANCE = ENGLISH_PRODUCT;
 const PROGRAMS = [STRENGTH, ENDURANCE];
 
 type Program = typeof STRENGTH;
+
+const gridOf = (productsList: Program[]) => (
+  <SiteProvider site={UKRAINIAN_SITE}>
+    <StorefrontProgramsPageContent
+      data={{ ...buildStorefrontPage("uk"), productsList }}
+      locale="uk"
+    />
+  </SiteProvider>
+);
+
+let view: RenderResult;
 
 const openLead = async ({ slug, title }: Program): Promise<void> => {
   const index = PROGRAMS.findIndex((program) => program.slug === slug);
@@ -84,13 +97,7 @@ beforeEach(() => {
   vi.restoreAllMocks();
   answerRequestsWith(acceptRequest);
   setMockAddress("/uk/storefront");
-  renderOnSite(
-    <StorefrontProgramsPageContent
-      data={{ ...buildStorefrontPage("uk"), productsList: PROGRAMS }}
-      locale="uk"
-    />,
-    UKRAINIAN_SITE,
-  );
+  view = renderPlain(gridOf(PROGRAMS));
 });
 
 describe("a lead sent from the grid", () => {
@@ -185,5 +192,81 @@ describe("the lead dialog of the same program", () => {
     await openLead(STRENGTH);
 
     expect(fieldNamed(words.nameLabel.text)).toHaveValue("Олена");
+  });
+
+  it("names the program as the page names it now, and keeps what was typed", async () => {
+    const renamed = { ...STRENGTH, title: "Сила і міць" };
+
+    await openLead(STRENGTH);
+    type(words.nameLabel.text, "Олена");
+    await closeLead();
+    view.rerender(gridOf([renamed, ENDURANCE]));
+    await openLead(renamed);
+
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      `${words.productPrefix.text} ${renamed.title}`,
+    );
+    expect(fieldNamed(words.nameLabel.text)).toHaveValue("Олена");
+  });
+});
+
+describe("the lead dialog of a program after a look at another one", () => {
+  it("keeps what was typed, and the other one starts empty", async () => {
+    await openLead(STRENGTH);
+    type(words.nameLabel.text, "Олена");
+    await closeLead();
+    await openLead(ENDURANCE);
+    expectFreshForm(ENDURANCE);
+    await closeLead();
+    await openLead(STRENGTH);
+
+    expect(fieldNamed(words.nameLabel.text)).toHaveValue("Олена");
+  });
+
+  it("says that its lead failed meanwhile, with the text still there", async () => {
+    const failures: (() => void)[] = [];
+
+    answerRequestsWith(
+      () =>
+        new Promise((_resolve, reject) => {
+          failures.push(() => reject(new Error("Synthetic failure")));
+        }),
+    );
+    await openLead(STRENGTH);
+    await send("+380");
+    await waitFor(() => {
+      expect(failures).toHaveLength(1);
+    });
+    await closeLead();
+    await openLead(ENDURANCE);
+    failures.forEach((fail) => fail());
+    await settle();
+    expectFreshForm(ENDURANCE);
+    await closeLead();
+    await openLead(STRENGTH);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(words.errorMessage.text);
+    expect(fieldNamed(words.contactLabel.text)).toHaveValue("+380");
+  });
+
+  it("holds its button while its lead is on the way, and sends it once", async () => {
+    answerRequestsWith(() => new Promise(() => undefined));
+    await openLead(STRENGTH);
+    await send("+380");
+    await waitFor(() => {
+      expect(sentPrograms()).toHaveLength(1);
+    });
+    await closeLead();
+    await openLead(ENDURANCE);
+    await closeLead();
+    await openLead(STRENGTH);
+
+    const button = screen.getByRole("button", { name: words.sendingLabel.text });
+
+    expect(button).toBeDisabled();
+    fireEvent.submit(button.closest("form") ?? button);
+    await settle();
+
+    expect(sentPrograms()).toHaveLength(1);
   });
 });

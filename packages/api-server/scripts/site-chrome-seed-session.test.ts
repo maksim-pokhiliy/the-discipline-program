@@ -14,6 +14,14 @@ const otherDatabase = (): string => {
   return address.toString();
 };
 
+const otherNameOnTheSameHost = (): string => {
+  const address = new URL(process.env.DATABASE_URL ?? "");
+
+  address.pathname = "/other_database";
+
+  return address.toString();
+};
+
 const refusalOf = async (databaseUrl: string): Promise<string> => {
   try {
     await openChromeSeedSession(databaseUrl);
@@ -24,9 +32,12 @@ const refusalOf = async (databaseUrl: string): Promise<string> => {
   return "";
 };
 
-it("the seed opens no session on an address that is not the server's, and prints neither", async () => {
+it.each([
+  { place: "another host", address: otherDatabase },
+  { place: "the same host under another name", address: otherNameOnTheSameHost },
+])("the seed opens no session on a database of $place, and prints neither", async ({ address }) => {
   const { host, pathname } = new URL(process.env.DATABASE_URL ?? "");
-  const refusal = await refusalOf(otherDatabase());
+  const refusal = await refusalOf(address());
 
   expect(refusal).toContain("refusing to run");
   [OTHER_USER, OTHER_PASSWORD, "other-host", "other_database", host, pathname.slice(1)].forEach(
