@@ -59,7 +59,7 @@ The design and the plan are ratified: one pull request, no migration, no new var
 
 ## The handoff
 
-Pull request [#551](https://github.com/maksim-pokhiliy/the-discipline-program/pull/551) against `main`, pushed at `9737fe45` on 2027-01-01, open and not merged. The checklist is `step-0.4f2-hand-check.md`; an item is ticked here when he says that it passed. The merge waits for his word. It deploys nothing and applies no migration.
+Pull request [#551](https://github.com/maksim-pokhiliy/the-discipline-program/pull/551) against `main`, pushed at `c4e3fd9f` on 2027-01-01, open and not merged. That head is the verified `9737fe45` and one repaired test: the database of GitHub's run is called `test`, and a check that the script prints no database name found those letters inside "attested". No code of the site changed. The checklist is `step-0.4f2-hand-check.md`; an item is ticked here when he says that it passed. The merge waits for his word. It deploys nothing and applies no migration.
 
 - [ ] The switch (item 1)
 - [ ] The menu stays in the language, the blog is English (item 2)
