@@ -10,20 +10,29 @@ import { useSite } from "@app/lib/site";
 
 import { Navigation } from "./navigation";
 
-export const Drawer = () => {
+type DrawerProps = {
+  onOpen: () => void;
+};
+
+export const Drawer = ({ onOpen }: DrawerProps) => {
   const [open, setOpen] = useState(false);
 
   const { chrome, langAttribute } = useSite();
   const { locale, words } = chrome.navigation;
 
-  const toggleDrawer = () => setOpen((prev) => !prev);
+  const openDrawer = () => {
+    onOpen();
+    setOpen(true);
+  };
+
+  const closeDrawer = () => setOpen(false);
 
   return (
     <>
       <IconButton
         size="medium"
         color="primary"
-        onClick={toggleDrawer}
+        onClick={openDrawer}
         aria-label={words.openMenuLabel.text}
       >
         <MenuIcon color="primary" />
@@ -31,7 +40,7 @@ export const Drawer = () => {
 
       <MuiDrawer
         open={open}
-        onClose={toggleDrawer}
+        onClose={closeDrawer}
         slotProps={{
           paper: {
             lang: langAttribute(locale),
@@ -42,7 +51,7 @@ export const Drawer = () => {
         <IconButton
           size="medium"
           color="primary"
-          onClick={toggleDrawer}
+          onClick={closeDrawer}
           aria-label={words.closeMenuLabel.text}
           sx={{ alignSelf: "flex-end", m: 1 }}
         >
