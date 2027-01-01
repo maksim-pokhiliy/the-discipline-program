@@ -1,5 +1,12 @@
 import { PageSlug } from "@repo/contracts/cms/pages";
 
-import { type SitePage } from "@app/lib/routes";
+import { serverApi } from "@app/lib/api/server";
+import { defineSitePage } from "@app/lib/routes";
 
-export const storefrontPage: SitePage = { slug: PageSlug.STOREFRONT };
+import { StorefrontProgramsPageContent } from ".";
+
+export const storefrontPage = defineSitePage({
+  slug: PageSlug.STOREFRONT,
+  read: serverApi.pages.getStorefrontPrograms,
+  Content: StorefrontProgramsPageContent,
+});

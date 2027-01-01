@@ -1,5 +1,12 @@
 import { PageSlug } from "@repo/contracts/cms/pages";
 
-import { type SitePage } from "@app/lib/routes";
+import { serverApi } from "@app/lib/api/server";
+import { defineSitePage } from "@app/lib/routes";
 
-export const contactPage: SitePage = { slug: PageSlug.CONTACT };
+import { ContactPageContent } from ".";
+
+export const contactPage = defineSitePage({
+  slug: PageSlug.CONTACT,
+  read: serverApi.pages.getContact,
+  Content: ContactPageContent,
+});
