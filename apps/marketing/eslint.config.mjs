@@ -1,7 +1,7 @@
 import { nextJsConfig } from "@repo/eslint-config/next";
 
 const INTERNAL_HREF_MESSAGE =
-  "Give the address to SiteLink or to useSite().href, so that it keeps the visitor's language.";
+  "Name the page with PAGE_SLUG_PATH_MAP and give it to SiteLink or to useSite().href.";
 
 const NEXT_LINK = {
   name: "next/link",
