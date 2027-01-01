@@ -113,8 +113,7 @@ describe("page section image save gate with real query hooks", () => {
     );
   });
 
-  it("waits for a pending personal-image deletion, then saves the cleared image", async () => {
-    const deletion = makeDeferred<void>();
+  it("saves a cleared personal image without asking the storage to delete its file", async () => {
     const data = { title: "Stored fixture personal", image: "https://example.com/fixture.png" };
     const title = "Edited fixture personal";
     const saved = { ...data, title, image: "" };
@@ -122,27 +121,17 @@ describe("page section image save gate with real query hooks", () => {
     endpoints.getPageBySlug
       .mockResolvedValueOnce(makePage(PageSlug.ABOUT, [makeSectionRow("about:personal", data)]))
       .mockResolvedValueOnce(makePage(PageSlug.ABOUT, [makeSectionRow("about:personal", saved)]));
-    endpoints.deleteImage.mockReturnValueOnce(deletion.promise);
+    endpoints.deleteImage.mockReturnValueOnce(makeDeferred<void>().promise);
     endpoints.updateSection.mockResolvedValueOnce(undefined);
     render(<PagesEditView slug={PageSlug.ABOUT} />);
     await screen.findByLabelText("Section Title");
     typeInto("Section Title", title);
-    expect(screen.getByRole("button", { name: "Update Section" })).toBeEnabled();
-
     clickButton("Remove");
+    await act(async () => undefined);
 
-    await waitFor(() => expect(endpoints.deleteImage).toHaveBeenCalledExactlyOnceWith(data.image));
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Update Section" })).toBeDisabled(),
-    );
-    act(() => screen.getByRole("button", { name: "Update Section" }).click());
-    expect(endpoints.updateSection).not.toHaveBeenCalled();
-
-    await act(async () => deletion.resolve());
-
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Update Section" })).toBeEnabled(),
-    );
+    expect(endpoints.deleteImage).not.toHaveBeenCalled();
+    expect(screen.queryByRole("img", { name: "Preview" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Update Section" })).toBeEnabled();
     clickButton("Update Section");
 
     await waitFor(() =>
@@ -155,5 +144,6 @@ describe("page section image save gate with real query hooks", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Update Section" })).toBeDisabled(),
     );
+    expect(endpoints.deleteImage).not.toHaveBeenCalled();
   });
 });

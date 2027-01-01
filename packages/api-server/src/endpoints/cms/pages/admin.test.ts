@@ -5,6 +5,7 @@ import { NotFoundError } from "@repo/errors";
 
 import { cleanupRaw } from "../../../test/helpers";
 
+import { cmsPagesAdminApi } from "./__fixtures__/admin-pages";
 import {
   captureMarketingPagesState,
   clearMarketingPagesState,
@@ -12,7 +13,6 @@ import {
   type MarketingPagesState,
 } from "./__fixtures__/marketing-pages-state";
 import { FULL_SECTION_DATA } from "./__fixtures__/section-data";
-import { cmsPagesAdminApi } from "./admin";
 
 const heroSectionData = {
   title: "Test Hero Title",

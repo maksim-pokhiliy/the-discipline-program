@@ -36,9 +36,100 @@ const titleSubtitleStub = { title: "t", subtitle: "s" };
 
 const seoStub = { title: "t", description: "d" };
 
+const SERVED_LOCALES = {
+  home: {
+    hero: DEFAULT_LOCALE_CODE,
+    whyChoose: DEFAULT_LOCALE_CODE,
+    storefront: DEFAULT_LOCALE_CODE,
+    reviews: DEFAULT_LOCALE_CODE,
+    contact: DEFAULT_LOCALE_CODE,
+    seo: DEFAULT_LOCALE_CODE,
+  },
+  storefront: {
+    hero: DEFAULT_LOCALE_CODE,
+    grid: DEFAULT_LOCALE_CODE,
+    cta: DEFAULT_LOCALE_CODE,
+    seo: DEFAULT_LOCALE_CODE,
+  },
+  about: {
+    hero: DEFAULT_LOCALE_CODE,
+    journey: DEFAULT_LOCALE_CODE,
+    credentials: DEFAULT_LOCALE_CODE,
+    personal: DEFAULT_LOCALE_CODE,
+    cta: DEFAULT_LOCALE_CODE,
+    seo: DEFAULT_LOCALE_CODE,
+  },
+  blog: { hero: DEFAULT_LOCALE_CODE, grid: DEFAULT_LOCALE_CODE, seo: DEFAULT_LOCALE_CODE },
+  contact: { hero: DEFAULT_LOCALE_CODE, form: DEFAULT_LOCALE_CODE, seo: DEFAULT_LOCALE_CODE },
+  faq: {
+    hero: DEFAULT_LOCALE_CODE,
+    content: DEFAULT_LOCALE_CODE,
+    cta: DEFAULT_LOCALE_CODE,
+    seo: DEFAULT_LOCALE_CODE,
+  },
+  offer: {
+    hero: DEFAULT_LOCALE_CODE,
+    requisites: DEFAULT_LOCALE_CODE,
+    terms: DEFAULT_LOCALE_CODE,
+    seo: DEFAULT_LOCALE_CODE,
+  },
+  site: {
+    navigation: DEFAULT_LOCALE_CODE,
+    footer: DEFAULT_LOCALE_CODE,
+    leadForm: DEFAULT_LOCALE_CODE,
+    errors: DEFAULT_LOCALE_CODE,
+  },
+};
+
+const NO_SERVED_LOCALES = {
+  home: {
+    hero: null,
+    whyChoose: null,
+    storefront: null,
+    reviews: null,
+    contact: null,
+    seo: null,
+  },
+  storefront: {
+    hero: null,
+    grid: null,
+    cta: null,
+    seo: null,
+  },
+  about: {
+    hero: null,
+    journey: null,
+    credentials: null,
+    personal: null,
+    cta: null,
+    seo: null,
+  },
+  blog: { hero: null, grid: null, seo: null },
+  contact: { hero: null, form: null, seo: null },
+  faq: {
+    hero: null,
+    content: null,
+    cta: null,
+    seo: null,
+  },
+  offer: {
+    hero: null,
+    requisites: null,
+    terms: null,
+    seo: null,
+  },
+  site: {
+    navigation: null,
+    footer: null,
+    leadForm: null,
+    errors: null,
+  },
+};
+
 describe("pages-api schema empty collections", () => {
   it("getHomePageResponseSchema accepts empty productsList and reviewsList", () => {
     const result = getHomePageResponseSchema.safeParse({
+      servedLocales: SERVED_LOCALES.home,
       hero: heroStub,
       whyChoose: { ...titleSubtitleStub, features: [] },
       storefront: {
@@ -62,6 +153,7 @@ describe("pages-api schema empty collections", () => {
 
   it("getHomePageResponseSchema accepts null sections (cold DB scenario)", () => {
     const result = getHomePageResponseSchema.safeParse({
+      servedLocales: NO_SERVED_LOCALES.home,
       hero: null,
       whyChoose: null,
       storefront: null,
@@ -77,6 +169,7 @@ describe("pages-api schema empty collections", () => {
 
   it("getHomePageResponseSchema rejects missing productsList", () => {
     const result = getHomePageResponseSchema.safeParse({
+      servedLocales: SERVED_LOCALES.home,
       hero: heroStub,
       whyChoose: { ...titleSubtitleStub, features: [] },
       storefront: null,
@@ -92,6 +185,7 @@ describe("pages-api schema empty collections", () => {
 
   it("getStorefrontProgramsPageResponseSchema accepts empty productsList", () => {
     const result = getStorefrontProgramsPageResponseSchema.safeParse({
+      servedLocales: SERVED_LOCALES.storefront,
       hero: heroStub,
       grid: {
         ...titleSubtitleStub,
@@ -110,6 +204,7 @@ describe("pages-api schema empty collections", () => {
 
   it("getStorefrontProgramsPageResponseSchema accepts null sections (cold DB scenario)", () => {
     const result = getStorefrontProgramsPageResponseSchema.safeParse({
+      servedLocales: NO_SERVED_LOCALES.storefront,
       hero: null,
       grid: null,
       cta: null,
@@ -122,6 +217,7 @@ describe("pages-api schema empty collections", () => {
 
   it("getAboutPageResponseSchema accepts empty timeline and credentials items", () => {
     const result = getAboutPageResponseSchema.safeParse({
+      servedLocales: SERVED_LOCALES.about,
       hero: heroStub,
       journey: { ...titleSubtitleStub, timeline: [] },
       credentials: { ...titleSubtitleStub, items: [] },
@@ -141,6 +237,7 @@ describe("pages-api schema empty collections", () => {
 
   it("getAboutPageResponseSchema accepts null sections (cold DB scenario)", () => {
     const result = getAboutPageResponseSchema.safeParse({
+      servedLocales: NO_SERVED_LOCALES.about,
       hero: null,
       journey: null,
       credentials: null,
@@ -154,6 +251,7 @@ describe("pages-api schema empty collections", () => {
 
   it("getBlogPageResponseSchema accepts empty posts and categories with no featuredPost", () => {
     const result = getBlogPageResponseSchema.safeParse({
+      servedLocales: SERVED_LOCALES.blog,
       hero: { ...titleSubtitleStub },
       grid: {
         ...titleSubtitleStub,
@@ -172,6 +270,7 @@ describe("pages-api schema empty collections", () => {
 
   it("getBlogPageResponseSchema accepts null sections (cold DB scenario)", () => {
     const result = getBlogPageResponseSchema.safeParse({
+      servedLocales: NO_SERVED_LOCALES.blog,
       hero: null,
       grid: null,
       seo: null,
@@ -184,6 +283,7 @@ describe("pages-api schema empty collections", () => {
 
   it("getContactPageResponseSchema accepts empty programOptions", () => {
     const result = getContactPageResponseSchema.safeParse({
+      servedLocales: SERVED_LOCALES.contact,
       hero: heroStub,
       form: {
         ...titleSubtitleStub,
@@ -205,6 +305,7 @@ describe("pages-api schema empty collections", () => {
 
   it("getContactPageResponseSchema accepts null sections (cold DB scenario)", () => {
     const result = getContactPageResponseSchema.safeParse({
+      servedLocales: NO_SERVED_LOCALES.contact,
       hero: null,
       form: null,
       seo: null,
@@ -216,6 +317,7 @@ describe("pages-api schema empty collections", () => {
 
   it("getFaqPageResponseSchema accepts empty items", () => {
     const result = getFaqPageResponseSchema.safeParse({
+      servedLocales: SERVED_LOCALES.faq,
       hero: heroStub,
       content: { ...titleSubtitleStub, items: [] },
       cta: ctaStub,
@@ -227,6 +329,7 @@ describe("pages-api schema empty collections", () => {
 
   it("getFaqPageResponseSchema accepts null sections (cold DB scenario)", () => {
     const result = getFaqPageResponseSchema.safeParse({
+      servedLocales: NO_SERVED_LOCALES.faq,
       hero: null,
       content: null,
       cta: null,
@@ -238,6 +341,7 @@ describe("pages-api schema empty collections", () => {
 
   it("getOfferPageResponseSchema accepts empty requisite rows and terms blocks", () => {
     const result = getOfferPageResponseSchema.safeParse({
+      servedLocales: SERVED_LOCALES.offer,
       hero: titleSubtitleStub,
       requisites: { title: "t", items: [] },
       terms: { title: "t", blocks: [] },
@@ -249,6 +353,7 @@ describe("pages-api schema empty collections", () => {
 
   it("getOfferPageResponseSchema accepts null sections (cold DB scenario)", () => {
     const result = getOfferPageResponseSchema.safeParse({
+      servedLocales: NO_SERVED_LOCALES.offer,
       hero: null,
       requisites: null,
       terms: null,
@@ -260,6 +365,7 @@ describe("pages-api schema empty collections", () => {
 
   it("getSitePageResponseSchema accepts the English defaults of the site sections", () => {
     const result = getSitePageResponseSchema.safeParse({
+      servedLocales: SERVED_LOCALES.site,
       navigation: SECTION_DEFAULTS["site:navigation"],
       footer: SECTION_DEFAULTS["site:footer"],
       leadForm: SECTION_DEFAULTS["site:leadForm"],
@@ -271,6 +377,7 @@ describe("pages-api schema empty collections", () => {
 
   it("getSitePageResponseSchema accepts null sections (cold DB scenario)", () => {
     const result = getSitePageResponseSchema.safeParse({
+      servedLocales: NO_SERVED_LOCALES.site,
       navigation: null,
       footer: null,
       leadForm: null,
@@ -285,6 +392,7 @@ describe("pages-api schema empty collections", () => {
       "home",
       getHomePageResponseSchema,
       {
+        servedLocales: NO_SERVED_LOCALES.home,
         hero: null,
         whyChoose: null,
         storefront: null,
@@ -297,17 +405,46 @@ describe("pages-api schema empty collections", () => {
     [
       "storefront",
       getStorefrontProgramsPageResponseSchema,
-      { hero: null, grid: null, cta: null, productsList: [] },
+      {
+        servedLocales: NO_SERVED_LOCALES.storefront,
+        hero: null,
+        grid: null,
+        cta: null,
+        productsList: [],
+      },
     ],
     [
       "about",
       getAboutPageResponseSchema,
-      { hero: null, journey: null, credentials: null, personal: null, cta: null },
+      {
+        servedLocales: NO_SERVED_LOCALES.about,
+        hero: null,
+        journey: null,
+        credentials: null,
+        personal: null,
+        cta: null,
+      },
     ],
-    ["blog", getBlogPageResponseSchema, { hero: null, grid: null, posts: [], categories: [] }],
-    ["contact", getContactPageResponseSchema, { hero: null, form: null, programOptions: [] }],
-    ["faq", getFaqPageResponseSchema, { hero: null, content: null, cta: null }],
-    ["offer", getOfferPageResponseSchema, { hero: null, requisites: null, terms: null }],
+    [
+      "blog",
+      getBlogPageResponseSchema,
+      { servedLocales: NO_SERVED_LOCALES.blog, hero: null, grid: null, posts: [], categories: [] },
+    ],
+    [
+      "contact",
+      getContactPageResponseSchema,
+      { servedLocales: NO_SERVED_LOCALES.contact, hero: null, form: null, programOptions: [] },
+    ],
+    [
+      "faq",
+      getFaqPageResponseSchema,
+      { servedLocales: NO_SERVED_LOCALES.faq, hero: null, content: null, cta: null },
+    ],
+    [
+      "offer",
+      getOfferPageResponseSchema,
+      { servedLocales: NO_SERVED_LOCALES.offer, hero: null, requisites: null, terms: null },
+    ],
   ] as const)("refuses a %s page response without its seo key", (_page, schema, payload) => {
     expect(schema.safeParse({ ...payload, seo: null }).success).toBe(true);
 

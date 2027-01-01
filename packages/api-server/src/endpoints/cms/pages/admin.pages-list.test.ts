@@ -13,6 +13,7 @@ import {
 } from "../locale/__fixtures__/locale-catalog";
 import { cmsLocaleAdminApi } from "../locale/admin";
 
+import { cmsPagesAdminApi } from "./__fixtures__/admin-pages";
 import {
   captureMarketingPagesState,
   clearMarketingPagesState,
@@ -26,7 +27,6 @@ import {
   seedTranslationRow,
   UK_HERO,
 } from "./__fixtures__/translation-rows";
-import { cmsPagesAdminApi } from "./admin";
 
 const ABOUT = PAGE_SECTIONS_MAP.about;
 const ABOUT_TRANSLATED_COUNT = 2;

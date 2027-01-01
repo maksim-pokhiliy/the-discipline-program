@@ -28,7 +28,7 @@ vi.mock("@app/lib/server/auth", () => ({
       handler(request, context, "admin-1"),
 }));
 
-vi.mock("@repo/api-server/cms", () => ({
+vi.mock("@app/lib/server/cms-pages-admin-api", () => ({
   cmsPagesAdminApi: { updateSection },
 }));
 
