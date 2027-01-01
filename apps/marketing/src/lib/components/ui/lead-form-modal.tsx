@@ -15,21 +15,24 @@ type LeadFormModalProps = {
   onClose: () => void;
 };
 
-export const LeadFormModal = ({ product, ...dialog }: LeadFormModalProps) => {
-  const [latestProduct, setLatestProduct] = useState(product);
+const withOpened = (opened: readonly ServedProduct[], product: ServedProduct): ServedProduct[] => [
+  ...opened.filter(({ slug }) => slug !== product.slug),
+  product,
+];
 
-  if (product !== null && product !== latestProduct) {
-    setLatestProduct(product);
+export const LeadFormModal = ({ product, open, ...dialog }: LeadFormModalProps) => {
+  const [opened, setOpened] = useState<readonly ServedProduct[]>(product ? [product] : []);
+
+  if (product !== null && !opened.includes(product)) {
+    setOpened(withOpened(opened, product));
   }
 
-  return (
-    latestProduct && (
-      <LeadFormDialog
-        key={latestProduct.slug}
-        {...dialog}
-        product={latestProduct}
-        open={dialog.open && product !== null}
-      />
-    )
-  );
+  return opened.map((program) => (
+    <LeadFormDialog
+      key={program.slug}
+      {...dialog}
+      product={program}
+      open={open && program.slug === product?.slug}
+    />
+  ));
 };
