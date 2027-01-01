@@ -22,6 +22,7 @@ import { countServedSectionsByPage } from "../locale/translation-progress";
 import { type DeleteImage } from "../product/photo-cleanup";
 
 import { type CmsPagesAdminApi } from "./admin.types";
+import { deleteUnnamedImage, readDeletableImage, type SectionAddress } from "./image-cleanup";
 import { withEnglishRowIds } from "./list-row-identity";
 import {
   getPageSectionsOrder,
@@ -134,9 +135,37 @@ const composeFromEnglish = async (
   );
 };
 
+const storeSection = async (
+  address: SectionAddress,
+  payload: UpdatePageSectionData,
+  englishData: Prisma.InputJsonObject | null,
+): Promise<string | null> => {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      await lockPageSection(tx, address.pageSlug, address.section);
+
+      const previousImage = await readDeletableImage(tx, address);
+      const row =
+        englishData === null
+          ? await composeFromEnglish(tx, payload)
+          : { data: englishData, isActive: true };
+
+      await tx.marketingPageSection.upsert({
+        where: { pageSlug_section_locale: address },
+        create: { ...address, ...row },
+        update: row,
+      });
+
+      return previousImage;
+    }, TX_BUDGET_DEFAULT);
+  } catch (error) {
+    return handleSectionWriteError(error);
+  }
+};
+
 export type { CmsPagesAdminApi } from "./admin.types";
 
-export const createCmsPagesAdminApi = (_deps: { deleteImage: DeleteImage }): CmsPagesAdminApi => ({
+export const createCmsPagesAdminApi = (deps: { deleteImage: DeleteImage }): CmsPagesAdminApi => ({
   getPages: async (locale: LocaleCode = DEFAULT_LOCALE_CODE): Promise<AdminPageListItem[]> => {
     const isDefaultLocale = locale === DEFAULT_LOCALE_CODE;
 
@@ -231,24 +260,9 @@ export const createCmsPagesAdminApi = (_deps: { deleteImage: DeleteImage }): Cms
 
     await ensurePages([payload.pageSlug]);
 
-    try {
-      await prisma.$transaction(async (tx) => {
-        await lockPageSection(tx, payload.pageSlug, payload.section);
+    const address = { pageSlug: payload.pageSlug, section: payload.section, locale };
+    const previousImage = await storeSection(address, payload, englishData);
 
-        const row =
-          englishData === null
-            ? await composeFromEnglish(tx, payload)
-            : { data: englishData, isActive: true };
-        const where = { pageSlug: payload.pageSlug, section: payload.section, locale };
-
-        await tx.marketingPageSection.upsert({
-          where: { pageSlug_section_locale: where },
-          create: { ...where, ...row },
-          update: row,
-        });
-      }, TX_BUDGET_DEFAULT);
-    } catch (error) {
-      return handleSectionWriteError(error);
-    }
+    await deleteUnnamedImage(deps.deleteImage, address, previousImage);
   },
 });
