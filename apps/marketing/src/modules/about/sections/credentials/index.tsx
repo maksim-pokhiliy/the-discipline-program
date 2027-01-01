@@ -8,11 +8,13 @@ import { FeatureCard } from "@app/lib/components/ui";
 
 type AboutCredentialsSectionProps = {
   credentials: NonNullable<AboutPageData["credentials"]>;
+  lang?: string | undefined;
 };
 
-export const AboutCredentialsSection = ({ credentials }: AboutCredentialsSectionProps) => {
+export const AboutCredentialsSection = ({ credentials, lang }: AboutCredentialsSectionProps) => {
   return (
     <ContentSection
+      lang={lang}
       id="credentials"
       title={credentials.title}
       subtitle={credentials.subtitle}
@@ -20,7 +22,7 @@ export const AboutCredentialsSection = ({ credentials }: AboutCredentialsSection
     >
       <Grid container spacing={6}>
         {(credentials.items ?? []).map((item, index) => (
-          <Grid key={item.title ?? index} size={{ xs: 12, sm: 6, md: 4 }}>
+          <Grid key={item.id ?? index} size={{ xs: 12, sm: 6, md: 4 }}>
             <FeatureCard
               icon={VerifiedOutlinedIcon}
               title={item.title ?? ""}

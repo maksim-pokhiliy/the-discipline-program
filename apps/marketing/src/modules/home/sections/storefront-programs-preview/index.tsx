@@ -1,42 +1,37 @@
 "use client";
 
 import { Button, Grid, Stack } from "@mui/material";
-import Link from "next/link";
 
-import { DEFAULT_LOCALE_CODE } from "@repo/contracts/cms/locale";
-import { type HomePageData } from "@repo/contracts/cms/pages";
+import { type LocaleCode } from "@repo/contracts/cms/locale";
+import { type HomePageData, PAGE_SLUG_PATH_MAP, PageSlug } from "@repo/contracts/cms/pages";
 import { ContentSection } from "@repo/ui";
 
 import { LeadFormModal, ProductCard, ProductModal } from "@app/lib/components/ui";
 import { useProductModal } from "@app/lib/hooks";
-import { type ListingLabels } from "@app/lib/site";
+import { resolveListingLabels, SiteLink, useSite } from "@app/lib/site";
 
 type HomeProgramsPreviewProps = {
   programs: NonNullable<HomePageData["storefront"]>;
+  servedLocale: LocaleCode;
   productsList: HomePageData["productsList"];
 };
 
 export const HomeStorefrontProgramsPreview = ({
   programs,
+  servedLocale,
   productsList,
 }: HomeProgramsPreviewProps) => {
   const previewProducts = productsList.slice(0, 3);
-  const modal = useProductModal({ products: previewProducts, basePath: "/" });
-  const labels: ListingLabels = {
-    freeLabel: { text: programs.freeLabel ?? "Free", locale: DEFAULT_LOCALE_CODE },
-    cardActionLabel: {
-      text: programs.cardActionLabel ?? "Learn more",
-      locale: DEFAULT_LOCALE_CODE,
-    },
-    modalDismissLabel: { text: programs.modalDismissLabel ?? "Close", locale: DEFAULT_LOCALE_CODE },
-    modalActionLabel: {
-      text: programs.modalActionLabel ?? "Get started",
-      locale: DEFAULT_LOCALE_CODE,
-    },
-  };
+  const { langAttribute } = useSite();
+  const modal = useProductModal({
+    products: previewProducts,
+    basePath: PAGE_SLUG_PATH_MAP[PageSlug.HOME],
+  });
+  const labels = resolveListingLabels(programs, servedLocale);
 
   return (
     <ContentSection
+      lang={langAttribute(servedLocale)}
       id="programs-preview"
       title={programs.title}
       subtitle={programs.subtitle}
@@ -48,7 +43,7 @@ export const HomeStorefrontProgramsPreview = ({
             <ProductCard
               product={product}
               labels={labels}
-              sectionLocale={DEFAULT_LOCALE_CODE}
+              sectionLocale={servedLocale}
               onAction={() => modal.open(product)}
             />
           </Grid>
@@ -57,7 +52,7 @@ export const HomeStorefrontProgramsPreview = ({
 
       <Stack alignItems="center" sx={{ mt: 10 }}>
         {programs.buttonHref !== undefined && programs.buttonText !== undefined && (
-          <Button component={Link} href={programs.buttonHref} size="large">
+          <Button component={SiteLink} href={programs.buttonHref} size="large">
             {programs.buttonText}
           </Button>
         )}
@@ -66,7 +61,7 @@ export const HomeStorefrontProgramsPreview = ({
       <ProductModal
         product={modal.selectedProduct}
         labels={labels}
-        sectionLocale={DEFAULT_LOCALE_CODE}
+        sectionLocale={servedLocale}
         open={modal.isOpen}
         onClose={modal.close}
         onGetStarted={() => {

@@ -17,9 +17,10 @@ export const PageCTASection = ({
   subtitle,
   buttonText,
   buttonHref,
+  lang,
 }: PageCTASectionProps) => {
   return (
-    <ContentSection id={id} surface="raised">
+    <ContentSection id={id} surface="raised" lang={lang}>
       <CTASection
         title={title}
         subtitle={subtitle}

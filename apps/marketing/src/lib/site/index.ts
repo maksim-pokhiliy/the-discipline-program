@@ -3,6 +3,7 @@ export * from "./language-href";
 export * from "./listing-copy";
 export * from "./localized-href";
 export * from "./localized-text";
+export * from "./section-lang";
 export * from "./site-chrome";
 export * from "./site-link";
 export * from "./site-provider";

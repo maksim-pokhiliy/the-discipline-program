@@ -14,7 +14,8 @@ import {
 } from "@mui/material";
 import { type Variants, motion } from "framer-motion";
 import Image from "next/image";
-import Link from "next/link";
+
+import { SiteLink } from "@app/lib/site";
 
 import { ImageOverlay } from "./image-overlay";
 
@@ -52,6 +53,7 @@ export const FullscreenSection = ({
   backgroundImage,
   priority,
   sx: sxOverride,
+  lang,
   children,
   title,
   subtitle,
@@ -60,6 +62,7 @@ export const FullscreenSection = ({
 }: FullscreenSectionProps) => {
   return (
     <Stack
+      lang={lang}
       alignItems={{ xs: "center", md: "flex-start" }}
       justifyContent="center"
       sx={[
@@ -129,7 +132,7 @@ export const FullscreenSection = ({
 
               {buttonText && buttonHref && (
                 <MotionBox variants={fadeSlideUp}>
-                  <Button component={Link} href={buttonHref} variant="contained" size="large">
+                  <Button component={SiteLink} href={buttonHref} variant="contained" size="large">
                     {buttonText}
                   </Button>
                 </MotionBox>

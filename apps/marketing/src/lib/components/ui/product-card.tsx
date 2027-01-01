@@ -20,7 +20,7 @@ import { type ServedProduct } from "@repo/contracts/cms/product";
 import { formatPeriod } from "@repo/contracts/common";
 import { DEFAULT_LOCALE, formatPrice } from "@repo/shared";
 
-import { type ListingLabels } from "@app/lib/site";
+import { type ListingLabels, SiteText, useSite } from "@app/lib/site";
 
 type ProductCardProps = {
   product: ServedProduct;
@@ -34,15 +34,17 @@ type ProductCardProps = {
 export const ProductCard = ({
   product,
   labels,
+  sectionLocale,
   onAction,
   variant = "default",
   cardVariant = "elevation",
 }: ProductCardProps) => {
+  const { langAttribute } = useSite();
   const activePrice = product.prices.find((p) => p.isActive);
   const isFeatured = variant === "featured" || product.isFeatured;
 
   return (
-    <Card variant={cardVariant}>
+    <Card variant={cardVariant} lang={langAttribute(product.servedLocale, sectionLocale)}>
       <Stack sx={{ width: "100%", height: "100%" }}>
         <Stack
           spacing={1}
@@ -60,9 +62,11 @@ export const ProductCard = ({
 
           <Stack direction="row" alignItems="baseline" spacing={0.5}>
             <Typography variant="h2" component="p">
-              {activePrice
-                ? formatPrice(activePrice.amountCents, activePrice.currency)
-                : labels.freeLabel.text}
+              {activePrice ? (
+                formatPrice(activePrice.amountCents, activePrice.currency)
+              ) : (
+                <SiteText word={labels.freeLabel} within={product.servedLocale} />
+              )}
             </Typography>
 
             {activePrice && (
@@ -112,7 +116,7 @@ export const ProductCard = ({
                 fullWidth
                 onClick={onAction}
               >
-                {labels.cardActionLabel.text}
+                <SiteText word={labels.cardActionLabel} within={product.servedLocale} />
               </Button>
             </Stack>
           </Stack>

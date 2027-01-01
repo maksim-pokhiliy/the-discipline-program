@@ -2,40 +2,50 @@
 
 import { Grid } from "@mui/material";
 
-import { DEFAULT_LOCALE_CODE } from "@repo/contracts/cms/locale";
-import { type StorefrontProgramsPageData } from "@repo/contracts/cms/pages";
+import { type LocaleCode } from "@repo/contracts/cms/locale";
+import {
+  PAGE_SLUG_PATH_MAP,
+  PageSlug,
+  type StorefrontProgramsPageData,
+} from "@repo/contracts/cms/pages";
 import { ContentSection } from "@repo/ui";
 
 import { LeadFormModal, ProductCard, ProductModal } from "@app/lib/components/ui";
 import { useProductModal } from "@app/lib/hooks";
-import { type ListingLabels } from "@app/lib/site";
+import { resolveListingLabels, useSite } from "@app/lib/site";
 
 type StorefrontProgramsGridSectionProps = {
   grid: NonNullable<StorefrontProgramsPageData["grid"]>;
+  servedLocale: LocaleCode;
   productsList: StorefrontProgramsPageData["productsList"];
 };
 
 export const StorefrontProgramsGridSection = ({
   grid,
+  servedLocale,
   productsList,
 }: StorefrontProgramsGridSectionProps) => {
-  const modal = useProductModal({ products: productsList, basePath: "/storefront" });
-  const labels: ListingLabels = {
-    freeLabel: { text: grid.freeLabel ?? "Free", locale: DEFAULT_LOCALE_CODE },
-    cardActionLabel: { text: "Learn More", locale: DEFAULT_LOCALE_CODE },
-    modalDismissLabel: { text: grid.modalDismissLabel ?? "Close", locale: DEFAULT_LOCALE_CODE },
-    modalActionLabel: { text: grid.modalActionLabel ?? "Get started", locale: DEFAULT_LOCALE_CODE },
-  };
+  const { langAttribute } = useSite();
+  const modal = useProductModal({
+    products: productsList,
+    basePath: PAGE_SLUG_PATH_MAP[PageSlug.STOREFRONT],
+  });
+  const labels = resolveListingLabels(grid, servedLocale);
 
   return (
-    <ContentSection id="programs" title={grid.title} subtitle={grid.subtitle}>
+    <ContentSection
+      lang={langAttribute(servedLocale)}
+      id="programs"
+      title={grid.title}
+      subtitle={grid.subtitle}
+    >
       <Grid container spacing={4}>
         {productsList.map((product) => (
           <Grid key={product.id} size={{ xs: 12, sm: 6, md: 4 }}>
             <ProductCard
               product={product}
               labels={labels}
-              sectionLocale={DEFAULT_LOCALE_CODE}
+              sectionLocale={servedLocale}
               onAction={() => modal.open(product)}
               cardVariant="outlined"
             />
@@ -46,7 +56,7 @@ export const StorefrontProgramsGridSection = ({
       <ProductModal
         product={modal.selectedProduct}
         labels={labels}
-        sectionLocale={DEFAULT_LOCALE_CODE}
+        sectionLocale={servedLocale}
         open={modal.isOpen}
         onClose={modal.close}
         onGetStarted={() => {

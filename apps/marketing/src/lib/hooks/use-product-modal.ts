@@ -6,6 +6,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 import { type ServedProduct } from "@repo/contracts/cms/product";
 
+import { useSite } from "@app/lib/site";
+
 type UseProductModalOptions = {
   products: ServedProduct[];
   basePath: string;
@@ -13,6 +15,7 @@ type UseProductModalOptions = {
 
 export const useProductModal = ({ products, basePath }: UseProductModalOptions) => {
   const router = useRouter();
+  const { href } = useSite();
   const searchParams = useSearchParams();
   const [selectedProduct, setSelectedProduct] = useState<ServedProduct | null>(null);
   const [leadProduct, setLeadProduct] = useState<ServedProduct | null>(null);
@@ -37,15 +40,15 @@ export const useProductModal = ({ products, basePath }: UseProductModalOptions) 
   const open = useCallback(
     (product: ServedProduct) => {
       setSelectedProduct(product);
-      router.push(`${basePath}?program=${product.slug}`, { scroll: false });
+      router.push(href(`${basePath}?program=${product.slug}`), { scroll: false });
     },
-    [router, basePath],
+    [router, href, basePath],
   );
 
   const close = useCallback(() => {
     setSelectedProduct(null);
-    router.push(basePath, { scroll: false });
-  }, [router, basePath]);
+    router.push(href(basePath), { scroll: false });
+  }, [router, href, basePath]);
 
   const openLead = useCallback((product: ServedProduct) => {
     setLeadProduct(product);

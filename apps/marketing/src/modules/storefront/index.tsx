@@ -1,10 +1,10 @@
-import { type LocaleCode } from "@repo/contracts/cms/locale";
+import { DEFAULT_LOCALE_CODE, type LocaleCode } from "@repo/contracts/cms/locale";
 import { PageSlug, type StorefrontProgramsPageData } from "@repo/contracts/cms/pages";
-import { SuspenseWrapper } from "@repo/ui";
 
 import { StructuredData } from "@app/lib/components/seo";
-import { FullscreenSection, PageCTASection } from "@app/lib/components/ui";
+import { FullscreenSection, GridSuspense, PageCTASection } from "@app/lib/components/ui";
 import { sitePageUrl } from "@app/lib/seo";
+import { sectionLang } from "@app/lib/site";
 
 import { StorefrontProgramsGridSection } from "./sections";
 
@@ -25,6 +25,7 @@ export const StorefrontProgramsPageContent = ({
 
     {data.hero && (
       <FullscreenSection
+        lang={sectionLang(data.servedLocales.hero, locale)}
         backgroundImage={data.hero.backgroundImage}
         title={data.hero.title}
         subtitle={data.hero.subtitle}
@@ -35,13 +36,18 @@ export const StorefrontProgramsPageContent = ({
     )}
 
     {data.grid && (
-      <SuspenseWrapper>
-        <StorefrontProgramsGridSection grid={data.grid} productsList={data.productsList} />
-      </SuspenseWrapper>
+      <GridSuspense>
+        <StorefrontProgramsGridSection
+          grid={data.grid}
+          servedLocale={data.servedLocales.grid ?? DEFAULT_LOCALE_CODE}
+          productsList={data.productsList}
+        />
+      </GridSuspense>
     )}
 
     {data.cta && (
       <PageCTASection
+        lang={sectionLang(data.servedLocales.cta, locale)}
         id="storefront-cta"
         title={data.cta.title}
         subtitle={data.cta.subtitle}
