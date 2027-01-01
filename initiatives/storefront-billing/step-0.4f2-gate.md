@@ -56,3 +56,19 @@ The design and the plan are ratified: one pull request, no migration, no new var
 **Not measured.** The production site cannot be reached from the cloud container, so what Vercel answers for a broken address like `/%zz` is not known (SB-212).
 
 **What the release needs.** No migration. After the deploy, and on his word, the script `docs/runbooks/site-chrome-seed.md` writes the words to the production database; it creates Ukrainian switched off. Ukrainian is switched on later, by him or the coach, when its pages are translated.
+
+## The handoff
+
+Pull request [#551](https://github.com/maksim-pokhiliy/the-discipline-program/pull/551) against `main`, pushed at `9737fe45` on 2027-01-01, open and not merged. The checklist is `step-0.4f2-hand-check.md`; an item is ticked here when he says that it passed. The merge waits for his word. It deploys nothing and applies no migration.
+
+- [ ] The switch (item 1)
+- [ ] The menu stays in the language, the blog is English (item 2)
+- [ ] An address that does not exist (item 3)
+- [ ] A lead for a program (item 4)
+- [ ] The form of a second program is empty (item 5)
+- [ ] The contact page (item 6)
+- [ ] The English site as before (item 7)
+- [ ] A phone (item 8)
+- [ ] A word of the menu (item 9)
+- [ ] A section without a translation (item 10)
+- [ ] The language switched off (item 11)
