@@ -1,5 +1,1 @@
-import { NotFoundPageContent } from "@repo/ui/error-pages";
-
-const NotFoundPage = () => <NotFoundPageContent />;
-
-export default NotFoundPage;
+export { SiteNotFound as default } from "@app/lib/components/states";

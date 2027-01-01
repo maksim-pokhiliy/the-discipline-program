@@ -4,21 +4,25 @@ import { AppBar, Box, Toolbar, alpha, useMediaQuery } from "@mui/material";
 
 import { Logo } from "@repo/ui";
 
+import { useSite } from "@app/lib/site";
+
 import { Drawer } from "./drawer";
 import { Navigation } from "./navigation";
 
 export const MarketingHeader = () => {
   const isMobile = useMediaQuery((theme) => theme.breakpoints.down("md"));
+  const { chrome, href, langAttribute } = useSite();
 
   return (
     <AppBar
+      lang={langAttribute(chrome.navigation.locale)}
       sx={{
         backgroundColor: "transparent",
         borderBottom: 0,
       }}
     >
       <Toolbar sx={{ position: "relative" }}>
-        <Logo />
+        <Logo href={href("/")} />
 
         {!isMobile && (
           <Box

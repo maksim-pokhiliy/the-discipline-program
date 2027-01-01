@@ -4,14 +4,16 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import { MotionConfig } from "framer-motion";
 import { type Metadata } from "next";
 
+import { DEFAULT_LOCALE_CODE } from "@repo/contracts/cms/locale";
 import { NextProvider } from "@repo/mui";
 import { fontVariables } from "@repo/mui/fonts";
 import { QueryProvider } from "@repo/query";
-import { SkipToContent } from "@repo/ui";
 
-import { Footer, MarketingHeader } from "@app/lib/components/layout";
+import { Footer, MarketingHeader, SkipLink } from "@app/lib/components/layout";
 import { StructuredData } from "@app/lib/components/seo";
 import { SEO_CONFIG } from "@app/lib/seo";
+import { SiteProvider } from "@app/lib/site";
+import { readSite } from "@app/lib/site/server";
 
 export const metadata: Metadata = {
   title: SEO_CONFIG.defaultTitle,
@@ -39,9 +41,11 @@ type RootLayoutProps = Readonly<{
   children: React.ReactNode;
 }>;
 
+export const dynamic = "force-dynamic";
+
 const isVercelDeployment = !!process.env.VERCEL_ENV;
 
-const RootLayout = ({ children }: RootLayoutProps) => (
+const RootLayout = async ({ children }: RootLayoutProps) => (
   <html lang="en">
     <head>
       <StructuredData type="website" />
@@ -52,15 +56,18 @@ const RootLayout = ({ children }: RootLayoutProps) => (
       <NextProvider>
         <MotionConfig reducedMotion="user">
           <QueryProvider>
-            <SkipToContent />
+            <SiteProvider site={await readSite(DEFAULT_LOCALE_CODE)}>
+              <SkipLink />
 
-            <MarketingHeader />
+              <MarketingHeader />
 
-            <Box component="main" id="main-content" sx={{ minHeight: "100dvh" }}>
-              {children}
-            </Box>
+              <Box component="main" id="main-content" sx={{ minHeight: "100dvh" }}>
+                {children}
+              </Box>
 
-            <Footer />
+              <Footer />
+            </SiteProvider>
+
             {isVercelDeployment && <Analytics />}
             {isVercelDeployment && <SpeedInsights />}
           </QueryProvider>

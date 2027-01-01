@@ -1,20 +1,32 @@
+"use client";
+
 import { Stack } from "@mui/material";
 
-import { MARKETING_NAVIGATION } from "@app/lib/config";
+import { PAGE_SLUG_PATH_MAP, PageSlug } from "@repo/contracts/cms/pages";
+
+import { MENU_PAGES } from "@app/lib/config";
+import { SiteText, useSite } from "@app/lib/site";
 
 import { NavLinkButton } from "./nav-link-button";
 
 export const Navigation = () => {
+  const { locale, words } = useSite().chrome.navigation;
+
   return (
     <Stack
       component="nav"
-      aria-label="Marketing"
+      aria-label={words.navigationLabel.text}
       direction={{ xs: "column", md: "row" }}
       spacing={0}
     >
-      {MARKETING_NAVIGATION.headerLinks.map(({ text, href }) => (
-        <NavLinkButton key={text} href={href} size="medium">
-          {text}
+      {MENU_PAGES.map((page) => (
+        <NavLinkButton
+          key={page}
+          href={PAGE_SLUG_PATH_MAP[page]}
+          exact={page === PageSlug.HOME}
+          size="medium"
+        >
+          <SiteText word={words[page]} within={locale} />
         </NavLinkButton>
       ))}
     </Stack>
