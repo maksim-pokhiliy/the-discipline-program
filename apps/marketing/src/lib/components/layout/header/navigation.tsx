@@ -9,7 +9,11 @@ import { SiteText, useSite } from "@app/lib/site";
 
 import { NavLinkButton } from "./nav-link-button";
 
-export const Navigation = () => {
+type NavigationProps = {
+  onNavigate?: () => void;
+};
+
+export const Navigation = ({ onNavigate }: NavigationProps) => {
   const { locale, words } = useSite().chrome.navigation;
 
   return (
@@ -25,6 +29,7 @@ export const Navigation = () => {
           href={PAGE_SLUG_PATH_MAP[page]}
           exact={page === PageSlug.HOME}
           size="medium"
+          {...(onNavigate && { onClick: onNavigate })}
         >
           <SiteText word={words[page]} within={locale} />
         </NavLinkButton>

@@ -57,7 +57,7 @@ export const Drawer = ({ onOpen }: DrawerProps) => {
         >
           <ChevronLeftIcon color="primary" />
         </IconButton>
-        <Navigation />
+        <Navigation onNavigate={closeDrawer} />
       </MuiDrawer>
     </>
   );
