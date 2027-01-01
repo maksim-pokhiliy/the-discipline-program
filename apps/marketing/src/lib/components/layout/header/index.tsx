@@ -15,6 +15,12 @@ import { Navigation } from "./navigation";
 
 const HEADER_SIDE_SX = { flex: "1 1 0" };
 
+const MENU_SX = {
+  ...FLOATING_SURFACE_SX,
+  display: { xs: "none", md: "block" },
+  overflow: "hidden",
+};
+
 export const MarketingHeader = () => {
   const isMobile = useMediaQuery((theme) => theme.breakpoints.down("md"));
   const { chrome, href, langAttribute } = useSite();
@@ -37,7 +43,7 @@ export const MarketingHeader = () => {
         </Stack>
 
         {!isMobile && (
-          <Box sx={{ ...FLOATING_SURFACE_SX, overflow: "hidden" }}>
+          <Box sx={MENU_SX}>
             <Navigation />
           </Box>
         )}
