@@ -15,7 +15,13 @@ export type SectionDefaults = {
   readonly [TKey in DefaultedSectionKey]: Readonly<z.infer<(typeof SECTION_SCHEMAS)[TKey]>>;
 };
 
-export const SECTION_DEFAULTS: SectionDefaults = {
+const freezeDefaults = (defaults: SectionDefaults): SectionDefaults => {
+  Object.values(defaults).forEach((words) => Object.freeze(words));
+
+  return Object.freeze(defaults);
+};
+
+export const SECTION_DEFAULTS: SectionDefaults = freezeDefaults({
   [PAGE_SECTIONS_MAP.home.seo]: {
     title: "The Discipline Program — Home",
     description:
@@ -94,4 +100,4 @@ export const SECTION_DEFAULTS: SectionDefaults = {
     retryLabel: "Try again",
     homeLabel: "Go home",
   },
-};
+});
