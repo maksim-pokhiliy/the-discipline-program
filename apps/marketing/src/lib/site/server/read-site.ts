@@ -7,6 +7,7 @@ import { logger } from "@repo/shared";
 import { resolveSiteChrome, type SiteData } from "@app/lib/site";
 
 import { readEnabledLanguages } from "./enabled-languages";
+import { withinReadLimit } from "./read-limit";
 
 const causesOf = (results: readonly PromiseSettledResult<unknown>[]): string[] =>
   results.flatMap((result) =>
@@ -17,7 +18,7 @@ const causesOf = (results: readonly PromiseSettledResult<unknown>[]): string[] =
 
 export const readSite = cache(async (locale: LocaleCode): Promise<SiteData> => {
   const results = await Promise.allSettled([
-    cmsPagesPublicApi.getSitePage(locale),
+    withinReadLimit(cmsPagesPublicApi.getSitePage(locale)),
     readEnabledLanguages(),
   ]);
   const [page, languages] = results;
