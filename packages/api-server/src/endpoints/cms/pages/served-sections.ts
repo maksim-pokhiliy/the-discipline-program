@@ -44,13 +44,12 @@ const extractSectionDataOrNull = <TKey extends SectionSchemaKey>(
 const localeChain = (locale: LocaleCode): LocaleCode[] =>
   locale === DEFAULT_LOCALE_CODE ? [DEFAULT_LOCALE_CODE] : [locale, DEFAULT_LOCALE_CODE];
 
-export const readServedSections = async (
-  pageSlug: PageSlug,
-  locale: LocaleCode,
-): Promise<SectionPicker> => {
+type SectionFilter = { pageSlug: PageSlug; section?: SectionSchemaKey };
+
+const readPicker = async (filter: SectionFilter, locale: LocaleCode): Promise<SectionPicker> => {
   const chain = localeChain(locale);
   const rows = await prisma.marketingPageSection.findMany({
-    where: { pageSlug, isActive: true, locale: { in: chain } },
+    where: { ...filter, isActive: true, locale: { in: chain } },
     select: { section: true, locale: true, data: true },
   });
   const rowsByLocale = chain.map((code) => ({
@@ -69,4 +68,19 @@ export const readServedSections = async (
 
     return { data: null, servedLocale: null };
   };
+};
+
+export const readServedSections = (
+  pageSlug: PageSlug,
+  locale: LocaleCode,
+): Promise<SectionPicker> => readPicker({ pageSlug }, locale);
+
+export const readServedSection = async <TKey extends SectionSchemaKey>(
+  pageSlug: PageSlug,
+  section: TKey,
+  locale: LocaleCode,
+): Promise<ServedSection<TKey>> => {
+  const pick = await readPicker({ pageSlug, section }, locale);
+
+  return pick(section);
 };

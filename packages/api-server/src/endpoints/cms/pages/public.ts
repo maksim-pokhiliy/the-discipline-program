@@ -19,7 +19,7 @@ import { cmsBlogPublicApi } from "../blog/public";
 import { assertPublicLocale } from "../locale/locale-access";
 import { readProgramOptions, readServedProducts } from "../product/served-products";
 
-import { readServedSections } from "./served-sections";
+import { readServedSection, readServedSections } from "./served-sections";
 
 const HOME_PAGE_PRODUCTS_LIMIT = 6;
 const HOME_PAGE_REVIEWS_LIMIT = 12;
@@ -253,9 +253,13 @@ export const cmsPagesPublicApi = {
   },
 
   getPageSeo: async (
-    _slug: PublicPageSlug,
-    _locale: LocaleCode = DEFAULT_LOCALE_CODE,
+    slug: PublicPageSlug,
+    locale: LocaleCode = DEFAULT_LOCALE_CODE,
   ): Promise<HomePageData["seo"]> => {
-    throw new Error("getPageSeo is not implemented");
+    await assertPublicLocale(locale);
+
+    const seo = await readServedSection(slug, PAGE_SECTIONS_MAP[slug].seo, locale);
+
+    return seo.data;
   },
 };
