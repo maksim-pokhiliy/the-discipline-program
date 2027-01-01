@@ -7,14 +7,11 @@ import { logger } from "@repo/shared";
 import { resolveSiteChrome, type SiteData } from "@app/lib/site";
 
 import { readEnabledLanguages } from "./enabled-languages";
+import { errorText } from "./error-text";
 import { withinReadLimit } from "./read-limit";
 
 const causesOf = (results: readonly PromiseSettledResult<unknown>[]): string[] =>
-  results.flatMap((result) =>
-    result.status === "rejected"
-      ? [result.reason instanceof Error ? result.reason.message : String(result.reason)]
-      : [],
-  );
+  results.flatMap((result) => (result.status === "rejected" ? [errorText(result.reason)] : []));
 
 export const readSite = cache(async (locale: LocaleCode): Promise<SiteData> => {
   const results = await Promise.allSettled([
