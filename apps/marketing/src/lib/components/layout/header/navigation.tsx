@@ -1,6 +1,6 @@
 "use client";
 
-import { Stack } from "@mui/material";
+import { Box } from "@mui/material";
 
 import { PAGE_SLUG_PATH_MAP, PageSlug } from "@repo/contracts/cms/pages";
 
@@ -17,11 +17,10 @@ export const Navigation = ({ onNavigate }: NavigationProps) => {
   const { locale, words } = useSite().chrome.navigation;
 
   return (
-    <Stack
+    <Box
       component="nav"
       aria-label={words.navigationLabel.text}
-      direction={{ xs: "column", md: "row" }}
-      spacing={0}
+      sx={{ display: "grid", gridAutoFlow: { xs: "row", md: "column" } }}
     >
       {MENU_PAGES.map((page) => (
         <NavLinkButton
@@ -34,6 +33,6 @@ export const Navigation = ({ onNavigate }: NavigationProps) => {
           <SiteText word={words[page]} within={locale} />
         </NavLinkButton>
       ))}
-    </Stack>
+    </Box>
   );
 };

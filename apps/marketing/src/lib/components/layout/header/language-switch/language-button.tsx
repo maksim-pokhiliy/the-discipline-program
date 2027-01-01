@@ -10,16 +10,16 @@ import { useSite } from "@app/lib/site";
 
 import {
   FLOATING_SURFACE_SX,
-  LANGUAGE_BUTTON_HEIGHT,
-  LANGUAGE_BUTTON_WIDTH,
-  LANGUAGE_NAME_MAX_WIDTH,
+  LANGUAGE_BUTTON_HEIGHT_SPACING,
+  LANGUAGE_BUTTON_WIDTH_SPACING,
+  LANGUAGE_NAME_MAX_WIDTH_SPACING,
   LANGUAGE_NAME_MIN_VIEWPORT_PX,
 } from "../header.constants";
 
 const buttonSx: SxProps<Theme> = (theme) => ({
   gap: 1,
-  minWidth: theme.spacing(LANGUAGE_BUTTON_WIDTH),
-  minHeight: theme.spacing(LANGUAGE_BUTTON_HEIGHT),
+  minWidth: theme.spacing(LANGUAGE_BUTTON_WIDTH_SPACING),
+  minHeight: theme.spacing(LANGUAGE_BUTTON_HEIGHT_SPACING),
   py: 2,
   pl: 1.75,
   pr: 1.25,
@@ -27,7 +27,7 @@ const buttonSx: SxProps<Theme> = (theme) => ({
 
 const nameSx: SxProps<Theme> = (theme) => ({
   display: "none",
-  maxWidth: theme.spacing(LANGUAGE_NAME_MAX_WIDTH),
+  maxWidth: theme.spacing(LANGUAGE_NAME_MAX_WIDTH_SPACING),
   overflow: "hidden",
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",

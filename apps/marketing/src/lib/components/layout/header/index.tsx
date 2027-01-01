@@ -9,9 +9,11 @@ import { Logo } from "@repo/ui";
 import { useSite } from "@app/lib/site";
 
 import { Drawer } from "./drawer";
-import { FLOATING_SURFACE_SX } from "./header.constants";
+import { FLOATING_SURFACE_SX, HEADER_GAP_SPACING } from "./header.constants";
 import { LanguageSwitch } from "./language-switch";
 import { Navigation } from "./navigation";
+
+const HEADER_SIDE_SX = { flex: "1 1 0" };
 
 export const MarketingHeader = () => {
   const isMobile = useMediaQuery((theme) => theme.breakpoints.down("md"));
@@ -29,24 +31,24 @@ export const MarketingHeader = () => {
         borderBottom: 0,
       }}
     >
-      <Toolbar sx={{ position: "relative" }}>
-        <Logo href={href("/")} />
+      <Toolbar sx={{ gap: HEADER_GAP_SPACING }}>
+        <Stack direction="row" sx={HEADER_SIDE_SX}>
+          <Logo href={href("/")} />
+        </Stack>
 
         {!isMobile && (
-          <Box
-            sx={{
-              ...FLOATING_SURFACE_SX,
-              position: "absolute",
-              left: "50%",
-              transform: "translateX(-50%)",
-              overflow: "hidden",
-            }}
-          >
+          <Box sx={{ ...FLOATING_SURFACE_SX, overflow: "hidden" }}>
             <Navigation />
           </Box>
         )}
 
-        <Stack direction="row" alignItems="center" spacing={0.5} sx={{ ml: "auto" }}>
+        <Stack
+          direction="row"
+          alignItems="center"
+          justifyContent="flex-end"
+          spacing={0.5}
+          sx={HEADER_SIDE_SX}
+        >
           <LanguageSwitch
             compact={isMobile}
             open={isSwitchOpen}

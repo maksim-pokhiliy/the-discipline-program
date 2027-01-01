@@ -6,13 +6,19 @@ import { usePathname, useSearchParams } from "next/navigation";
 
 import { languageHref, useSite } from "@app/lib/site";
 
-import { LANGUAGE_LIST_MIN_WIDTH } from "../header.constants";
+import {
+  LANGUAGE_LIST_MIN_WIDTH_SPACING,
+  LANGUAGE_LIST_RESERVED_HEIGHT_SPACING,
+} from "../header.constants";
 
 const listSx: SxProps<Theme> = (theme) => ({
   position: "absolute",
   top: "100%",
   right: 0,
-  minWidth: theme.spacing(LANGUAGE_LIST_MIN_WIDTH),
+  minWidth: theme.spacing(LANGUAGE_LIST_MIN_WIDTH_SPACING),
+  maxHeight: `calc(100dvh - ${theme.spacing(LANGUAGE_LIST_RESERVED_HEIGHT_SPACING)})`,
+  overflowY: "auto",
+  overscrollBehavior: "contain",
   m: 0,
   mt: 1,
   p: 0.5,
