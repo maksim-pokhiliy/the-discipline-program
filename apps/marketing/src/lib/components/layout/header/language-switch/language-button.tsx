@@ -10,6 +10,7 @@ import { useSite } from "@app/lib/site";
 
 import {
   FLOATING_SURFACE_SX,
+  LANGUAGE_BUTTON_HEIGHT,
   LANGUAGE_BUTTON_WIDTH,
   LANGUAGE_NAME_MAX_WIDTH,
   LANGUAGE_NAME_MIN_VIEWPORT_PX,
@@ -18,6 +19,7 @@ import {
 const buttonSx: SxProps<Theme> = (theme) => ({
   gap: 1,
   minWidth: theme.spacing(LANGUAGE_BUTTON_WIDTH),
+  minHeight: theme.spacing(LANGUAGE_BUTTON_HEIGHT),
   py: 2,
   pl: 1.75,
   pr: 1.25,

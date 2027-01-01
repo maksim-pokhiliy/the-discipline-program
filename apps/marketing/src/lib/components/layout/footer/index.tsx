@@ -17,7 +17,7 @@ export const Footer = () => {
       <Divider />
 
       <Toolbar component="footer" lang={langAttribute(locale)} sx={{ height: "auto" }}>
-        <Stack sx={{ width: "100%", py: 4 }} spacing={4}>
+        <Stack sx={{ width: "100%", py: 4, textAlign: { xs: "center", md: "left" } }} spacing={4}>
           <Stack direction={{ md: "row" }} alignItems="center" rowGap={2} columnGap={2}>
             <Logo href={href("/")} />
 
