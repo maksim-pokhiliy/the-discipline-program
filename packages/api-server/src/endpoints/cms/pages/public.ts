@@ -8,6 +8,7 @@ import {
   type FaqPageData,
   type OfferPageData,
   type SitePageData,
+  type PublicPageSlug,
   PageSlug,
   PAGE_SECTIONS_MAP,
 } from "@repo/contracts/cms/pages";
@@ -249,5 +250,12 @@ export const cmsPagesPublicApi = {
         errors: errors.servedLocale,
       },
     };
+  },
+
+  getPageSeo: async (
+    _slug: PublicPageSlug,
+    _locale: LocaleCode = DEFAULT_LOCALE_CODE,
+  ): Promise<HomePageData["seo"]> => {
+    throw new Error("getPageSeo is not implemented");
   },
 };
