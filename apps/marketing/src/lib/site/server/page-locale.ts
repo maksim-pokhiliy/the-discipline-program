@@ -1,9 +1,28 @@
-import { type LocaleCode } from "@repo/contracts/cms/locale";
+import { notFound } from "next/navigation";
 
-export const resolvePageLocale = async (_segment: string): Promise<LocaleCode> => {
-  throw new Error("resolvePageLocale is not implemented");
+import { DEFAULT_LOCALE_CODE, type LocaleCode, localeCodeSchema } from "@repo/contracts/cms/locale";
+
+import { readEnabledLanguages } from "./enabled-languages";
+
+const enabledLocaleOf = async (segment: string): Promise<LocaleCode | null> => {
+  const parsed = localeCodeSchema.safeParse(segment);
+
+  if (!parsed.success || parsed.data === DEFAULT_LOCALE_CODE) {
+    return null;
+  }
+
+  const languages = await readEnabledLanguages();
+
+  return languages.some(({ code }) => code === parsed.data) ? parsed.data : null;
 };
 
-export const requirePageLocale = async (_segment: string): Promise<LocaleCode> => {
-  throw new Error("requirePageLocale is not implemented");
+export const resolvePageLocale = async (segment: string): Promise<LocaleCode> => {
+  try {
+    return (await enabledLocaleOf(segment)) ?? DEFAULT_LOCALE_CODE;
+  } catch {
+    return DEFAULT_LOCALE_CODE;
+  }
 };
+
+export const requirePageLocale = async (segment: string): Promise<LocaleCode> =>
+  (await enabledLocaleOf(segment)) ?? notFound();
