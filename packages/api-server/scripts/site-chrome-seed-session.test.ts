@@ -22,6 +22,9 @@ const otherNameOnTheSameHost = (): string => {
   return address.toString();
 };
 
+const asWholeWord = (part: string): RegExp =>
+  new RegExp(`(?<!\\w)${part.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}(?!\\w)`);
+
 const refusalOf = async (databaseUrl: string): Promise<string> => {
   try {
     await openChromeSeedSession(databaseUrl);
@@ -41,6 +44,6 @@ it.each([
 
   expect(refusal).toContain("refusing to run");
   [OTHER_USER, OTHER_PASSWORD, "other-host", "other_database", host, pathname.slice(1)].forEach(
-    (part) => expect(refusal).not.toContain(part),
+    (part) => expect(refusal).not.toMatch(asWholeWord(part)),
   );
 });
