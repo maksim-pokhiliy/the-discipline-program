@@ -1291,4 +1291,5 @@ The owner asked for the next step in the same session, on top of #512, with the 
 - **Two repairs of the first fix pass had side effects that the second review found** (a contact stored empty, a tall phone header until the scripts came). Both came from a fix that was right for its own case and was not tried on the neighbour: the other form, the other width.
 - **Found on the way.** On production every blog article is titled "Article Not Found". The 30 s limit on a database statement is applied in no app (SB-215). Both public forms lose an address typed as `Name <address>` (SB-221).
 - **Measured.** The scripts of the home page: 688,916 bytes (gzip) before the step, 697,572 after it. Requests to the public route per view of a page: one, as before.
+- **The first run on GitHub was red in one test file.** The test looked for the name of the database as a piece of text, and there it is called `test`. It looks for whole words now. The local databases are called `tdp_…`, so no run here could show it.
 - **Next:** his check, then the merge on his word.
