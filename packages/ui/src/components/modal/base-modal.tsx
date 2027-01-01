@@ -22,7 +22,7 @@ const MODAL_TITLE_GAP = 1;
 export type BaseModalProps = {
   open: boolean;
   onClose: () => void;
-  title: string;
+  title: ReactNode;
   subtitle?: ReactNode | undefined;
   maxWidth?: DialogProps["maxWidth"] | undefined;
   fullWidth?: boolean | undefined;
@@ -31,6 +31,8 @@ export type BaseModalProps = {
   disableBackdropClick?: boolean | undefined;
   disableEscapeKeyDown?: boolean | undefined;
   onTransitionExited?: (() => void) | undefined;
+  closeLabel?: string | undefined;
+  lang?: string | undefined;
 };
 
 export const BaseModal = ({

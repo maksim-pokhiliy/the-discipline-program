@@ -3,6 +3,7 @@ import { type z } from "zod";
 import {
   type productSchema,
   type adminProductSchema,
+  type servedProductSchema,
   type priceSchema,
   type createProductSchema,
   type updateProductSchema,
@@ -13,6 +14,8 @@ import {
 export type AdminProduct = z.infer<typeof adminProductSchema>;
 
 export type Product = z.infer<typeof productSchema>;
+
+export type ServedProduct = z.infer<typeof servedProductSchema>;
 
 export type Price = z.infer<typeof priceSchema>;
 

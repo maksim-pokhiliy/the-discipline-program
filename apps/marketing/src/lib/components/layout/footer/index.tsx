@@ -7,15 +7,7 @@ import { SEO_CONFIG } from "@app/lib/seo";
 
 import { FooterNavLink } from "./footer-nav-link";
 
-type FooterProps = {
-  tagline?: string;
-  subcopy?: string;
-};
-
-export const Footer = ({
-  tagline = SEO_CONFIG.tagline,
-  subcopy = SEO_CONFIG.subcopy,
-}: FooterProps) => {
+export const Footer = () => {
   return (
     <>
       <Divider />
@@ -32,7 +24,7 @@ export const Footer = ({
               <Logo />
 
               <Typography color="text.primary" variant="body2">
-                {tagline}
+                {SEO_CONFIG.tagline}
               </Typography>
             </Stack>
 
@@ -58,7 +50,7 @@ export const Footer = ({
             </Typography>
 
             <Typography color="text.secondary" variant="caption">
-              {subcopy}
+              {SEO_CONFIG.subcopy}
             </Typography>
           </Stack>
         </Stack>

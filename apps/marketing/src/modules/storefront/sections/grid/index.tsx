@@ -2,11 +2,13 @@
 
 import { Grid } from "@mui/material";
 
+import { DEFAULT_LOCALE_CODE } from "@repo/contracts/cms/locale";
 import { type StorefrontProgramsPageData } from "@repo/contracts/cms/pages";
 import { ContentSection } from "@repo/ui";
 
 import { LeadFormModal, ProductCard, ProductModal } from "@app/lib/components/ui";
 import { useProductModal } from "@app/lib/hooks";
+import { type ListingLabels } from "@app/lib/site";
 
 type StorefrontProgramsGridSectionProps = {
   grid: NonNullable<StorefrontProgramsPageData["grid"]>;
@@ -18,6 +20,12 @@ export const StorefrontProgramsGridSection = ({
   productsList,
 }: StorefrontProgramsGridSectionProps) => {
   const modal = useProductModal({ products: productsList, basePath: "/storefront" });
+  const labels: ListingLabels = {
+    freeLabel: { text: grid.freeLabel ?? "Free", locale: DEFAULT_LOCALE_CODE },
+    cardActionLabel: { text: "Learn More", locale: DEFAULT_LOCALE_CODE },
+    modalDismissLabel: { text: grid.modalDismissLabel ?? "Close", locale: DEFAULT_LOCALE_CODE },
+    modalActionLabel: { text: grid.modalActionLabel ?? "Get started", locale: DEFAULT_LOCALE_CODE },
+  };
 
   return (
     <ContentSection id="programs" title={grid.title} subtitle={grid.subtitle}>
@@ -26,7 +34,8 @@ export const StorefrontProgramsGridSection = ({
           <Grid key={product.id} size={{ xs: 12, sm: 6, md: 4 }}>
             <ProductCard
               product={product}
-              freeLabel={grid.freeLabel ?? "Free"}
+              labels={labels}
+              sectionLocale={DEFAULT_LOCALE_CODE}
               onAction={() => modal.open(product)}
               cardVariant="outlined"
             />
@@ -36,9 +45,8 @@ export const StorefrontProgramsGridSection = ({
 
       <ProductModal
         product={modal.selectedProduct}
-        freeLabel={grid.freeLabel ?? "Free"}
-        dismissLabel={grid.modalDismissLabel ?? "Close"}
-        actionLabel={grid.modalActionLabel ?? "Get started"}
+        labels={labels}
+        sectionLocale={DEFAULT_LOCALE_CODE}
         open={modal.isOpen}
         onClose={modal.close}
         onGetStarted={() => {
@@ -52,6 +60,7 @@ export const StorefrontProgramsGridSection = ({
 
       <LeadFormModal
         product={modal.leadProduct}
+        dismissLabel={labels.modalDismissLabel}
         open={modal.isLeadOpen}
         onClose={modal.closeLead}
       />

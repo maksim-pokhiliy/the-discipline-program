@@ -19,7 +19,9 @@ import { type TxClient } from "../../../db/tx";
 import { handlePrismaError } from "../../../utils";
 import { assertAdminLocale, ensureDefaultLocale } from "../locale/locale-access";
 import { countServedSectionsByPage } from "../locale/translation-progress";
+import { type DeleteImage } from "../product/photo-cleanup";
 
+import { type CmsPagesAdminApi } from "./admin.types";
 import { withEnglishRowIds } from "./list-row-identity";
 import {
   getPageSectionsOrder,
@@ -132,7 +134,9 @@ const composeFromEnglish = async (
   );
 };
 
-export const cmsPagesAdminApi = {
+export type { CmsPagesAdminApi } from "./admin.types";
+
+export const createCmsPagesAdminApi = (_deps: { deleteImage: DeleteImage }): CmsPagesAdminApi => ({
   getPages: async (locale: LocaleCode = DEFAULT_LOCALE_CODE): Promise<AdminPageListItem[]> => {
     const isDefaultLocale = locale === DEFAULT_LOCALE_CODE;
 
@@ -247,4 +251,4 @@ export const cmsPagesAdminApi = {
       return handleSectionWriteError(error);
     }
   },
-};
+});

@@ -8,6 +8,7 @@ type PageCTASectionProps = {
   subtitle?: string | undefined;
   buttonText?: string | undefined;
   buttonHref?: string | undefined;
+  lang?: string | undefined;
 };
 
 export const PageCTASection = ({

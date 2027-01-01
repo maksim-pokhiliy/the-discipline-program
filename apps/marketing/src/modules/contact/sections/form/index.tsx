@@ -17,6 +17,7 @@ import {
   type CreateContactSubmissionRequest,
   createContactSubmissionSchema,
 } from "@repo/contracts/cms/contact";
+import { type LocaleCode } from "@repo/contracts/cms/locale";
 import { type ContactPageData } from "@repo/contracts/cms/pages";
 import { ContentSection } from "@repo/ui";
 
@@ -25,6 +26,7 @@ import { useSubmitContact } from "@app/lib/hooks";
 type ContactFormSectionProps = {
   form: NonNullable<ContactPageData["form"]>;
   programOptions: ContactPageData["programOptions"];
+  servedLocale: LocaleCode;
 };
 
 export const ContactFormSection = ({

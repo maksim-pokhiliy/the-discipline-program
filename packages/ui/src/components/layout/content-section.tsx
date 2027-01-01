@@ -45,6 +45,7 @@ export type ContentSectionProps = {
   textAlign?: "left" | "center" | undefined;
   id?: string | undefined;
   animated?: boolean | undefined;
+  lang?: string | undefined;
   children?: ReactNode | undefined;
 };
 

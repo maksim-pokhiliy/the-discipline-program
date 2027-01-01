@@ -1,7 +1,10 @@
 import { Button, Stack, Typography } from "@mui/material";
 
 export type NotFoundPageContentProps = {
+  title?: string;
   homeLabel?: string;
+  homeHref?: string;
+  lang?: string | undefined;
 };
 
 export const NotFoundPageContent = ({ homeLabel = "Go home" }: NotFoundPageContentProps) => (

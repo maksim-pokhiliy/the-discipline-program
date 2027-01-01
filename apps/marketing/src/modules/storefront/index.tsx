@@ -1,3 +1,4 @@
+import { type LocaleCode } from "@repo/contracts/cms/locale";
 import { type StorefrontProgramsPageData } from "@repo/contracts/cms/pages";
 import { SuspenseWrapper } from "@repo/ui";
 
@@ -8,6 +9,7 @@ import { StorefrontProgramsGridSection } from "./sections";
 
 type StorefrontProgramsPageContentProps = {
   data: StorefrontProgramsPageData;
+  locale: LocaleCode;
 };
 
 export const StorefrontProgramsPageContent = ({ data }: StorefrontProgramsPageContentProps) => (

@@ -15,24 +15,26 @@ import {
   type CardProps,
 } from "@mui/material";
 
-import { type Product } from "@repo/contracts/cms/product";
+import { type LocaleCode } from "@repo/contracts/cms/locale";
+import { type ServedProduct } from "@repo/contracts/cms/product";
 import { formatPeriod } from "@repo/contracts/common";
 import { DEFAULT_LOCALE, formatPrice } from "@repo/shared";
 
+import { type ListingLabels } from "@app/lib/site";
+
 type ProductCardProps = {
-  product: Product;
-  freeLabel: string;
+  product: ServedProduct;
+  labels: ListingLabels;
+  sectionLocale: LocaleCode;
   onAction: () => void;
-  actionLabel?: string | undefined;
   variant?: "default" | "featured" | undefined;
   cardVariant?: CardProps["variant"] | undefined;
 };
 
 export const ProductCard = ({
   product,
-  freeLabel,
+  labels,
   onAction,
-  actionLabel = "Learn More",
   variant = "default",
   cardVariant = "elevation",
 }: ProductCardProps) => {
@@ -58,7 +60,9 @@ export const ProductCard = ({
 
           <Stack direction="row" alignItems="baseline" spacing={0.5}>
             <Typography variant="h2" component="p">
-              {activePrice ? formatPrice(activePrice.amountCents, activePrice.currency) : freeLabel}
+              {activePrice
+                ? formatPrice(activePrice.amountCents, activePrice.currency)
+                : labels.freeLabel.text}
             </Typography>
 
             {activePrice && (
@@ -108,7 +112,7 @@ export const ProductCard = ({
                 fullWidth
                 onClick={onAction}
               >
-                {actionLabel}
+                {labels.cardActionLabel.text}
               </Button>
             </Stack>
           </Stack>

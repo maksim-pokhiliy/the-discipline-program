@@ -4,18 +4,18 @@ import { useEffect, useRef, useState, useCallback } from "react";
 
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { type Product } from "@repo/contracts/cms/product";
+import { type ServedProduct } from "@repo/contracts/cms/product";
 
 type UseProductModalOptions = {
-  products: Product[];
+  products: ServedProduct[];
   basePath: string;
 };
 
 export const useProductModal = ({ products, basePath }: UseProductModalOptions) => {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [leadProduct, setLeadProduct] = useState<Product | null>(null);
+  const [selectedProduct, setSelectedProduct] = useState<ServedProduct | null>(null);
+  const [leadProduct, setLeadProduct] = useState<ServedProduct | null>(null);
   const productsRef = useRef(products);
 
   productsRef.current = products;
@@ -35,7 +35,7 @@ export const useProductModal = ({ products, basePath }: UseProductModalOptions) 
   }, [searchParams]);
 
   const open = useCallback(
-    (product: Product) => {
+    (product: ServedProduct) => {
       setSelectedProduct(product);
       router.push(`${basePath}?program=${product.slug}`, { scroll: false });
     },
@@ -47,7 +47,7 @@ export const useProductModal = ({ products, basePath }: UseProductModalOptions) 
     router.push(basePath, { scroll: false });
   }, [router, basePath]);
 
-  const openLead = useCallback((product: Product) => {
+  const openLead = useCallback((product: ServedProduct) => {
     setLeadProduct(product);
   }, []);
 

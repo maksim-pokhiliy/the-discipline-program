@@ -1,3 +1,4 @@
+import { type LocaleCode } from "@repo/contracts/cms/locale";
 import { type HomePageData } from "@repo/contracts/cms/pages";
 import { SuspenseWrapper } from "@repo/ui";
 
@@ -8,6 +9,7 @@ import { HomeFeaturesSection, HomeStorefrontProgramsPreview, HomeReviewsSection 
 
 type HomePageContentProps = {
   data: HomePageData;
+  locale: LocaleCode;
 };
 
 export const HomePageContent = ({ data }: HomePageContentProps) => (

@@ -1,3 +1,4 @@
+import { type LocaleCode } from "@repo/contracts/cms/locale";
 import { type FaqPageData } from "@repo/contracts/cms/pages";
 
 import { StructuredData } from "@app/lib/components/seo";
@@ -7,6 +8,7 @@ import { FaqSection } from "./sections";
 
 type FaqPageContentProps = {
   data: FaqPageData;
+  locale: LocaleCode;
 };
 
 export const FaqPageContent = ({ data }: FaqPageContentProps) => (

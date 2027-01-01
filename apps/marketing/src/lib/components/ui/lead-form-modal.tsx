@@ -10,13 +10,15 @@ import {
   type CreateLeadSubmissionRequest,
   createLeadSubmissionSchema,
 } from "@repo/contracts/cms/contact";
-import { type Product } from "@repo/contracts/cms/product";
+import { type ServedProduct } from "@repo/contracts/cms/product";
 import { BaseModal } from "@repo/ui";
 
 import { useSubmitLead } from "@app/lib/hooks";
+import { type LocalizedText } from "@app/lib/site";
 
 type LeadFormModalProps = {
-  product: Product | null;
+  product: ServedProduct | null;
+  dismissLabel: LocalizedText;
   open: boolean;
   onClose: () => void;
 };

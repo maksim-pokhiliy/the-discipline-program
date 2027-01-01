@@ -3,16 +3,18 @@
 import CheckIcon from "@mui/icons-material/Check";
 import { Button, Grid, Stack, Typography } from "@mui/material";
 
-import { type Product } from "@repo/contracts/cms/product";
+import { type LocaleCode } from "@repo/contracts/cms/locale";
+import { type ServedProduct } from "@repo/contracts/cms/product";
 import { formatPeriod } from "@repo/contracts/common";
 import { DEFAULT_LOCALE, formatPrice } from "@repo/shared";
 import { BaseModal } from "@repo/ui";
 
+import { type ListingLabels } from "@app/lib/site";
+
 type ProductModalProps = {
-  product: Product | null;
-  freeLabel: string;
-  dismissLabel: string;
-  actionLabel: string;
+  product: ServedProduct | null;
+  labels: ListingLabels;
+  sectionLocale: LocaleCode;
   open: boolean;
   onClose: () => void;
   onGetStarted?: () => void;
@@ -20,9 +22,7 @@ type ProductModalProps = {
 
 export const ProductModal = ({
   product,
-  freeLabel,
-  dismissLabel,
-  actionLabel,
+  labels,
   open,
   onClose,
   onGetStarted,
@@ -34,7 +34,7 @@ export const ProductModal = ({
   const activePrice = product.prices.find((p) => p.isActive);
   const displayPrice = activePrice
     ? formatPrice(activePrice.amountCents, activePrice.currency)
-    : freeLabel;
+    : labels.freeLabel.text;
   const displayPeriod = activePrice ? formatPeriod(activePrice, DEFAULT_LOCALE) : null;
 
   return (
@@ -45,11 +45,11 @@ export const ProductModal = ({
       actions={
         <Stack direction="row" spacing={3} alignItems="center" sx={{ width: "100%" }}>
           <Button variant="text" size="large" fullWidth onClick={onClose}>
-            {dismissLabel}
+            {labels.modalDismissLabel.text}
           </Button>
 
           <Button variant="contained" size="large" fullWidth onClick={onGetStarted ?? onClose}>
-            {actionLabel}
+            {labels.modalActionLabel.text}
           </Button>
         </Stack>
       }

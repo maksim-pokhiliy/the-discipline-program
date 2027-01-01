@@ -5,7 +5,13 @@ import { Button, Stack, Typography } from "@mui/material";
 export type ErrorPageContentProps = {
   error: Error & { digest?: string };
   reset: () => void;
+  glyph?: string;
+  title?: string;
+  errorIdLabel?: string;
+  retryLabel?: string;
   homeLabel?: string;
+  homeHref?: string;
+  lang?: string | undefined;
 };
 
 export const ErrorPageContent = ({

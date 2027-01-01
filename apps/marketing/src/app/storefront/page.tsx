@@ -1,5 +1,7 @@
 import { type Metadata } from "next";
 
+import { DEFAULT_LOCALE_CODE } from "@repo/contracts/cms/locale";
+
 import { serverApi } from "@app/lib/api/server";
 import { PAGE_SEO, SEO_CONFIG } from "@app/lib/seo";
 import { StorefrontProgramsPageContent } from "@app/modules/storefront";
@@ -18,9 +20,9 @@ export const metadata: Metadata = {
 export const revalidate = 300;
 
 const StorefrontProgramsPage = async () => {
-  const data = await serverApi.pages.getStorefrontPrograms();
+  const data = await serverApi.pages.getStorefrontPrograms(DEFAULT_LOCALE_CODE);
 
-  return <StorefrontProgramsPageContent data={data} />;
+  return <StorefrontProgramsPageContent data={data} locale={DEFAULT_LOCALE_CODE} />;
 };
 
 export default StorefrontProgramsPage;

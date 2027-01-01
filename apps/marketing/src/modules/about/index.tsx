@@ -1,3 +1,4 @@
+import { type LocaleCode } from "@repo/contracts/cms/locale";
 import { type AboutPageData } from "@repo/contracts/cms/pages";
 
 import { FullscreenSection, PageCTASection } from "@app/lib/components/ui";
@@ -6,6 +7,7 @@ import { AboutCredentialsSection, AboutJourneySection, AboutPersonalSection } fr
 
 type AboutPageContentProps = {
   data: AboutPageData;
+  locale: LocaleCode;
 };
 
 export const AboutPageContent = ({ data }: AboutPageContentProps) => (

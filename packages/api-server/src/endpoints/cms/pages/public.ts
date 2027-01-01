@@ -102,6 +102,14 @@ export const cmsPagesPublicApi = {
       reviews: pick(map.reviews),
       contact: pick(map.contact),
       seo: pick(map.seo),
+      servedLocales: {
+        hero: null,
+        whyChoose: null,
+        storefront: null,
+        reviews: null,
+        contact: null,
+        seo: null,
+      },
       productsList: products,
       reviewsList: reviews.map(mapToReview),
     };
@@ -124,6 +132,12 @@ export const cmsPagesPublicApi = {
       grid: pick(map.grid),
       cta: pick(map.cta),
       seo: pick(map.seo),
+      servedLocales: {
+        hero: null,
+        grid: null,
+        cta: null,
+        seo: null,
+      },
       productsList: products,
     };
   },
@@ -141,6 +155,14 @@ export const cmsPagesPublicApi = {
       personal: pick(map.personal),
       cta: pick(map.cta),
       seo: pick(map.seo),
+      servedLocales: {
+        hero: null,
+        journey: null,
+        credentials: null,
+        personal: null,
+        cta: null,
+        seo: null,
+      },
     };
   },
 
@@ -156,6 +178,11 @@ export const cmsPagesPublicApi = {
       hero: pick(PAGE_SECTIONS_MAP.blog.hero),
       grid: pick(PAGE_SECTIONS_MAP.blog.grid),
       seo: pick(PAGE_SECTIONS_MAP.blog.seo),
+      servedLocales: {
+        hero: null,
+        grid: null,
+        seo: null,
+      },
       featuredPost: publicPosts.find((p) => p.isFeatured) || publicPosts[0],
       posts: publicPosts,
       categories: [...new Set(publicPosts.map((p) => p.category))],
@@ -176,6 +203,11 @@ export const cmsPagesPublicApi = {
       hero: pick(map.hero),
       form: pick(map.form),
       seo: pick(map.seo),
+      servedLocales: {
+        hero: null,
+        form: null,
+        seo: null,
+      },
       programOptions: products,
     };
   },
@@ -191,6 +223,12 @@ export const cmsPagesPublicApi = {
       content: pick(map.content),
       cta: pick(map.cta),
       seo: pick(map.seo),
+      servedLocales: {
+        hero: null,
+        content: null,
+        cta: null,
+        seo: null,
+      },
     };
   },
 
@@ -205,6 +243,12 @@ export const cmsPagesPublicApi = {
       requisites: pick(map.requisites),
       terms: pick(map.terms),
       seo: pick(map.seo),
+      servedLocales: {
+        hero: null,
+        requisites: null,
+        terms: null,
+        seo: null,
+      },
     };
   },
 
@@ -219,6 +263,12 @@ export const cmsPagesPublicApi = {
       footer: pick(map.footer),
       leadForm: pick(map.leadForm),
       errors: pick(map.errors),
+      servedLocales: {
+        navigation: null,
+        footer: null,
+        leadForm: null,
+        errors: null,
+      },
     };
   },
 };

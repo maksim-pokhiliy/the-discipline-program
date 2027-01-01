@@ -36,6 +36,7 @@ type FullscreenSectionProps = {
   backgroundImage?: string | undefined;
   priority?: boolean | undefined;
   sx?: SxProps<Theme> | undefined;
+  lang?: string | undefined;
 } & (
   | { children: ReactNode; title?: never; subtitle?: never; buttonText?: never; buttonHref?: never }
   | {
