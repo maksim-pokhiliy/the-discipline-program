@@ -20,7 +20,7 @@ export const generateMetadata = async ({ params }: BlogArticlePageProps): Promis
   try {
     const { post } = await getBlogArticle(slug);
 
-    const images = post.coverImage ? [post.coverImage] : [];
+    const images = [post.coverImage ?? SEO_CONFIG.defaultOgImage];
 
     return {
       title: `${post.title} | ${SEO_CONFIG.siteName}`,
@@ -30,9 +30,9 @@ export const generateMetadata = async ({ params }: BlogArticlePageProps): Promis
         type: "article",
         title: post.title,
         description: post.excerpt ?? undefined,
-        images: images,
+        images,
         url: `${SEO_CONFIG.siteUrl}/blog/${slug}`,
-        publishedTime: post.publishedAt.toISOString(),
+        publishedTime: new Date(post.publishedAt).toISOString(),
         authors: [post.authorName],
         section: BLOG_CATEGORY_LABELS[post.category],
         tags: post.tags,
@@ -41,7 +41,7 @@ export const generateMetadata = async ({ params }: BlogArticlePageProps): Promis
         card: "summary_large_image",
         title: post.title,
         description: post.excerpt ?? undefined,
-        images: images,
+        images,
       },
     };
   } catch {

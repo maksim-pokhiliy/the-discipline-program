@@ -1,9 +1,10 @@
 import { type LocaleCode } from "@repo/contracts/cms/locale";
-import { type StorefrontProgramsPageData } from "@repo/contracts/cms/pages";
+import { PageSlug, type StorefrontProgramsPageData } from "@repo/contracts/cms/pages";
 import { SuspenseWrapper } from "@repo/ui";
 
 import { StructuredData } from "@app/lib/components/seo";
 import { FullscreenSection, PageCTASection } from "@app/lib/components/ui";
+import { sitePageUrl } from "@app/lib/seo";
 
 import { StorefrontProgramsGridSection } from "./sections";
 
@@ -12,9 +13,15 @@ type StorefrontProgramsPageContentProps = {
   locale: LocaleCode;
 };
 
-export const StorefrontProgramsPageContent = ({ data }: StorefrontProgramsPageContentProps) => (
+export const StorefrontProgramsPageContent = ({
+  data,
+  locale,
+}: StorefrontProgramsPageContentProps) => (
   <>
-    <StructuredData type="storefront" data={{ products: data.productsList }} />
+    <StructuredData
+      type="storefront"
+      data={{ products: data.productsList, url: sitePageUrl(PageSlug.STOREFRONT, locale) }}
+    />
 
     {data.hero && (
       <FullscreenSection

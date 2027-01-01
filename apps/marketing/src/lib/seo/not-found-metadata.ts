@@ -1,5 +1,9 @@
 import { type Metadata } from "next";
 
-export const notFoundMetadata = (_title: string): Metadata => {
-  throw new Error("notFoundMetadata is not implemented");
-};
+import { SEO_CONFIG } from "./seo";
+
+export const notFoundMetadata = (title: string): Metadata => ({
+  title: `${title} — ${SEO_CONFIG.siteName}`,
+  openGraph: null,
+  robots: { index: false },
+});

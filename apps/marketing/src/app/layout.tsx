@@ -2,7 +2,6 @@ import { Box } from "@mui/material";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { MotionConfig } from "framer-motion";
-import { type Metadata } from "next";
 
 import { DEFAULT_LOCALE_CODE } from "@repo/contracts/cms/locale";
 import { NextProvider } from "@repo/mui";
@@ -11,31 +10,11 @@ import { QueryProvider } from "@repo/query";
 
 import { Footer, MarketingHeader, SkipLink } from "@app/lib/components/layout";
 import { StructuredData } from "@app/lib/components/seo";
-import { SEO_CONFIG } from "@app/lib/seo";
+import { rootMetadata } from "@app/lib/seo";
 import { SiteProvider } from "@app/lib/site";
 import { readSite } from "@app/lib/site/server";
 
-export const metadata: Metadata = {
-  title: SEO_CONFIG.defaultTitle,
-  description: SEO_CONFIG.defaultDescription,
-  keywords: SEO_CONFIG.defaultKeywords,
-  metadataBase: new URL(SEO_CONFIG.siteUrl),
-  openGraph: {
-    type: "website",
-    siteName: SEO_CONFIG.siteName,
-    title: SEO_CONFIG.defaultTitle,
-    description: SEO_CONFIG.defaultDescription,
-    images: [SEO_CONFIG.defaultOgImage],
-  },
-  twitter: {
-    card: "summary_large_image",
-    site: SEO_CONFIG.twitterHandle,
-  },
-  robots: {
-    index: true,
-    follow: true,
-  },
-};
+export const metadata = rootMetadata;
 
 type RootLayoutProps = Readonly<{
   children: React.ReactNode;
