@@ -1,1 +1,1 @@
-export { MARKETING_NAVIGATION } from "./navigation";
+export { MARKETING_NAVIGATION, MENU_PAGES, TRANSLATED_PAGES } from "./navigation";

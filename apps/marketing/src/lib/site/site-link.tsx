@@ -2,8 +2,14 @@
 
 import { type ComponentProps, type ReactNode } from "react";
 
-import type Link from "next/link";
+import Link from "next/link";
+
+import { useSite } from "./use-site";
 
 export type SiteLinkProps = Omit<ComponentProps<typeof Link>, "href"> & { href: string };
 
-export const SiteLink = (_props: SiteLinkProps): ReactNode => null;
+export const SiteLink = ({ href, ...props }: SiteLinkProps): ReactNode => {
+  const site = useSite();
+
+  return <Link {...props} href={site.href(href)} />;
+};

@@ -9,4 +9,5 @@ export type SiteTextProps = {
   within: LocaleCode;
 };
 
-export const SiteText = (_props: SiteTextProps): ReactNode => null;
+export const SiteText = ({ word, within }: SiteTextProps): ReactNode =>
+  word.locale === within ? word.text : <span lang={word.locale}>{word.text}</span>;

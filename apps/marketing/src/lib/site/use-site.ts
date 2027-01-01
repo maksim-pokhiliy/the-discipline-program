@@ -1,15 +1,17 @@
 "use client";
 
-import { type LocaleCode } from "@repo/contracts/cms/locale";
+import { use } from "react";
 
-import { type SiteData } from "./site-provider";
+import { type Site, SiteContext } from "./site-context";
 
-export type Site = SiteData &
-  Readonly<{
-    href: (stored: string) => string;
-    langAttribute: (own: LocaleCode, enclosing?: LocaleCode) => LocaleCode | undefined;
-  }>;
+export type { Site } from "./site-context";
 
 export const useSite = (): Site => {
-  throw new Error("useSite is not implemented");
+  const site = use(SiteContext);
+
+  if (site === null) {
+    throw new Error("useSite must be used inside SiteProvider");
+  }
+
+  return site;
 };
