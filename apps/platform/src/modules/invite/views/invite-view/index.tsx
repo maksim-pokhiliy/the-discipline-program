@@ -1,79 +1,54 @@
 "use client";
 
-import { Container, Divider, Stack, Typography } from "@mui/material";
-import { alpha } from "@mui/material/styles";
+import { Stack } from "@mui/material";
 
 import { type InviteToken } from "@repo/contracts/iam/invite-token";
-import { Logo } from "@repo/ui";
+import { fillCounted, fillWords } from "@repo/shared";
+
+import { SignInFrame, type SignInFrameProps } from "@app/lib/components/sign-in-frame";
+import type { PageWords } from "@app/lib/words/words.types";
 
 import { SetPasswordForm } from "../../components";
 
-type InviteViewProps = {
+type InviteViewProps = Pick<SignInFrameProps, "language" | "languages"> & {
   token: string;
   invite: InviteToken;
+  words: Pick<PageWords, "frame" | "fields" | "newPassword" | "invite">;
 };
 
-const formatExpiry = (expiresAt: Date): string => {
-  const now = Date.now();
-  const diffMs = expiresAt.getTime() - now;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_HOURS = 24;
 
-  if (diffMs <= 0) {
-    return "soon";
+const restOfLifeOf = (expiresAt: Date, words: PageWords["invite"], tag: string): string => {
+  const restMs = expiresAt.getTime() - Date.now();
+
+  if (restMs <= 0) {
+    return words.expiresSoon;
   }
 
-  const hours = Math.ceil(diffMs / (60 * 60 * 1000));
+  const hours = Math.ceil(restMs / HOUR_MS);
 
-  if (hours < 24) {
-    return `in ${hours} hour${hours === 1 ? "" : "s"}`;
-  }
-
-  const days = Math.ceil(hours / 24);
-
-  return `in ${days} day${days === 1 ? "" : "s"}`;
+  return hours < DAY_HOURS
+    ? fillCounted(words.expiresInHours, hours, tag)
+    : fillCounted(words.expiresInDays, Math.ceil(hours / DAY_HOURS), tag);
 };
 
-export const InviteView = ({ token, invite }: InviteViewProps) => {
-  const greetingName = invite.recipientName ?? invite.email;
+export const InviteView = ({ token, invite, language, languages, words }: InviteViewProps) => {
+  const { title, titleWithoutName, line } = words.invite;
+  const { recipientName: name } = invite;
 
   return (
-    <Stack
-      justifyContent="center"
-      sx={{
-        minHeight: "100dvh",
-        background: (theme) =>
-          `radial-gradient(ellipse at 50% 20%, ${alpha(theme.palette.primary.main, 0.08)}, transparent 70%)`,
-      }}
+    <SignInFrame
+      language={language}
+      languages={languages}
+      words={words.frame}
+      title={name === null ? titleWithoutName : fillWords(title, { name })}
+      line={line}
+      smallLine={restOfLifeOf(invite.expiresAt, words.invite, language.tag)}
     >
-      <Container maxWidth="sm">
-        <Stack spacing={5} alignItems="center">
-          <Stack spacing={3} alignItems="center">
-            <Logo priority />
-
-            <Typography variant="h2" component="h1" textAlign="center">
-              Welcome, {greetingName}
-            </Typography>
-
-            <Typography variant="h4" color="text.secondary" textAlign="center">
-              Set your password to activate your account.
-            </Typography>
-
-            <Divider
-              sx={{
-                width: (theme) => theme.spacing(8),
-                borderColor: "primary.main",
-              }}
-            />
-
-            <Typography variant="body2" color="text.secondary" textAlign="center">
-              This invite expires {formatExpiry(invite.expiresAt)}.
-            </Typography>
-          </Stack>
-
-          <Stack spacing={3} sx={{ width: "100%" }}>
-            <SetPasswordForm token={token} email={invite.email} />
-          </Stack>
-        </Stack>
-      </Container>
-    </Stack>
+      <Stack spacing={3} sx={{ width: "100%" }}>
+        <SetPasswordForm token={token} email={invite.email} words={words} language={language} />
+      </Stack>
+    </SignInFrame>
   );
 };

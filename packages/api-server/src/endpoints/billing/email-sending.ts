@@ -5,10 +5,13 @@ import {
   closedWording,
   endsSoonWording,
   lastDayWording,
+  letterLanguageOf,
   newcomerWording,
+  noPasswordWording,
   programClosedWording,
   renderEmail,
   renewedWording,
+  type SubscriptionNotice,
   subscriptionNoticeEmail,
   type SubscriptionWording,
 } from "@repo/email";
@@ -18,6 +21,7 @@ import { logger } from "@repo/shared";
 import { failureCodeOf, reportBillingProblem } from "./billing-report";
 import { type Reply, readReply } from "./email-reply";
 import { type SendBillingEmail } from "./email-sender-lazy";
+import { programsUrlOf } from "./order-addresses";
 import {
   claimEmail,
   giveUpEmail,
@@ -60,39 +64,51 @@ export type BillingEmailApi = {
 
 type Attempt = { count: "done" | "failed" | null; reply: Reply | null };
 
-const wordingOf = ({ kind, facts }: LetterContent): SubscriptionWording => {
+const wordingOf = ({ kind, facts }: LetterContent, language: string): SubscriptionWording => {
   switch (kind) {
     case "NEWCOMER":
-      return newcomerWording(facts);
+      return newcomerWording(facts, language);
     case "ACTIVE":
-      return activeWording(facts);
+      return activeWording(facts, language);
     case "RENEWED":
-      return renewedWording(facts);
+      return renewedWording(facts, language);
     case "CHARGE_FAILED":
-      return chargeFailedWording(facts);
+      return chargeFailedWording(facts, language);
     case "LAST_DAY":
-      return lastDayWording(facts);
+      return lastDayWording(facts, language);
     case "CLOSED":
-      return closedWording(facts);
+      return closedWording(facts, language);
     case "CANCELED":
-      return canceledWording(facts);
+      return canceledWording(facts, language);
     case "ENDS_SOON":
-      return endsSoonWording(facts);
+      return endsSoonWording(facts, language);
     case "PROGRAM_CLOSED":
-      return programClosedWording(facts);
+      return programClosedWording(facts, language);
+    case "NO_PASSWORD":
+      return noPasswordWording(facts, language);
   }
 };
 
+const addressesOf = (
+  content: LetterContent,
+  language: string,
+): Pick<SubscriptionNotice, "profileUrl" | "programsUrl" | "passwordLink"> => ({
+  profileUrl: athleteProfileUrl(language),
+  ...(content.kind === "NEWCOMER" ? { passwordLink: content.passwordLink } : {}),
+  ...(content.kind === "NO_PASSWORD" ? { programsUrl: programsUrlOf(language) } : {}),
+});
+
 const send = async (
   { sendEmail }: EmailSendingDeps,
-  { eventKey: idempotencyKey, subscription }: ClaimedEmail,
+  { eventKey: idempotencyKey, locale, subscription }: ClaimedEmail,
   content: LetterContent,
 ): Promise<Reply> => {
   const to = { email: subscription.user.email };
+  const language = letterLanguageOf(locale);
   const email = await renderEmail(subscriptionNoticeEmail, {
-    ...wordingOf(content),
-    profileUrl: athleteProfileUrl(),
-    ...(content.kind === "NEWCOMER" ? { passwordLink: content.passwordLink } : {}),
+    ...wordingOf(content, language),
+    ...addressesOf(content, language),
+    language,
   });
 
   try {

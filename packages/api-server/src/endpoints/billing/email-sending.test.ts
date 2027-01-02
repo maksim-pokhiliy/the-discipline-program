@@ -18,6 +18,7 @@ import {
 import { MS_PER_HOUR, MS_PER_SECOND, PURCHASE_NOW } from "../../test/purchase-stand";
 
 const PROFILE_URL = "http://localhost:3002/athlete/profile";
+const PROGRAMS_URL = "http://localhost:3001/storefront";
 const ALL_SENT = { failed: 0, stoppedBy: null };
 
 const ids = createBillingFixtureIds();
@@ -92,6 +93,14 @@ const WORDS: Record<BillingEmailKind, Words> = {
       "Your access lasts until 12 March 2027.",
     ],
   },
+  NO_PASSWORD: {
+    subject: (title) => `Not renewed: ${title}`,
+    lines: (title) => [
+      `Your subscription to ${title} did not renew, because your account had no password when the paid period ended. We did not take any money for a new period.`,
+      "Your access ended on 10 March 2027.",
+      "To come back, buy it again on the site.",
+    ],
+  },
 };
 
 const KINDS = Object.entries(WORDS) as [BillingEmailKind, Words][];
@@ -102,6 +111,7 @@ describe("an owed email", () => {
     const mail = createFakeEmail();
     const clock = createClock(PURCHASE_NOW);
     const { title } = owed.onSale.product;
+    const address = kind === "NO_PASSWORD" ? PROGRAMS_URL : PROFILE_URL;
 
     expect(await sendList(mail, clock)).toEqual({ ...ALL_SENT, done: 1 });
     expect(mail.sent).toMatchObject([
@@ -112,11 +122,11 @@ describe("an owed email", () => {
       },
     ]);
     expect(
-      ["Hi,", ...lines(title), PROFILE_URL].filter(
+      ["Hi,", ...lines(title), address].filter(
         (line) => mail.sent[0]?.email.text.includes(line) !== true,
       ),
     ).toEqual([]);
-    expect(mail.sent[0]?.email.html).toContain(PROFILE_URL);
+    expect(mail.sent[0]?.email.html).toContain(address);
     expect(await readEmail(owed)).toMatchObject({
       outcome: "SENT",
       settledAt: PURCHASE_NOW,

@@ -7,6 +7,7 @@ import {
   createInvitingCoach,
   createLink,
   createOrderStand,
+  createOrderStandWithoutPassword,
   listLinksOf,
   newEmail,
   type OrderStand,
@@ -32,7 +33,7 @@ afterEach(async () => {
 type IssuedLink = { hoursAgo: number; isOfCoach?: boolean; isDead?: boolean };
 
 const startAfterLinks = async (issued: IssuedLink[]) => {
-  const stand = await createOrderStand(ids);
+  const stand = await createOrderStandWithoutPassword(ids);
   const { buyer, clock } = stand;
   const coach = await createInvitingCoach(ids);
 

@@ -3,43 +3,34 @@
 import { useEffect, useState } from "react";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import Visibility from "@mui/icons-material/Visibility";
-import VisibilityOff from "@mui/icons-material/VisibilityOff";
-import { Button, IconButton, InputAdornment, Stack, TextField } from "@mui/material";
+import { Button, Stack, TextField } from "@mui/material";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { z } from "zod";
 
 import { signIn } from "@repo/auth/client";
-import { AUTH_CONSTANTS } from "@repo/contracts/iam/auth";
 import {
   type ConsumeInviteResponse,
   consumeInviteResponseSchema,
 } from "@repo/contracts/iam/invite-token";
-import { detectBrowserTimezone } from "@repo/shared";
+import { detectBrowserTimezone, fillWords } from "@repo/shared";
 
-const setPasswordFormSchema = z
-  .object({
-    password: z
-      .string()
-      .min(AUTH_CONSTANTS.MIN_PASSWORD_LENGTH)
-      .max(AUTH_CONSTANTS.MAX_PASSWORD_LENGTH),
-    confirmPassword: z.string(),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    path: ["confirmPassword"],
-    message: "Passwords do not match",
-  });
-
-type SetPasswordFormData = z.infer<typeof setPasswordFormSchema>;
+import {
+  type NewPasswordData,
+  NewPasswordFields,
+  newPasswordSchema,
+} from "@app/lib/components/new-password-fields";
+import { postWithTimeout } from "@app/lib/post-with-timeout";
+import type { PageLanguage, PageWords } from "@app/lib/words/words.types";
 
 type SetPasswordFormProps = {
   token: string;
   email: string;
+  words: Pick<PageWords, "fields" | "newPassword" | "invite">;
+  language: PageLanguage;
 };
 
-const CONSUME_TIMEOUT_MS = 10_000;
+const GONE = 410;
 
 const parseConsumeResponse = async (response: Response): Promise<ConsumeInviteResponse> => {
   const payload: unknown = await response.json();
@@ -47,171 +38,103 @@ const parseConsumeResponse = async (response: Response): Promise<ConsumeInviteRe
   return consumeInviteResponseSchema.parse(payload);
 };
 
-export const SetPasswordForm = ({ token, email }: SetPasswordFormProps) => {
-  const router = useRouter();
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [timezone, setTimezone] = useState<string | null>(null);
-
-  useEffect(() => {
-    setTimezone(detectBrowserTimezone());
-  }, []);
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<SetPasswordFormData>({
-    resolver: zodResolver(setPasswordFormSchema),
-    defaultValues: {
-      password: "",
-      confirmPassword: "",
-    },
+const consumeInvite = (
+  token: string,
+  password: string,
+  timezone: string | null,
+): Promise<Response> =>
+  postWithTimeout(`/api/invite/${token}/consume`, {
+    password,
+    ...(timezone !== null && { timezone }),
   });
 
-  const onSubmit = async (data: SetPasswordFormData) => {
+const useSetPassword = ({ token, email, words, language }: SetPasswordFormProps) => {
+  const router = useRouter();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { invite, newPassword } = words;
+
+  const setPassword = async (password: string, timezone: string | null) => {
     setIsSubmitting(true);
 
     try {
-      const requestBody: { password: string; timezone?: string } = {
-        password: data.password,
-      };
+      const response = await consumeInvite(token, password, timezone);
 
-      if (timezone !== null) {
-        requestBody.timezone = timezone;
-      }
-
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), CONSUME_TIMEOUT_MS);
-
-      let response: Response;
-
-      try {
-        response = await fetch(`/api/invite/${token}/consume`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(requestBody),
-          signal: controller.signal,
-        });
-      } finally {
-        clearTimeout(timeoutId);
-      }
-
-      if (response.status === 410) {
-        toast.error("This invite link is no longer valid");
+      if (response.status === GONE) {
+        toast.error(invite.gone);
         router.refresh();
 
         return;
       }
 
       if (!response.ok) {
-        toast.error("Could not complete your invite. Please try again.");
+        toast.error(invite.failed);
 
         return;
       }
 
-      const result = await parseConsumeResponse(response);
-      const redirectTo = result.redirectTo;
-
-      const signInResult = await signIn("credentials", {
-        email,
-        password: data.password,
-        redirect: false,
-      });
+      const { redirectTo } = await parseConsumeResponse(response);
+      const signInResult = await signIn("credentials", { email, password, redirect: false });
 
       if (signInResult?.ok) {
-        toast.success("Welcome to The Discipline Program");
+        toast.success(<span lang={language.code}>{invite.welcome}</span>);
         router.replace(redirectTo);
         router.refresh();
 
         return;
       }
 
-      toast.success("Password set. Please sign in to continue.");
+      toast.success(<span lang={language.code}>{invite.passwordSet}</span>);
       router.replace(`/login?email=${encodeURIComponent(email)}`);
     } catch {
-      toast.error("An unexpected error occurred. Please try again.");
+      toast.error(newPassword.unexpected);
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const timezoneHelper = timezone
-    ? `Timezone: ${timezone} — you can change it later in settings`
-    : undefined;
+  return { isSubmitting, setPassword };
+};
+
+export const SetPasswordForm = ({ token, email, words, language }: SetPasswordFormProps) => {
+  const { fields, invite } = words;
+  const { isSubmitting, setPassword } = useSetPassword({ token, email, words, language });
+  const [timezone, setTimezone] = useState<string | null>(null);
+
+  useEffect(() => {
+    setTimezone(detectBrowserTimezone());
+  }, []);
+
+  const { register, handleSubmit, formState } = useForm<NewPasswordData>({
+    resolver: zodResolver(newPasswordSchema),
+    defaultValues: { password: "", confirmPassword: "" },
+  });
 
   return (
-    <Stack component="form" onSubmit={handleSubmit(onSubmit)} spacing={3}>
+    <Stack
+      component="form"
+      method="post"
+      onSubmit={handleSubmit(({ password }) => setPassword(password, timezone))}
+      spacing={3}
+    >
       <TextField
-        label="Email"
+        label={fields.email}
         value={email}
         fullWidth
         disabled
         type="email"
-        helperText={timezoneHelper}
+        helperText={timezone ? fillWords(invite.timezone, { timezone }) : undefined}
       />
 
-      <TextField
-        label="Password"
-        type={showPassword ? "text" : "password"}
-        fullWidth
-        autoComplete="new-password"
-        disabled={isSubmitting}
-        error={!!errors.password}
-        helperText={
-          errors.password?.message ?? `At least ${AUTH_CONSTANTS.MIN_PASSWORD_LENGTH} characters`
-        }
-        {...register("password")}
-        slotProps={{
-          input: {
-            endAdornment: (
-              <InputAdornment position="end">
-                <IconButton
-                  size="large"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  edge="end"
-                  disabled={isSubmitting}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? <VisibilityOff /> : <Visibility />}
-                </IconButton>
-              </InputAdornment>
-            ),
-          },
-        }}
-      />
-
-      <TextField
-        label="Confirm password"
-        type={showConfirmPassword ? "text" : "password"}
-        fullWidth
-        autoComplete="new-password"
-        disabled={isSubmitting}
-        error={!!errors.confirmPassword}
-        helperText={errors.confirmPassword?.message}
-        {...register("confirmPassword")}
-        slotProps={{
-          input: {
-            endAdornment: (
-              <InputAdornment position="end">
-                <IconButton
-                  size="large"
-                  onClick={() => setShowConfirmPassword((prev) => !prev)}
-                  edge="end"
-                  disabled={isSubmitting}
-                  aria-label={showConfirmPassword ? "Hide password" : "Show password"}
-                >
-                  {showConfirmPassword ? <VisibilityOff /> : <Visibility />}
-                </IconButton>
-              </InputAdornment>
-            ),
-          },
-        }}
+      <NewPasswordFields
+        register={register}
+        errors={formState.errors}
+        isDisabled={isSubmitting}
+        words={words}
+        tag={language.tag}
       />
 
       <Button type="submit" variant="contained" size="large" fullWidth disabled={isSubmitting}>
-        {isSubmitting ? "Setting password..." : "Set password and continue"}
+        {isSubmitting ? invite.submitting : invite.submit}
       </Button>
     </Stack>
   );

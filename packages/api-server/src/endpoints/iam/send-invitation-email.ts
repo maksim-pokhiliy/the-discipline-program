@@ -16,10 +16,13 @@ type SendInvitationEmailInput = {
   recipientName: string | null;
   plainToken: string;
   expiresInHours: number;
+  language?: string;
 };
 
 export const sendInvitationEmail = async (input: SendInvitationEmailInput): Promise<void> => {
-  const inviteUrl = `${baseEnv.NEXT_PUBLIC_PLATFORM_URL}/invite/${input.plainToken}`;
+  const { language } = input;
+  const query = language === undefined ? "" : `?lang=${encodeURIComponent(language)}`;
+  const inviteUrl = `${baseEnv.NEXT_PUBLIC_PLATFORM_URL}/invite/${input.plainToken}${query}`;
 
   await sendTransactionalEmail({
     template: invitationEmail,
@@ -27,6 +30,7 @@ export const sendInvitationEmail = async (input: SendInvitationEmailInput): Prom
       inviteUrl,
       recipientName: input.recipientName,
       expiresInHours: input.expiresInHours,
+      ...(language === undefined ? {} : { language }),
     },
     to: { email: input.recipientEmail },
     required: true,

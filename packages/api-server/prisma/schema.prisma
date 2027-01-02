@@ -20,6 +20,8 @@ model User {
   role                     Role                     @default(ATHLETE)
   tokenVersion             Int                      @default(0)
   timezone                 String                   @default("UTC")
+  locale                   String?
+  isNameFromPurchase       Boolean                  @default(false)
   createdAt                DateTime                 @default(now())
   updatedAt                DateTime                 @updatedAt
   deletedAt                DateTime?
@@ -470,6 +472,7 @@ model BillingEmail {
   subscriptionId String
   subscription   Subscription         @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
   facts          Json
+  locale         String?
   createdAt      DateTime
   lapsesAt       DateTime
   firstTriedAt   DateTime?
@@ -529,6 +532,7 @@ enum BillingEmailKind {
   CANCELED
   ENDS_SOON
   PROGRAM_CLOSED
+  NO_PASSWORD
 }
 
 enum BillingEmailOutcome {

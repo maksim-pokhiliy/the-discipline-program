@@ -1,12 +1,3 @@
-export const DEFAULT_LOCALE_CODE = "en";
+export { DEFAULT_LOCALE_CODE, LOCALE_CONSTANTS, RESERVED_LOCALE_CODES } from "../../../common";
 
 export const DEFAULT_LOCALE_NAME = "English";
-
-export const LOCALE_CONSTANTS = {
-  CODE_PATTERN: /^[a-z]{2,3}$/,
-  MIN_CODE_LENGTH: 2,
-  MAX_CODE_LENGTH: 3,
-  MAX_NAME_LENGTH: 50,
-} as const;
-
-export const RESERVED_LOCALE_CODES: readonly string[] = ["api", "faq"];

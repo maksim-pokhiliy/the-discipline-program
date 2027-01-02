@@ -1,5 +1,9 @@
 import { type CSSProperties } from "react";
 
+import { fillWords } from "@repo/shared";
+
+import { en, type LetterTexts } from "./words/en";
+
 const BRAND = "#E07B35";
 const BG = "#f6f9fc";
 const CONTAINER = "#ffffff";
@@ -20,8 +24,10 @@ const SPACE_XL = "32px";
 
 export const emailFontStack = FONT_STACK;
 
-export const greet = (recipientName?: string | null): string =>
-  recipientName ? `Hi ${recipientName},` : "Hi,";
+export const greet = (
+  recipientName?: string | null,
+  greeting: LetterTexts["greeting"] = en.texts.greeting,
+): string => (recipientName ? fillWords(greeting.named, { name: recipientName }) : greeting.plain);
 
 export const theme = {
   body: {

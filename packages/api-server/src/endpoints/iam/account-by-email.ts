@@ -49,7 +49,13 @@ export const createPendingAthleteInTx = async (
   { email, name }: { email: string; name: string },
 ): Promise<{ userId: string; isCreated: boolean }> => {
   const [created] = await tx.user.createManyAndReturn({
-    data: { email, name, role: Role.ATHLETE, timezone: PENDING_TIMEZONE },
+    data: {
+      email,
+      name,
+      isNameFromPurchase: true,
+      role: Role.ATHLETE,
+      timezone: PENDING_TIMEZONE,
+    },
     skipDuplicates: true,
     select: { id: true },
   });

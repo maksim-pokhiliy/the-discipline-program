@@ -1,6 +1,8 @@
 import { type UserRole } from "@repo/contracts/iam/auth";
 import { type User } from "@repo/contracts/iam/user";
+import { letterLanguageOf } from "@repo/email";
 
+import { prisma } from "../../db/client";
 import { type TxClient } from "../../db/tx";
 import { mapToUser, ROLE_TO_PRISMA_MAP } from "../../mappers/iam";
 
@@ -39,6 +41,10 @@ export const iamUserCreationApi = {
     actorId: string,
     recipient: { id: string; email: string; name: string | null },
   ): Promise<{ expiresAt: Date }> => {
+    const account = await prisma.user.findUnique({
+      where: { id: recipient.id },
+      select: { locale: true },
+    });
     const { plainToken, expiresAt } = await iamInviteTokenApi.issue({
       userId: recipient.id,
       createdByAdminId: actorId,
@@ -55,6 +61,7 @@ export const iamUserCreationApi = {
       recipientName: recipient.name,
       plainToken,
       expiresInHours,
+      language: letterLanguageOf(account?.locale),
     });
 
     return { expiresAt };

@@ -972,6 +972,9 @@ importers:
       '@react-email/render':
         specifier: 'catalog:'
         version: 2.0.7(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
+      '@repo/shared':
+        specifier: workspace:*
+        version: link:../shared
       resend:
         specifier: 'catalog:'
         version: 6.12.0(@react-email/render@2.0.7(react-dom@19.2.3(react@19.2.3))(react@19.2.3))

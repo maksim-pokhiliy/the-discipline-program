@@ -28,6 +28,8 @@ import {
 } from "./helpers";
 import { createTestEnrollment } from "./schedule-helpers";
 
+export const PASSWORD_HASH = "synthetic-password-hash";
+
 const TEST_AMOUNT_CENTS = 120_000;
 const TEST_SUBSCRIPTION_PERIOD_MS = FOUR_WEEKS * MS_PER_DAY;
 
@@ -150,7 +152,10 @@ export const createTestSubscribedEnrollment = async (
 };
 
 export const createTrackedBuyer = (ids: BillingFixtureIds): Promise<User> =>
-  trackFixture(ids.buyerIds, createTestUser());
+  trackFixture(ids.buyerIds, createTestUser({ password: PASSWORD_HASH }));
+
+export const createTrackedBuyerWithoutPassword = (ids: BillingFixtureIds): Promise<User> =>
+  trackFixture(ids.buyerIds, createTestUser({ password: null, isNameFromPurchase: true }));
 
 export const createTrackedProduct = (ids: BillingFixtureIds): Promise<Product> =>
   trackFixture(ids.productIds, createTestProduct());

@@ -2,6 +2,7 @@ import { type Prisma } from "@prisma/client";
 import { z } from "zod";
 
 import { alreadyPaidPlanSchema } from "@repo/contracts/billing/purchase";
+import { letterLanguageOf } from "@repo/email";
 import {
   AlreadyCoveredError,
   AlreadySubscribedError,
@@ -163,6 +164,21 @@ const tryToOpen = async (deps: CheckoutDeps, orderId: string, userId: string): P
       location:
         "location" in after ? after.location : await locationOfRefusal(order, error, deps.now()),
     };
+  }
+};
+
+export const readOrderLanguage = async (orderId: string): Promise<string | null> => {
+  try {
+    const order = await withMappedErrors(
+      prisma.purchaseOrder.findUnique({ where: { id: orderId }, select: { locale: true } }),
+      "Purchase order",
+    );
+
+    return order === null ? null : letterLanguageOf(order.locale);
+  } catch (error) {
+    logger.warn("billing.order.language_unread", { orderId, code: failureCodeOf(error) });
+
+    return null;
   }
 };
 

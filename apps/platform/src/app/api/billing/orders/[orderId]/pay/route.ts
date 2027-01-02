@@ -13,6 +13,7 @@ import { AUTH_ROUTES } from "@repo/auth";
 import { orderIdParamsSchema } from "@repo/contracts/billing/purchase";
 import { UserRole } from "@repo/contracts/iam/auth";
 
+import { LANGUAGE_PARAM } from "@app/lib/language-choice";
 import { afterAnswer } from "@app/lib/server/after-answer";
 import { withAuthenticated } from "@app/lib/server/auth";
 import { paymentsDownUrl } from "@app/lib/server/site-origin";
@@ -24,10 +25,14 @@ const UNAUTHORIZED = 401;
 
 const leadTo = (location: string | URL): Response => NextResponse.redirect(location, SEE_OTHER);
 
-const loginUrlOf = (request: Request, orderId: string): URL => {
+const loginUrlOf = (request: Request, orderId: string, language: string | null): URL => {
   const url = new URL(AUTH_ROUTES.LOGIN, request.url);
 
   url.searchParams.set("callbackUrl", `/athlete/checkout/${orderId}`);
+
+  if (language !== null) {
+    url.searchParams.set(LANGUAGE_PARAM, language);
+  }
 
   return url;
 };
@@ -54,7 +59,7 @@ const leadOnward: RouteHandler = async (request, context) => {
   if (answer.status === UNAUTHORIZED) {
     const { orderId } = orderIdParamsSchema.parse(await context.params);
 
-    return leadTo(loginUrlOf(request, orderId));
+    return leadTo(loginUrlOf(request, orderId, await billingOrderApi.readLanguage(orderId)));
   }
 
   return answer.status === SEE_OTHER ? answer : leadTo(paymentsDownUrl());

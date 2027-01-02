@@ -1,18 +1,8 @@
 import { z } from "zod";
 
-import { DEFAULT_LOCALE_CODE, LOCALE_CONSTANTS, RESERVED_LOCALE_CODES } from "./locale.constants";
+import { DEFAULT_LOCALE_CODE, LOCALE_CONSTANTS, localeCodeSchema } from "../../../common";
 
-const LOCALE_CODE_RULE_MESSAGE = "Use two or three lowercase letters";
-
-export const localeCodeSchema = z
-  .string()
-  .min(LOCALE_CONSTANTS.MIN_CODE_LENGTH, LOCALE_CODE_RULE_MESSAGE)
-  .max(LOCALE_CONSTANTS.MAX_CODE_LENGTH, LOCALE_CODE_RULE_MESSAGE)
-  .regex(LOCALE_CONSTANTS.CODE_PATTERN, LOCALE_CODE_RULE_MESSAGE)
-  .refine(
-    (code) => !RESERVED_LOCALE_CODES.includes(code),
-    (code) => ({ message: `The locale code "${code}" is reserved by a path of the site` }),
-  );
+export { localeCodeSchema };
 
 const localeNameSchema = z.string().trim().min(1).max(LOCALE_CONSTANTS.MAX_NAME_LENGTH);
 

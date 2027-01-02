@@ -6,31 +6,23 @@ import { Button } from "@mui/material";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+import { postWithTimeout } from "@app/lib/post-with-timeout";
+import type { PageWords } from "@app/lib/words/words.types";
+
 type SendLetterButtonProps = {
   token: string;
+  words: PageWords["letterAgain"];
   onSent: () => void;
   onGone: () => void;
 };
 
-const SEND_TIMEOUT_MS = 10_000;
 const GONE = 410;
 const TOO_MANY_REQUESTS = 429;
 
-const askForLetter = async (token: string): Promise<Response> => {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
+const askForLetter = (token: string): Promise<Response> =>
+  postWithTimeout(`/api/invite/${token}/letter`);
 
-  try {
-    return await fetch(`/api/invite/${token}/letter`, {
-      method: "POST",
-      signal: controller.signal,
-    });
-  } finally {
-    clearTimeout(timeoutId);
-  }
-};
-
-export const SendLetterButton = ({ token, onSent, onGone }: SendLetterButtonProps) => {
+export const SendLetterButton = ({ token, words, onSent, onGone }: SendLetterButtonProps) => {
   const router = useRouter();
   const [isSending, setIsSending] = useState(false);
 
@@ -43,18 +35,16 @@ export const SendLetterButton = ({ token, onSent, onGone }: SendLetterButtonProp
       if (ok) {
         onSent();
       } else if (status === GONE) {
-        toast.error("This link cannot bring a new letter.");
+        toast.error(words.gone);
         router.refresh();
         onGone();
       } else if (status === TOO_MANY_REQUESTS) {
-        toast.error(
-          "Three letters were sent in the last 24 hours. Use the newest one, or try again later.",
-        );
+        toast.error(words.tooMany);
       } else {
-        toast.error("Could not send the letter. Please try again.");
+        toast.error(words.failed);
       }
     } catch {
-      toast.error("Could not send the letter. Please try again.");
+      toast.error(words.failed);
     } finally {
       setIsSending(false);
     }
@@ -69,7 +59,7 @@ export const SendLetterButton = ({ token, onSent, onGone }: SendLetterButtonProp
       disabled={isSending}
       sx={{ maxWidth: (theme) => theme.spacing(48) }}
     >
-      {isSending ? "Sending..." : "Send a new letter"}
+      {isSending ? words.sending : words.send}
     </Button>
   );
 };

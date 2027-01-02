@@ -1,6 +1,7 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { en } from "@app/lib/words/en";
 import { render } from "@app/test/render";
 
 vi.mock("next/navigation", () => ({
@@ -10,6 +11,11 @@ vi.mock("next/navigation", () => ({
 import { LetterAgainView } from "./index";
 
 const TOKEN = "synthetic-token-of-a-dead-link-0123456789-a";
+const ENGLISH_PAGE = {
+  language: { code: "en", tag: en.tag },
+  languages: [],
+  words: en.words,
+};
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -24,7 +30,7 @@ afterEach(() => {
 
 describe("a dead link that can bring no letter any more", () => {
   it("shows the page of an invite that is no longer valid, without the button", async () => {
-    render(<LetterAgainView token={TOKEN} />);
+    render(<LetterAgainView token={TOKEN} {...ENGLISH_PAGE} />);
     fireEvent.click(screen.getByRole("button", { name: "Send a new letter" }));
 
     expect(

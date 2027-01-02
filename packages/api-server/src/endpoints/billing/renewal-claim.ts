@@ -11,7 +11,8 @@ import { MS_PER_DAY } from "../../utils/date-helpers";
 
 import { reportBillingProblem } from "./billing-report";
 import { moveEnrollmentsToLaterCover } from "./enrollment-cover";
-import { oweProgramClosed } from "./owed-email-events";
+import { oweNoPassword, oweProgramClosed } from "./owed-email-events";
+import { hasNoPassword } from "./password-link";
 import {
   type ClaimedPurchase,
   insertClaim,
@@ -41,7 +42,13 @@ const CHARGE_OF_RUN = { kind: "RENEWAL", autoRenew: true, startedBy: "RUN" } as 
 export const NEXT_CHARGE_MS = MS_PER_DAY;
 export const SOON_MS = 30 * 60_000;
 
-export type NotCharged = "NOT_DUE" | "CLOSED_FOR_GOOD" | "ATHLETE_DELETED" | "IN_THE_WAY" | "HELD";
+export type NotCharged =
+  | "NOT_DUE"
+  | "CLOSED_FOR_GOOD"
+  | "ATHLETE_DELETED"
+  | "IN_THE_WAY"
+  | "HELD"
+  | "NO_PASSWORD";
 
 export type RenewalClaim =
   | { kind: "claimed"; purchase: ClaimedPurchase; encryptedCard: string }
@@ -107,6 +114,16 @@ export const stopClosedProgram = async (
   const stopped = await stopRenewal(tx, subscription, now);
 
   await oweProgramClosed(tx, subscription, stopped, now);
+};
+
+const stopWithoutPassword = async (
+  tx: TxClient,
+  subscription: Subscription,
+  now: Date,
+): Promise<void> => {
+  const stopped = await stopRenewal(tx, subscription, now);
+
+  await oweNoPassword(tx, subscription, stopped, now);
 };
 
 const yieldTo = async (
@@ -229,11 +246,20 @@ const claimInTx = async (
 
   const inTheWay = await readPurchasesInTheWay(tx, userId, productId, plans, now);
 
-  return (
-    (await yieldTo(tx, subscription, inTheWay, now)) ??
-    (await waitForDoubt(tx, subscription, now)) ??
-    claimCharge(tx, subscription, product.title, now)
-  );
+  const waiting =
+    (await yieldTo(tx, subscription, inTheWay, now)) ?? (await waitForDoubt(tx, subscription, now));
+
+  if (waiting !== null) {
+    return waiting;
+  }
+
+  if (await hasNoPassword(tx, userId)) {
+    await stopWithoutPassword(tx, subscription, now);
+
+    return notCharged("NO_PASSWORD");
+  }
+
+  return claimCharge(tx, subscription, product.title, now);
 };
 
 export const claimRenewal = async (input: ClaimInput): Promise<RenewalClaim> => {
@@ -246,6 +272,10 @@ export const claimRenewal = async (input: ClaimInput): Promise<RenewalClaim> => 
 
   if (claim.kind === "not-charged" && claim.reason === "CLOSED_FOR_GOOD") {
     logger.info("billing.renewal.program_closed", { userId, productId });
+  }
+
+  if (claim.kind === "not-charged" && claim.reason === "NO_PASSWORD") {
+    logger.info("billing.renewal.no_password", { userId, productId });
   }
 
   if (hold !== null) {

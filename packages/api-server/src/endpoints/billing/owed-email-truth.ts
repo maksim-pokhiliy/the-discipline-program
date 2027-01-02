@@ -28,11 +28,13 @@ export type PasswordLink = NonNullable<SubscriptionNotice["passwordLink"]>;
 
 export type LetterLink =
   | { kind: "NONE" }
+  | { kind: "PASSWORD_MISSING" }
   | { kind: "DEAD" }
   | { kind: "LIVE"; passwordLink: PasswordLink };
 
 export type LetterContent =
-  | OwedContent
+  | Exclude<OwedContent, { kind: "ACTIVE" }>
+  | { kind: "ACTIVE"; facts: PaidNoticeFacts }
   | { kind: "NEWCOMER"; facts: NewcomerNoticeFacts; passwordLink: PasswordLink };
 
 type EmailVerdict =
@@ -91,6 +93,7 @@ const isStillTrue = (
         eventKey === eventKeyOf(subscription.id, { kind, periodEnd })
       );
     case "PROGRAM_CLOSED":
+    case "NO_PASSWORD":
       return (
         !autoRenew &&
         isEndStillAsTold(facts, state, now) &&
@@ -133,14 +136,25 @@ const contentNow = (
   email: ClaimedEmail,
   link: LetterLink,
   now: Date,
-): LetterContent =>
-  content.kind === "ACTIVE" && link.kind === "LIVE"
+): LetterContent => {
+  if (content.kind !== "ACTIVE") {
+    return content;
+  }
+
+  const { facts } = content;
+
+  if (link.kind === "PASSWORD_MISSING") {
+    return { kind: "ACTIVE", facts: { ...facts, isPasswordMissing: true } };
+  }
+
+  return link.kind === "LIVE"
     ? {
         kind: "NEWCOMER",
-        facts: newcomerFactsOf(content.facts, email, now),
+        facts: newcomerFactsOf(facts, email, now),
         passwordLink: link.passwordLink,
       }
     : content;
+};
 
 export const judgeEmail = (
   email: ClaimedEmail,

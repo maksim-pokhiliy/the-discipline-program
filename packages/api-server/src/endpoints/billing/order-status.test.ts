@@ -89,7 +89,7 @@ describe("the answer to the secret of an order that did not go through", () => {
     "gives what the dialog needs to be filled in again: %s",
     async (_name, data) => {
       const stand = await createOrderStand(ids);
-      const opened = await openOrder(stand, { autoRenew: true });
+      const opened = await openOrder(stand, { autoRenew: true, locale: "uk" });
 
       await changeOrder(opened.order.id, data);
 
@@ -103,7 +103,7 @@ describe("the answer to the secret of an order that did not go through", () => {
 
   it("is the same after a payment that was returned in full later", async () => {
     const stand = await createOrderStand(ids);
-    const paid = await buyAsStranger(stand);
+    const paid = await buyAsStranger(stand, { locale: "uk" });
 
     refundInvoice(paid.invoice, stand.clock.now());
     await tellOrder(stand, paid);
@@ -118,7 +118,7 @@ describe("the answer to the secret of an order that did not go through", () => {
   it("holds no name and no email once an account with a password has the address", async () => {
     const stand = await createOrderStand(ids);
     const email = newEmail();
-    const opened = await openOrder(stand, { email });
+    const opened = await openOrder(stand, { email, locale: "uk" });
 
     await changeOrder(opened.order.id, { stage: "CLOSED" });
     await createHolder(ids, { email });
@@ -134,7 +134,7 @@ describe("the answer to the secret of an order that did not go through", () => {
 describe("the answer to the secret of a paid order", () => {
   it("tells the program, the money, the end of the period and the address while there is no password", async () => {
     const stand = await createOrderStand(ids);
-    const { secret, email } = await buyAsStranger(stand);
+    const { secret, email } = await buyAsStranger(stand, { locale: "uk" });
 
     expect(await stand.orders.readStatus(secret)).toEqual({
       state: "RECEIVED",

@@ -6,6 +6,7 @@ import {
   closedFactsSchema,
   endsSoonFactsSchema,
   lastDayFactsSchema,
+  noPasswordFactsSchema,
   paidFactsSchema,
   programClosedFactsSchema,
 } from "../endpoints/billing/owed-email-facts";
@@ -32,6 +33,8 @@ const readFacts = ({ kind, facts }: BillingEmail) => {
       return endsSoonFactsSchema.parse(facts);
     case "PROGRAM_CLOSED":
       return programClosedFactsSchema.parse(facts);
+    case "NO_PASSWORD":
+      return noPasswordFactsSchema.parse(facts);
   }
 };
 

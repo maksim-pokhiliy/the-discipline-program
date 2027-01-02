@@ -14,7 +14,7 @@ import {
 } from "@app/test/athlete-route";
 import { PLATFORM, SITE, watchLogAndReports, whereItLeads } from "@app/test/order-routes";
 
-const { baseEnv, getSession, openForAthlete, sendSoon } = vi.hoisted(() => ({
+const { baseEnv, getSession, openForAthlete, readLanguage, sendSoon } = vi.hoisted(() => ({
   baseEnv: {
     NODE_ENV: "test",
     NEXT_PUBLIC_MARKETING_URL: "https://site.example.test",
@@ -23,6 +23,7 @@ const { baseEnv, getSession, openForAthlete, sendSoon } = vi.hoisted(() => ({
   },
   getSession: vi.fn<() => Promise<unknown>>(),
   openForAthlete: vi.fn<(orderId: string, userId: string) => Promise<{ location: string }>>(),
+  readLanguage: vi.fn<(orderId: string) => Promise<string | null>>(),
   sendSoon: vi.fn<() => Promise<unknown>>(),
 }));
 
@@ -35,7 +36,7 @@ vi.mock("@app/lib/server/auth", async () => {
   return { authOptions, ...createAuthWrappers(authOptions) };
 });
 vi.mock("@repo/api-server/billing", () => ({
-  billingOrderApi: { openForAthlete },
+  billingOrderApi: { openForAthlete, readLanguage },
   billingEmailApi: { sendSoon },
 }));
 
@@ -52,6 +53,7 @@ beforeEach(() => {
   installRateLimiter();
   getSession.mockReset().mockResolvedValue(ATHLETE_SESSION);
   openForAthlete.mockReset().mockResolvedValue({ location: PAGE_URL });
+  readLanguage.mockReset().mockResolvedValue("en");
   sendSoon.mockReset().mockResolvedValue(undefined);
 });
 
@@ -89,7 +91,10 @@ describe("GET /api/billing/orders/<id>/pay", () => {
 
     expectLed(response);
     expect([origin, pathname]).toEqual([PLATFORM, "/login"]);
-    expect([...searchParams]).toEqual([["callbackUrl", `/athlete/checkout/${ORDER_ID}`]]);
+    expect([...searchParams]).toEqual([
+      ["callbackUrl", `/athlete/checkout/${ORDER_ID}`],
+      ["lang", "en"],
+    ]);
     expect(openForAthlete).not.toHaveBeenCalled();
   });
 

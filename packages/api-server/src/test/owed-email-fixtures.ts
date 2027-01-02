@@ -137,6 +137,24 @@ export const OWED_FORMS: Record<BillingEmailKind, OwedForm> = {
     lapsesAt: THREE_DAYS_ON,
     toKey: keyOfPeriod("program-closed"),
   },
+  NO_PASSWORD: {
+    row: {
+      ...RENEWING_ROW,
+      autoRenew: false,
+      status: "EXPIRED",
+      currentPeriodStart: after(PURCHASE_NOW, -FOUR_WEEKS_MS),
+      currentPeriodEnd: PURCHASE_NOW,
+      endedAt: PURCHASE_NOW,
+    },
+    facts: {
+      accessEndsAt: PURCHASE_NOW,
+      isInGrace: false,
+      isAccessOver: true,
+      canBuyAgain: true,
+    },
+    lapsesAt: THREE_DAYS_ON,
+    toKey: keyOfPeriod("no-password"),
+  },
 };
 
 export const EMAIL_KINDS = Object.keys(OWED_FORMS) as BillingEmailKind[];

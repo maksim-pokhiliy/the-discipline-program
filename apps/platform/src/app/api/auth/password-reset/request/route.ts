@@ -18,7 +18,7 @@ const requestPasswordResetHandler = async (request: Request): Promise<Response> 
   const body = await parseJsonBody(request);
   const input = parseRequest(requestPasswordResetRequestSchema, body);
 
-  await iamPasswordResetApi.request(input.email);
+  await iamPasswordResetApi.request(input.email, input.language);
   const validated = parseResponse(requestPasswordResetResponseSchema, { success: true });
 
   return NextResponse.json(validated);

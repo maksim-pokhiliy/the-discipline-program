@@ -7,6 +7,7 @@ import {
   type UpdateUserRoleData,
   type User,
 } from "@repo/contracts/iam/user";
+import { letterLanguageOf } from "@repo/email";
 import { BadRequestError, ConflictError, ForbiddenError } from "@repo/errors";
 
 import { requireAdminStrict } from "../../authz/guards";
@@ -16,6 +17,7 @@ import { findOrThrow, handlePrismaError } from "../../utils";
 
 import { assertCoachesExist, syncAthleteAssignments } from "./assignment-sync";
 import { iamInviteTokenApi, lockAccountLinks } from "./invite-token";
+import { recipientNameOf } from "./recipient-name";
 import { resolveInviteEmailConfig, sendInvitationEmail } from "./send-invitation-email";
 import { iamUserCreationApi } from "./user-creation";
 import {
@@ -204,9 +206,10 @@ export const iamUserAdminApi = {
     await sendInvitationEmail({
       userId: user.id,
       recipientEmail: user.email,
-      recipientName: user.name,
+      recipientName: recipientNameOf(user),
       plainToken,
       expiresInHours,
+      language: letterLanguageOf(user.locale),
     });
 
     return { expiresAt };

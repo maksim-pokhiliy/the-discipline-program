@@ -17,6 +17,7 @@ import {
   type OrderStand,
   readAccount,
   readOrder,
+  setPassword,
 } from "../../test/order-fixtures";
 import { buyAsStranger, openOrder, payOrder, payPage, tellOrder } from "../../test/order-flows";
 import { listOwedEmails } from "../../test/owed-email-reads";
@@ -171,6 +172,7 @@ describe("the card of an auto-renewing order", () => {
     const [paid] = await listTransactions(account.id);
     const periodEnd = paid?.periodEnd ?? stand.clock.now();
 
+    await setPassword(account.id);
     payCharges(stand);
     stand.clock.set(after(periodEnd, -MS_PER_MINUTE));
     await runOf(stand);

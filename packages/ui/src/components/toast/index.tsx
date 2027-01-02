@@ -5,9 +5,10 @@ import { Toaster as Sonner, type ToasterProps } from "sonner";
 
 export type ToasterComponentProps = {
   position?: ToasterProps["position"];
+  regionLabel?: string;
 };
 
-export const Toaster = ({ position = "bottom-right" }: ToasterComponentProps) => {
+export const Toaster = ({ position = "bottom-right", regionLabel }: ToasterComponentProps) => {
   const theme = useTheme();
 
   const style = {
@@ -35,5 +36,12 @@ export const Toaster = ({ position = "bottom-right" }: ToasterComponentProps) =>
     "--info-text": theme.palette.info.contrastText,
   };
 
-  return <Sonner richColors position={position} style={style} />;
+  return (
+    <Sonner
+      richColors
+      position={position}
+      style={style}
+      {...(regionLabel !== undefined && { containerAriaLabel: regionLabel })}
+    />
+  );
 };

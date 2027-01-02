@@ -5,7 +5,7 @@ import { SubscriptionStatus } from "@repo/contracts/billing/subscription";
 import { type TxClient } from "../../db/tx";
 
 import { oweEmail } from "./owed-email";
-import { paidFactsOf } from "./owed-email-facts";
+import { paidFactsOf, type ProgramClosedFacts } from "./owed-email-facts";
 import { countDeclinedAttempts, MAX_OWN_ATTEMPTS } from "./own-charge-rules";
 import { canBuyAgain } from "./own-subscriptions";
 import { hasNoPassword, oweLetterWithLinkInTx } from "./password-link";
@@ -102,18 +102,42 @@ export const oweEndsSoon = async (
   await oweEmail(tx, subscription, { kind: "ENDS_SOON", periodEnd, facts }, now);
 };
 
+const accessAfterStopOf = (
+  { status, currentPeriodEnd, graceEndsAt }: SubscriptionState,
+  now: Date,
+): Pick<ProgramClosedFacts, "accessEndsAt" | "isInGrace" | "isAccessOver"> => {
+  const isInGrace = status === SubscriptionStatus.PAST_DUE;
+  const accessEndsAt = isInGrace ? (graceEndsAt ?? currentPeriodEnd) : currentPeriodEnd;
+
+  return { accessEndsAt, isInGrace, isAccessOver: accessEndsAt <= now };
+};
+
 export const oweProgramClosed = async (
   tx: TxClient,
   before: Subscription,
   after: SubscriptionState,
   now: Date,
 ): Promise<void> => {
-  const { status, currentPeriodEnd: periodEnd, graceEndsAt } = after;
-  const isInGrace = status === SubscriptionStatus.PAST_DUE;
-  const accessEndsAt = isInGrace ? (graceEndsAt ?? periodEnd) : periodEnd;
-  const facts = { accessEndsAt, isInGrace, isAccessOver: accessEndsAt <= now };
+  const { currentPeriodEnd: periodEnd } = after;
+  const facts = accessAfterStopOf(after, now);
 
   await oweEmail(tx, before, { kind: "PROGRAM_CLOSED", periodEnd, facts }, now);
+};
+
+export const oweNoPassword = async (
+  tx: TxClient,
+  before: Subscription,
+  after: SubscriptionState,
+  now: Date,
+): Promise<void> => {
+  const { id, userId } = before;
+  const { currentPeriodEnd: periodEnd } = after;
+  const facts = {
+    ...accessAfterStopOf(after, now),
+    canBuyAgain: await canBuyAgain(tx, userId, id, now),
+  };
+
+  await oweEmail(tx, before, { kind: "NO_PASSWORD", periodEnd, facts }, now);
 };
 
 export const oweCanceled = async (

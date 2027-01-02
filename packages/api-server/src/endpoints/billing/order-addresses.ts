@@ -1,4 +1,5 @@
 import { PAGE_SLUG_PATH_MAP, PageSlug } from "@repo/contracts/cms/pages";
+import { letterLanguageOf } from "@repo/email";
 import { baseEnv } from "@repo/env/base";
 
 import { kyivDateOf } from "./kyiv-calendar";
@@ -24,7 +25,8 @@ export const returnUrlOf = (secret: string): string => {
   return url.toString();
 };
 
-export const signInUrlOf = (orderId: string): string => platformUrl(`/athlete/checkout/${orderId}`);
+export const signInUrlOf = (orderId: string, locale: string): string =>
+  platformUrl(`/athlete/checkout/${orderId}`, letterLanguageOf(locale));
 
 export const athleteHomeUrl = (): string => platformUrl(ATHLETE_HOME_PATH);
 
@@ -35,6 +37,8 @@ const siteDialogUrl = (params: Record<string, string>): string => {
 
   return url.toString();
 };
+
+export const programsUrlOf = (language: string): string => siteDialogUrl({ lang: language });
 
 export const unknownLinkUrl = (): string =>
   siteDialogUrl({ purchase: "LINK_UNKNOWN" satisfies CheckoutRefusal });

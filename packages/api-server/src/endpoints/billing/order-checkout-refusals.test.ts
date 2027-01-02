@@ -50,7 +50,11 @@ const createHolderStand = async (overrides: Parameters<typeof startAsHolder>[2] 
   const holder = await createHolder(ids, { name: "Test Holder" });
   const stand = { ...base, buyer: holder };
 
-  return { stand, holder, started: await startAsHolder(stand, holder, overrides) };
+  return {
+    stand,
+    holder,
+    started: await startAsHolder(stand, holder, { locale: "uk", ...overrides }),
+  };
 };
 
 type HolderStand = Awaited<ReturnType<typeof createHolderStand>>;
