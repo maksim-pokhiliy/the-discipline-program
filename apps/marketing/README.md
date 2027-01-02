@@ -47,7 +47,7 @@ Modules: `home`, `blog`, `blog-article`, `contact`, `faq`, `about`, `storefront`
 
 ## Languages
 
-The address decides the language: `/about` is English, `/uk/about` is Ukrainian. The blog is English only. A language that is unknown is a 404, and so is a disabled one, except to the coach while he previews it ([below](#the-preview-of-a-disabled-language)). The decisions behind this are in [ADR 0048](../../docs/adr/0048-marketing-locale-routing-and-chrome.md).
+The address decides the language: `/about` is English, `/uk/about` is Ukrainian. The blog is English only. A language that is unknown is a 404, and so is a disabled one, except in a browser that previews it ([below](#the-preview-of-a-disabled-language)). The decisions behind this are in [ADR 0048](../../docs/adr/0048-marketing-locale-routing-and-chrome.md).
 
 ### In a client component
 
@@ -99,9 +99,9 @@ export const ReadyNote = () => {
 
 ### The preview of a disabled language
 
-The coach presses "Preview" in the admin and gets a signed cookie for one language, for 8 hours. While the cookie is valid, that language is served to his browser as if it were enabled, under a strip that says so and holds the exit. The decision is in [ADR 0049](../../docs/adr/0049-previewing-a-disabled-language.md). Two things have to respect it:
+The coach presses "Preview" in the admin and gets a signed cookie for one language, for 8 hours. While the cookie is valid, that browser is served the language as if it were enabled, under a strip that says so and holds the exit. The decision is in [ADR 0049](../../docs/adr/0049-previewing-a-disabled-language.md). Two things have to respect it:
 
-- **A new reader of CMS pages** takes its functions from `await readPagesApi(locale)` (`src/lib/site/server/pages-api.ts`), never from `cmsPagesPublicApi` or `cmsPagesPreviewApi` directly. The first would answer 404 in a preview; the second checks no cookie and would show the language to everybody. A list of languages comes from `readLanguageCatalog()` beside it.
+- **A new reader of CMS pages** takes its functions from `await readPagesApi(locale)` (`src/lib/site/server/pages-api.ts`), never from `cmsPagesPublicApi` or `cmsPagesPreviewApi` directly. The first would answer 404 in a preview; the second checks no cookie and would show the language to everybody. The list of languages is `languages` of `readSite(locale)`; `readLanguageCatalog()` is for the files of `src/lib/site/server/` only.
 - **Anything new that is fixed to the top of the window** has to stand under the strip, or the strip covers it. `PreviewFrame` (`src/lib/components/layout/preview/index.tsx`) holds the rules, and they exist only during a preview. An element inside the page (the header, the skip link) gets `top: auto`, which puts a fixed box at its place in the flow, right under the strip. A portal (the menu's drawer, the dialogs) gets the measured height of the strip as its `top`.
 
 ### Add a word to the chrome

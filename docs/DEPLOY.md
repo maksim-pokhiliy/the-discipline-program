@@ -67,7 +67,7 @@ Every env var is validated by `@repo/env` (Zod via `@t3-oss/env-nextjs`) when it
 | `DATABASE_URL`                  | Server | All apps        | PostgreSQL connection string (Neon; direct/non-pooler for migrations)                                                                                                                                                                                       |
 | `NEXTAUTH_SECRET`               | Server | Admin, Platform | JWT signing secret for NextAuth                                                                                                                                                                                                                             |
 | `NEXTAUTH_URL`                  | Server | Admin, Platform | Canonical URL of the app (e.g., `https://admin.example.com`)                                                                                                                                                                                                |
-| `NEXT_PUBLIC_APP_URL`           | Client | All apps        | Admin app public URL                                                                                                                                                                                                                                        |
+| `NEXT_PUBLIC_APP_URL`           | Client | All apps        | The app's own public URL. Every app needs it to start, only the site uses it: its server reads the content of a page from itself there, so on the site production needs `https://www.thedisciplineprogram.com`, which answers without a redirect            |
 | `NEXT_PUBLIC_MARKETING_URL`     | Client | All apps        | Marketing app public URL. The platform sends a buyer from the site back to it after the payment and takes orders only from its origin, so on the platform production needs `https://www.thedisciplineprogram.com`, the host that answers without a redirect |
 | `NEXT_PUBLIC_PLATFORM_URL`      | Client | All apps        | Platform app public URL; a Monobank invoice's return and webhook addresses are built from it, so production needs `https://platform.thedisciplineprogram.com` (the apex redirects to `www`, which is the marketing site)                                    |
 | `BLOB_READ_WRITE_TOKEN`         | Server | Admin, Platform | Vercel Blob read/write token for file uploads                                                                                                                                                                                                               |
@@ -77,30 +77,41 @@ Every env var is validated by `@repo/env` (Zod via `@t3-oss/env-nextjs`) when it
 
 ### The secret of the admin and the site
 
-`REVALIDATE_SECRET` is optional, on the admin project and on the marketing project, with the same value on both. Make it with `openssl rand -base64 32`; it has to be random, because what is signed with it lets its holder test guesses. Two things need it:
+`REVALIDATE_SECRET` is optional, on the admin project and on the marketing project. In production both have the same value. Two things need it:
 
 - **Preview** on the Languages page opens the site in a language that is still off ([ADR-0049](adr/0049-previewing-a-disabled-language.md)). Without the variable on the admin the link answers that the preview is not set up yet. Without it on the site, or with another value there, the site answers 403 and one sentence.
 - **Saving a page section** makes the admin tell the site to refresh that page. Without the variable on the admin it does not tell; without it on the site, or with another value there, the site answers 401 and the admin logs it. The save succeeds either way, and because every page of the site renders per request, visitors see the new text all the same.
 
-The order:
+**The value.** Make it with `openssl rand -base64 32`. It has to be random, because what is signed with it lets its holder test guesses. Store it without a space or a line break at its end: HTTP trims a header, so with such a value the preview works and the refresh never does.
 
-1. **Code first.** The code that takes the secret as a bearer token is merged. Nothing changes while the variable is unset.
-2. **Set the variable** on both projects for Production. The live deployments do not see it: a deployment keeps the variables it was made with, so older code, which puts the secret into an address, never gets this one.
-3. **The ordinary release** ("Releasing to production" below): admin, marketing, platform. Between the first two the new admin meets the old site: Preview shows the site's 404 and a section save logs a 401. Visitors notice neither.
+**Outside production** use another value or none. A ticket does not say which environment made it, so with the same value one that was made on a preview deployment opens the preview in production.
 
-A rollback of either app needs nothing: a deployment older than the variable does not have it, so the preview is off until the next release.
+**Two addresses have to answer without a redirect**, because a redirect to another host drops the cookie and the bearer token. In production both are `https://www.thedisciplineprogram.com`:
 
-A new value works only after both apps are deployed again. It ends every preview that is open; the coach presses Preview again.
+- `NEXT_PUBLIC_APP_URL` of the site. Otherwise a previewed page has its strip and its menu, and an error in place of its content.
+- `NEXT_PUBLIC_MARKETING_URL` of the admin. Otherwise a save logs a 401 although the two secrets are equal.
 
-To check the site, with the value in a shell variable so that it does not stand in the history:
+**Redeploy and rollback.** A deployment keeps the variables it was made with, so a rollback to one that is older than the preview is safe: nothing is built again, and while that code is live there is no preview. Redeploy is different: it builds the old commit again with the variables of that moment. Never redeploy a deployment that is older than the preview, because its code writes the secret into an address, and addresses are logged. If it happened, make a new value.
+
+**A new value** works only after both apps are deployed again. It ends every preview that is open; the coach presses Preview again.
+
+**To check the site**, give `curl` the value through a pipe, so that it stands neither in the history nor in the process list:
 
 ```bash
 read -rs REVALIDATE_SECRET
-curl -sS -H "Authorization: Bearer $REVALIDATE_SECRET" 'https://www.thedisciplineprogram.com/api/revalidate?path=/'
+printf 'Authorization: Bearer %s\n' "$REVALIDATE_SECRET" | curl -sS -H @- 'https://www.thedisciplineprogram.com/api/revalidate?path=/'
 unset REVALIDATE_SECRET
 ```
 
-`{"revalidated":true,"path":"/"}` means that the site has this value; a 401 that it has none or another.
+`{"revalidated":true,"path":"/"}` means that the site has this value. A 401 has three causes: the site has no value, it has another one, or the stored value ends with a space or a line break.
+
+#### Turning the preview on
+
+The order is code, variable, release:
+
+1. **Code.** Merge the code that takes the secret as a bearer token. Nothing changes while the variable is unset.
+2. **Variable.** Set it on both projects for Production. The live deployments do not see it. Press Redeploy on neither project between this step and the release.
+3. **Release**, in the ordinary order ("Releasing to production" below): admin, marketing, platform. Between the first two the new admin meets the old site: Preview shows the site's 404 and a section save logs a 401. Visitors notice neither.
 
 ### Billing variables
 
@@ -191,7 +202,14 @@ Vercel calls `GET /api/cron/billing` of the platform's production deployment at 
 
 - **The plan.** Vercel's documentation (read 2026-12-28) allows an hourly cron from the Pro plan on; on Hobby the deployment itself fails. Check the plan of the platform's team before the release.
 - **The first call.** After the next full hour open the project's Cron Jobs in the Vercel dashboard and "View Logs", or read `vercel logs requests` ("Releasing to production" below). A 200 comes with the line `billing.run.completed`; `isPaymentsAvailable` is `true` when the token and the key are both read. A 401 means that `CRON_SECRET` is missing in that deployment. A redirect means that the call never reached the route: Vercel does not follow it.
-- **By hand**, at any time and as often as you like: `curl -sS -H "Authorization: Bearer <CRON_SECRET>" https://platform.thedisciplineprogram.com/api/cron/billing`. With both variables set it charges the rows that are due, and it sends the emails that are owed.
+- **By hand**, at any time and as often as you like. With both variables set it charges the rows that are due, and it sends the emails that are owed. The value goes through a pipe, so that it stands neither in the history nor in the process list:
+
+  ```bash
+  read -rs CRON_SECRET
+  printf 'Authorization: Bearer %s\n' "$CRON_SECRET" | curl -sS -H @- https://platform.thedisciplineprogram.com/api/cron/billing
+  unset CRON_SECRET
+  ```
+
 - **When it stands still** nothing tells of it, so look at that log. A subscription that renews itself stays open and unpaid for as long as no run comes. The next run charges one period, never the missed ones; when it comes more than 48 hours late, that period starts at the payment.
 - **To stop it** without a deployment, use "Disable Cron Jobs" on the same page. Then nothing is charged, ended or reconciled until it is enabled again, and of the emails only the first try after an answer is left.
 - **No rollback of the platform's code after the first attempt to charge**, a declined or failed one too. The attempt writes a `Purchase` of kind `RENEWAL`, and the code before step 1.3a cannot read it: the starts and the webhook of those athletes fail. Fix forward. As long as `app_purchases` holds no row of that kind, a rollback is free. The code of step 1.3a reads what 1.3b writes: it takes an attempt of the athlete's own for a charge of the run, and owed emails wait.

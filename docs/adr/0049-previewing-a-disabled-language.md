@@ -7,7 +7,7 @@
 
 ## Context
 
-[ADR-0045](0045-cms-managed-localization.md) makes a language a row of the CMS catalog that starts disabled, and the site answers 404 for a disabled one. So the coach could write a whole translation in the admin and see it on the site only by making it public first. He needs to see the real site in that language, with its menu, its dialogs and its English gaps, while everybody else still gets the 404.
+[ADR-0045](0045-cms-managed-localization.md) makes a language a row of the CMS catalog that starts disabled, and the site answers 404 for a disabled one. So the coach could write a whole translation in the admin and see it on the site only by making it public first. What is missing is a look at the real site in that language, with its menu, its dialogs and its English gaps, while everybody else still gets the 404.
 
 The forces:
 
@@ -28,8 +28,8 @@ The forces:
 ## Consequences
 
 - **Positive:** the coach sees the site itself, not a copy of it, and can walk through it. An address copied from a log or a history opens nothing after a minute. What the public readers serve did not change, and neither did the number of queries behind a visitor's page.
-- **Negative:** a ticket can be used more than once within its minute, and whoever holds it or the pass can read that one unfinished translation. A pass cannot be taken back one at a time: a new secret ends every preview. The pass lives in one browser, so the coach presses "Preview" again in another. The secret has to be random, because a proof lets its holder test guesses without asking the server. The site answers every dead link with one sentence and does not say whether the minute is over or the secrets differ; its log says whether it has a secret at all. `global-error.tsx` has no strip.
-- **Neutral:** `REVALIDATE_SECRET` now does two things, and both projects need the same value (`docs/DEPLOY.md`, "The secret of the admin and the site"). It travels as a bearer token and never in an address. `proof=` is masked in the addresses Sentry gets, as `secret=` is. Anything fixed to the top of the site's window has to stand under the strip; the rules are in the site's README.
+- **Negative:** a ticket can be used more than once within its minute, and whoever holds it or the pass can read that one unfinished translation. A pass cannot be taken back one at a time: a new secret ends every preview. The pass lives in one browser, so the coach presses "Preview" again in another. One browser previews one language at a time: the preview of a second language ends that of the first, whose open tabs answer 404 at the next step. The secret has to be random, because a proof lets its holder test guesses without asking the server. The site answers every dead link with one sentence and does not say whether the minute is over or the secrets differ; its log says whether it has a secret at all. `global-error.tsx` has no strip.
+- **Neutral:** `REVALIDATE_SECRET` now does two things, and both projects need the same value (`docs/DEPLOY.md`, "The secret of the admin and the site"). It travels as a bearer token and never in an address. `proof=` is masked in the addresses Sentry gets, as `secret=` is. Anything fixed to the top of the site's window has to stand under the strip; the rules are in the site's README. The public page route, `/api/public/pages/[pageSlug]`, answers the same address differently with a pass and without one, so no shared cache may stand in front of it unless it leaves previewed answers out.
 
 ## Alternatives considered
 
