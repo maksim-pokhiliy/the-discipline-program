@@ -114,7 +114,7 @@ The designer's copy table (canvas 01, page `Purchase-spec`, 2027-01-02) as the s
 | `staleTitle`                | The link is no longer valid: title                                         | This page is no longer active                                                                                                                                              | Ця сторінка більше не діє                                                                                                                          |
 | `staleText`                 | The link is no longer valid: text                                          | It shows a payment only for a while after the purchase. If your payment went through, everything you need is in the email and in the app.                                  | Вона показує оплату лише деякий час після покупки. Якщо оплата пройшла, все потрібне є в листі та в застосунку.                                    |
 
-## Strings that exist already
+## The offer line (0.4g)
 
 | String                   | Where                                                                                                             | English                                | Ukrainian                              |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------- | -------------------------------------- |
