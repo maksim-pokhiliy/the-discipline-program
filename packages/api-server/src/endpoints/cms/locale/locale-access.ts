@@ -8,7 +8,7 @@ import {
 import { NotFoundError } from "@repo/errors";
 
 import { prisma } from "../../../db/client";
-import { findOrThrow, notImplemented } from "../../../utils";
+import { findOrThrow } from "../../../utils";
 
 export const LOCALE_ORDER: Prisma.MarketingLocaleOrderByWithRelationInput[] = [
   { sortOrder: "asc" },
@@ -22,10 +22,8 @@ export const ensureDefaultLocale = async (): Promise<void> => {
   });
 };
 
-export const assertAdminLocale = async (code: LocaleCode): Promise<void> => {
+export const assertExistingLocale = async (code: LocaleCode): Promise<void> => {
   if (code === DEFAULT_LOCALE_CODE) {
-    await ensureDefaultLocale();
-
     return;
   }
 
@@ -33,6 +31,16 @@ export const assertAdminLocale = async (code: LocaleCode): Promise<void> => {
     prisma.marketingLocale.findUnique({ where: { code }, select: { code: true } }),
     "Locale",
   );
+};
+
+export const assertAdminLocale = async (code: LocaleCode): Promise<void> => {
+  if (code === DEFAULT_LOCALE_CODE) {
+    await ensureDefaultLocale();
+
+    return;
+  }
+
+  await assertExistingLocale(code);
 };
 
 export const assertPublicLocale = async (code: LocaleCode): Promise<void> => {
@@ -49,6 +57,3 @@ export const assertPublicLocale = async (code: LocaleCode): Promise<void> => {
     throw new NotFoundError(`Locale ${code} not found`, { code });
   }
 };
-
-export const assertExistingLocale = async (_code: LocaleCode): Promise<void> =>
-  notImplemented("assertExistingLocale");

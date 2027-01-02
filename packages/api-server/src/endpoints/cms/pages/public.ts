@@ -15,9 +15,8 @@ import {
 
 import { prisma } from "../../../db/client";
 import { mapToReview } from "../../../mappers/cms";
-import { notImplemented } from "../../../utils";
 import { cmsBlogPublicApi } from "../blog/public";
-import { assertPublicLocale } from "../locale/locale-access";
+import { assertExistingLocale, assertPublicLocale } from "../locale/locale-access";
 import { readProgramOptions, readServedProducts } from "../product/served-products";
 
 import { readServedSection, readServedSections } from "./served-sections";
@@ -25,9 +24,9 @@ import { readServedSection, readServedSections } from "./served-sections";
 const HOME_PAGE_PRODUCTS_LIMIT = 6;
 const HOME_PAGE_REVIEWS_LIMIT = 12;
 
-export const cmsPagesPublicApi = {
+const createPagesApi = (admitLocale: (code: LocaleCode) => Promise<void>) => ({
   getHomePage: async (locale: LocaleCode = DEFAULT_LOCALE_CODE): Promise<HomePageData> => {
-    await assertPublicLocale(locale);
+    await admitLocale(locale);
 
     const [pick, products, activeReviews] = await Promise.all([
       readServedSections(PageSlug.HOME, locale),
@@ -69,7 +68,7 @@ export const cmsPagesPublicApi = {
   getStorefrontProgramsPage: async (
     locale: LocaleCode = DEFAULT_LOCALE_CODE,
   ): Promise<StorefrontProgramsPageData> => {
-    await assertPublicLocale(locale);
+    await admitLocale(locale);
 
     const [pick, products] = await Promise.all([
       readServedSections(PageSlug.STOREFRONT, locale),
@@ -98,7 +97,7 @@ export const cmsPagesPublicApi = {
   },
 
   getAboutPage: async (locale: LocaleCode = DEFAULT_LOCALE_CODE): Promise<AboutPageData> => {
-    await assertPublicLocale(locale);
+    await admitLocale(locale);
 
     const pick = await readServedSections(PageSlug.ABOUT, locale);
     const map = PAGE_SECTIONS_MAP.about;
@@ -128,7 +127,7 @@ export const cmsPagesPublicApi = {
   },
 
   getBlogPage: async (locale: LocaleCode = DEFAULT_LOCALE_CODE): Promise<BlogPageData> => {
-    await assertPublicLocale(locale);
+    await admitLocale(locale);
 
     const [pick, publicPosts] = await Promise.all([
       readServedSections(PageSlug.BLOG, locale),
@@ -156,7 +155,7 @@ export const cmsPagesPublicApi = {
   },
 
   getContactPage: async (locale: LocaleCode = DEFAULT_LOCALE_CODE): Promise<ContactPageData> => {
-    await assertPublicLocale(locale);
+    await admitLocale(locale);
 
     const [pick, products] = await Promise.all([
       readServedSections(PageSlug.CONTACT, locale),
@@ -182,7 +181,7 @@ export const cmsPagesPublicApi = {
   },
 
   getFaqPage: async (locale: LocaleCode = DEFAULT_LOCALE_CODE): Promise<FaqPageData> => {
-    await assertPublicLocale(locale);
+    await admitLocale(locale);
 
     const pick = await readServedSections(PageSlug.FAQ, locale);
     const map = PAGE_SECTIONS_MAP.faq;
@@ -206,7 +205,7 @@ export const cmsPagesPublicApi = {
   },
 
   getOfferPage: async (locale: LocaleCode = DEFAULT_LOCALE_CODE): Promise<OfferPageData> => {
-    await assertPublicLocale(locale);
+    await admitLocale(locale);
 
     const pick = await readServedSections(PageSlug.OFFER, locale);
     const map = PAGE_SECTIONS_MAP.offer;
@@ -230,7 +229,7 @@ export const cmsPagesPublicApi = {
   },
 
   getSitePage: async (locale: LocaleCode = DEFAULT_LOCALE_CODE): Promise<SitePageData> => {
-    await assertPublicLocale(locale);
+    await admitLocale(locale);
 
     const pick = await readServedSections(PageSlug.SITE, locale);
     const map = PAGE_SECTIONS_MAP.site;
@@ -257,23 +256,14 @@ export const cmsPagesPublicApi = {
     slug: PublicPageSlug,
     locale: LocaleCode = DEFAULT_LOCALE_CODE,
   ): Promise<HomePageData["seo"]> => {
-    await assertPublicLocale(locale);
+    await admitLocale(locale);
 
     const seo = await readServedSection(slug, PAGE_SECTIONS_MAP[slug].seo, locale);
 
     return seo.data;
   },
-};
+});
 
-export const cmsPagesPreviewApi: typeof cmsPagesPublicApi = {
-  getHomePage: async () => notImplemented("cmsPagesPreviewApi.getHomePage"),
-  getStorefrontProgramsPage: async () =>
-    notImplemented("cmsPagesPreviewApi.getStorefrontProgramsPage"),
-  getAboutPage: async () => notImplemented("cmsPagesPreviewApi.getAboutPage"),
-  getBlogPage: async () => notImplemented("cmsPagesPreviewApi.getBlogPage"),
-  getContactPage: async () => notImplemented("cmsPagesPreviewApi.getContactPage"),
-  getFaqPage: async () => notImplemented("cmsPagesPreviewApi.getFaqPage"),
-  getOfferPage: async () => notImplemented("cmsPagesPreviewApi.getOfferPage"),
-  getSitePage: async () => notImplemented("cmsPagesPreviewApi.getSitePage"),
-  getPageSeo: async () => notImplemented("cmsPagesPreviewApi.getPageSeo"),
-};
+export const cmsPagesPublicApi = createPagesApi(assertPublicLocale);
+
+export const cmsPagesPreviewApi: typeof cmsPagesPublicApi = createPagesApi(assertExistingLocale);
