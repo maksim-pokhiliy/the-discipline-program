@@ -1,4 +1,4 @@
-import { type Prisma, type Subscription } from "@prisma/client";
+import { type BillingEmailKind, type Prisma, type Subscription } from "@prisma/client";
 
 import { type Period, PeriodUnit } from "@repo/contracts/common";
 import { logger } from "@repo/shared";
@@ -12,7 +12,8 @@ import { MS_PER_DAY } from "../../utils/date-helpers";
 import { reportBillingProblem } from "./billing-report";
 import { addPeriodInKyiv } from "./kyiv-calendar";
 import { eventKeyOf } from "./owed-email";
-import { oweEndsSoon } from "./owed-email-events";
+import { oweEndsSoon, owePasswordReminder } from "./owed-email-events";
+import { canDeriveLinks, hasNoPassword, holdPasswordInTx, WITHOUT_PASSWORD } from "./password-link";
 import { lockAthletePurchases, START_LOCK_WAIT_MS } from "./purchase-claim";
 import { readPurchasesInTheWay } from "./purchase-in-the-way";
 import { stopClosedProgram } from "./renewal-claim";
@@ -21,6 +22,7 @@ import { isClosedForGood } from "./renewal-rules";
 import { lockSubscription } from "./subscription-now";
 
 const MAX_TOLD = 300;
+const NOTICE_FAILED = "billing.subscription.notice_failed";
 const NOTICE_PERIOD: Period = { periodCount: 3, periodUnit: PeriodUnit.DAY };
 
 const upcomingEndSelect = (now: Date) =>
@@ -34,15 +36,14 @@ const upcomingEndSelect = (now: Date) =>
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       select: { periodStart: true, periodEnd: true },
     },
-    emails: {
-      where: { kind: { in: ["ENDS_SOON", "PROGRAM_CLOSED"] } },
-      select: { eventKey: true },
-    },
+    emails: { select: { eventKey: true } },
   }) satisfies Prisma.SubscriptionSelect;
 
 type UpcomingEnd = Prisma.SubscriptionGetPayload<{
   select: ReturnType<typeof upcomingEndSelect>;
 }>;
+
+type NoticeOfEnd = Extract<BillingEmailKind, "ENDS_SOON" | "PROGRAM_CLOSED" | "PASSWORD_REMINDER">;
 
 type UpcomingList = {
   where: Prisma.SubscriptionWhereInput;
@@ -57,11 +58,15 @@ const readUpcomingEnds = (
 ): Promise<UpcomingEnd[]> =>
   client.subscription.findMany({
     where: {
-      ...where,
-      provider: "MONOBANK",
-      status: "ACTIVE",
-      user: { deletedAt: null },
-      currentPeriodEnd: { gt: now, lte: addPeriodInKyiv(now, NOTICE_PERIOD) },
+      AND: [
+        where,
+        {
+          provider: "MONOBANK",
+          status: "ACTIVE",
+          user: { deletedAt: null },
+          currentPeriodEnd: { gt: now, lte: addPeriodInKyiv(now, NOTICE_PERIOD) },
+        },
+      ],
     },
     orderBy: [{ currentPeriodEnd: "asc" }, { id: "asc" }],
     select: upcomingEndSelect(now),
@@ -83,18 +88,17 @@ const isNoticeDue = (end: UpcomingEnd, now: Date): boolean => {
   return !isShort || end.currentPeriodEnd.getTime() - now.getTime() <= MS_PER_DAY;
 };
 
-const isReminderDue = (end: UpcomingEnd): boolean => {
-  const { id, currentPeriodEnd: periodEnd, emails } = end;
-  const beyondMs = boughtBeyondNoticeMs(end);
-  const keys = [
-    eventKeyOf(id, { kind: "ENDS_SOON", periodEnd }),
-    eventKeyOf(id, { kind: "PROGRAM_CLOSED", periodEnd }),
-  ];
+const isReminderDue =
+  (silencedBy: NoticeOfEnd[]) =>
+  (end: UpcomingEnd): boolean => {
+    const { id, currentPeriodEnd: periodEnd, emails } = end;
+    const beyondMs = boughtBeyondNoticeMs(end);
+    const keys = silencedBy.map((kind) => eventKeyOf(id, { kind, periodEnd }));
 
-  return (
-    (beyondMs === null || beyondMs > 0) && !emails.some(({ eventKey }) => keys.includes(eventKey))
-  );
-};
+    return (
+      (beyondMs === null || beyondMs > 0) && !emails.some(({ eventKey }) => keys.includes(eventKey))
+    );
+  };
 
 const stopWhenClosed = async (
   tx: TxClient,
@@ -125,6 +129,40 @@ const remind = async (tx: TxClient, subscription: Subscription, now: Date): Prom
   return true;
 };
 
+const hasStandingReminder = async (tx: TxClient, userId: string, now: Date): Promise<boolean> =>
+  (await tx.billingEmail.findFirst({
+    where: {
+      kind: "PASSWORD_REMINDER",
+      subscription: { userId },
+      lapsesAt: { gt: now },
+      OR: [{ settledAt: null }, { outcome: "SENT" }],
+    },
+    select: { id: true },
+  })) !== null;
+
+const remindOfPassword = async (
+  tx: TxClient,
+  subscription: Subscription,
+  now: Date,
+): Promise<boolean> => {
+  const { userId } = subscription;
+  const { product, programs } = await readRenewed(tx, subscription);
+
+  if (isClosedForGood(product, programs) || (await hasStandingReminder(tx, userId, now))) {
+    return false;
+  }
+
+  await holdPasswordInTx(tx, userId);
+
+  if (!(await hasNoPassword(tx, userId))) {
+    return false;
+  }
+
+  await owePasswordReminder(tx, subscription, now);
+
+  return true;
+};
+
 const CLOSED_PROGRAMS: UpcomingList = {
   where: { autoRenew: true },
   isDue: isNoticeDue,
@@ -133,8 +171,14 @@ const CLOSED_PROGRAMS: UpcomingList = {
 
 const LAST_PERIODS: UpcomingList = {
   where: { autoRenew: false, canceledAt: null },
-  isDue: isReminderDue,
+  isDue: isReminderDue(["ENDS_SOON", "PROGRAM_CLOSED"]),
   write: remind,
+};
+
+const AWAITED_PASSWORDS: UpcomingList = {
+  where: { autoRenew: true, canceledAt: null, user: WITHOUT_PASSWORD },
+  isDue: isReminderDue(["PASSWORD_REMINDER"]),
+  write: remindOfPassword,
 };
 
 const readDue = async ({ where, isDue }: UpcomingList, now: Date): Promise<UpcomingEnd[]> =>
@@ -188,7 +232,7 @@ const countTold = async (
     try {
       told += (await tellOne(end)) ? 1 : 0;
     } catch (error) {
-      reportBillingProblem("billing.subscription.notice_failed", { subscriptionId: end.id }, error);
+      reportBillingProblem(NOTICE_FAILED, { subscriptionId: end.id }, error);
     }
   }
 
@@ -198,5 +242,23 @@ const countTold = async (
 export const tellClosedPrograms = async (now: Date): Promise<number> =>
   countTold(await readDue(CLOSED_PROGRAMS, now), (end) => tellIfClosed(end, now));
 
-export const remindOfEnds = async (now: Date): Promise<number> =>
+const remindOfLastPeriods = async (now: Date): Promise<number> =>
   countTold(await readDue(LAST_PERIODS, now), (end) => tell(end, LAST_PERIODS, now));
+
+const readAwaitedPasswords = async (now: Date): Promise<UpcomingEnd[]> => {
+  try {
+    return await readDue(AWAITED_PASSWORDS, now);
+  } catch (error) {
+    reportBillingProblem(NOTICE_FAILED, { kind: "PASSWORD_REMINDER" }, error);
+
+    return [];
+  }
+};
+
+const remindOfPasswords = async (now: Date): Promise<number> =>
+  canDeriveLinks()
+    ? countTold(await readAwaitedPasswords(now), (end) => tell(end, AWAITED_PASSWORDS, now))
+    : 0;
+
+export const remindOfEnds = async (now: Date): Promise<number> =>
+  (await remindOfLastPeriods(now)) + (await remindOfPasswords(now));
