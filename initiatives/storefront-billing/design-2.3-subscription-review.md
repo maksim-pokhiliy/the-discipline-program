@@ -46,3 +46,13 @@ When the hour of the bank's page is over, no new frame is needed: the card goes 
 ## What the build will find out for each line
 
 The server of today does not know everything your frames say. It will learn these with the build, and nothing of yours has to be dropped: the hour of our own second try or that there will be none, who gave the access, a payment that is going on (after a reload too), and the amount of the next charge.
+
+## The second version: accepted
+
+2 January 2027. The designer sent the document again with every correction in it, and says that each state was rendered at 390 px and on a desktop in both languages. The planner compared the two versions string by string: all six corrected strings, the three missing frames, the access that the coach gave, the waiting state of monobank's page and the locks stand as asked, and no other string has changed. The frames themselves were not opened again; the step that builds them reads them.
+
+**One call beyond the answers, accepted:** while the bank waits for a confirmation, "Open the bank's page again" is the filled button and "Pay with a new card" is outlined beside it. Confirming is the shortest way to keep the access, and the other way stays one press away.
+
+Accepted as well, from the render: on a desktop "Cancel subscription" drops to a row of its own when the three buttons do not fit, a waiting button has a 12 px label, and the dialog is 580 px wide.
+
+**For the build.** A departure from the theme's button size (12 px) goes through the theme or a shared prop, not through a style of this card alone.

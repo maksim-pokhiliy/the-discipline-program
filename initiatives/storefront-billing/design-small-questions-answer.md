@@ -6,7 +6,7 @@ Answers `design-small-questions.md`. The answer stands below as it came, one hea
 
 - **Line heights (SB-128): taken as answered**, in #558. Measured again on the committed Cyrillic file, at ratios 1, 1.25, 1.5 and 2 and four vertical positions, the fewest blank rows: `h1` 3, 4, 5, 6; `h2` 2, 3, 4, 5; `h3` 2, 2, 2, 4; `h4` 1, 2, 3, 4; `hero` 1, 2, 3, 4 at its smallest size of 40 px. The `noWrap` titles keep 1.3.
 - **The two questions left to us (SB-53), proposed to the owner on 2027-01-02:** the preview shows exactly what a visitor will see once the language is on. So the switcher lists the previewed language, and a part that is not translated shows in English, as the site does for every language.
-- **When:** asked of the owner the same day, with "now, while 2.2 waits for the designer" recommended. Nothing of the preview is built before his answer.
+- **When:** asked of the owner the same day, with "now, while 2.2 waits for the designer" recommended. He answered «Сейчас»; the step is 0.4f3.
 - **What 0.4f3 holds besides it** has no effect that anybody sees today: both layouts of the site are `force-dynamic`, so no page is stale after a save (SB-57, SB-106). The secret's handling (SB-69) goes with the preview, which needs the same secret.
 
 ## The answer
