@@ -13,6 +13,7 @@ import {
   type EndsSoonNoticeFacts,
   type ProgramClosedNoticeFacts,
   type NoPasswordNoticeFacts,
+  type PasswordReminderNoticeFacts,
   type NewcomerNoticeFacts,
 } from "./subscription-facts";
 import { type SubscriptionNotice } from "./subscription-notice";
@@ -238,6 +239,26 @@ export const endsSoonWording = (
     paragraphs: [
       paragraphOf(fillWords(lines.programEndsOn, { program, date }), lines.doesNotRenew),
       ...(canBuyAgain ? [lines.payNextPeriod] : []),
+    ],
+  };
+};
+
+export const passwordReminderWording = (
+  { productTitle: program, accessEndsAt }: PasswordReminderNoticeFacts,
+  language?: string,
+): SubscriptionWording => {
+  const set = letterSetOf(language);
+  const { lines, subjects } = set.texts;
+  const date = formatKyivDay(accessEndsAt, set);
+
+  return {
+    subject: fillWords(subjects.passwordReminder, { date, program }),
+    paragraphs: [
+      paragraphOf(
+        fillWords(lines.paidUntil, { program, moment: formatKyivMoment(accessEndsAt, set) }),
+        fillWords(lines.noPasswordNoRenewal, { date }),
+      ),
+      lines.setPassword,
     ],
   };
 };

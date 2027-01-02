@@ -8,6 +8,7 @@ import {
   letterLanguageOf,
   newcomerWording,
   noPasswordWording,
+  passwordReminderWording,
   programClosedWording,
   renderEmail,
   renewedWording,
@@ -86,6 +87,8 @@ const wordingOf = ({ kind, facts }: LetterContent, language: string): Subscripti
       return programClosedWording(facts, language);
     case "NO_PASSWORD":
       return noPasswordWording(facts, language);
+    case "PASSWORD_REMINDER":
+      return passwordReminderWording(facts, language);
   }
 };
 
@@ -94,7 +97,7 @@ const addressesOf = (
   language: string,
 ): Pick<SubscriptionNotice, "profileUrl" | "programsUrl" | "passwordLink"> => ({
   profileUrl: athleteProfileUrl(language),
-  ...(content.kind === "NEWCOMER" ? { passwordLink: content.passwordLink } : {}),
+  ...("passwordLink" in content ? { passwordLink: content.passwordLink } : {}),
   ...(content.kind === "NO_PASSWORD" ? { programsUrl: programsUrlOf(language) } : {}),
 });
 

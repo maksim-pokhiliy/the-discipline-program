@@ -15,6 +15,7 @@ import {
   type LastDayFacts,
   type NoPasswordFacts,
   type PaidFacts,
+  type PasswordReminderFacts,
   type ProgramClosedFacts,
 } from "./owed-email-facts";
 import { isBuyerDeleted } from "./subscription-now";
@@ -31,11 +32,17 @@ export type BillingEmailEvent =
   | { kind: "PROGRAM_CLOSED"; periodEnd: Date; facts: ProgramClosedFacts }
   | { kind: "NO_PASSWORD"; periodEnd: Date; facts: NoPasswordFacts };
 
-type WithoutFacts<Owed> = Owed extends BillingEmailEvent ? Omit<Owed, "facts"> : never;
+export type LinkedEmailEvent =
+  | { kind: "ACTIVE"; purchaseId: string; facts: PaidFacts }
+  | { kind: "PASSWORD_REMINDER"; periodEnd: Date; facts: PasswordReminderFacts };
+
+type WithoutFacts<Owed> = Owed extends BillingEmailEvent | LinkedEmailEvent
+  ? Omit<Owed, "facts">
+  : never;
 
 export const eventKeyOf = (
   subscriptionId: string,
-  event: WithoutFacts<BillingEmailEvent>,
+  event: WithoutFacts<BillingEmailEvent | LinkedEmailEvent>,
 ): string => {
   switch (event.kind) {
     case "ACTIVE":
@@ -56,6 +63,8 @@ export const eventKeyOf = (
       return `program-closed:${subscriptionId}:${event.periodEnd.toISOString()}`;
     case "NO_PASSWORD":
       return `no-password:${subscriptionId}:${event.periodEnd.toISOString()}`;
+    case "PASSWORD_REMINDER":
+      return `password-reminder:${subscriptionId}:${event.periodEnd.toISOString()}`;
   }
 };
 
@@ -124,7 +133,7 @@ const readLanguageAndTitle = async (
 };
 
 export type LetterToOwe = Pick<BillingEmail, "eventKey" | "kind" | "lapsesAt"> & {
-  facts: BillingEmailEvent["facts"];
+  facts: (BillingEmailEvent | LinkedEmailEvent)["facts"];
 };
 
 export const writeOwedEmail = async (

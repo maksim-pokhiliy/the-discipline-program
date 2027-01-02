@@ -14,6 +14,7 @@ import { PURCHASE_NOW } from "../../test/purchase-stand";
 
 const PROFILE = "http://localhost:3002/athlete/profile";
 const PROGRAMS = "http://localhost:3001/storefront";
+const INVITE = "http://localhost:3002/invite";
 const TITLE = "Назва програми";
 const HREF = /\bhref="([^"]*)"/g;
 const NAMES = /The Discipline Program|THE DISCIPLINE PROGRAM|https?:\/\/\S+/g;
@@ -99,6 +100,11 @@ const LETTERS: Record<BillingEmailKind, [subject: string, sentence: string, addr
     "Підписка на «Назва програми» не продовжилася, бо на кінець оплаченого періоду в акаунті не було пароля. За новий період ми нічого не списали.",
     PROGRAMS,
   ],
+  PASSWORD_REMINDER: [
+    "Встанови пароль до 12 березня 2027: Назва програми",
+    "Програму «Назва програми» оплачено до 12 березня 2027, 14:00 за Києвом. Якщо до 12 березня 2027 пароля не буде, підписка не продовжиться.",
+    INVITE,
+  ],
 };
 
 const KINDS = Object.entries(LETTERS) as [
@@ -115,7 +121,9 @@ describe("a letter fixed in Ukrainian", () => {
       expect(letter.subject).toBe(subject);
       expect(letter.text).toContain(sentence);
       expect(letter.html).toMatch(/<html[^>]* lang="uk"/);
-      expect(addressesIn(letter.html)).toEqual([`${address}?lang=uk`]);
+      expect(addressesIn(letter.html)).toEqual([
+        `${address === INVITE ? `${INVITE}/${linkIn(letter)}` : address}?lang=uk`,
+      ]);
       expect(latinWordsIn(letter.text)).toEqual([]);
       expect(`${letter.html}${letter.text}`).not.toContain(buyer.email);
     },

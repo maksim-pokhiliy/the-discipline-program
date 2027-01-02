@@ -13,17 +13,16 @@ import { type TxClient } from "../../db/tx";
 import { handlePrismaError, withMappedErrors } from "../../utils";
 import {
   endResetLinksInTx,
-  holdLiveLinksInTx,
   moveAddressInTx,
   readAddressOwner,
   withdrawLinksInTx,
 } from "../iam/account-by-email";
-import { iamInviteTokenApi, lockAccountLinks } from "../iam/invite-token";
+import { iamInviteTokenApi } from "../iam/invite-token";
 import { hashPlainToken } from "../iam/plain-token";
 
 import { type AnsweredOrder, isOfHolder, readFate, readOrderBySecret } from "./order-answers";
 import { lockOrder } from "./order-conversion";
-import { hasNoPassword, oweLetterAgainInTx } from "./password-link";
+import { hasNoPassword, holdPasswordInTx, oweLetterAgainInTx } from "./password-link";
 import { lockAthletePurchases, START_LOCK_WAIT_MS } from "./purchase-claim";
 import { findKeptPurchase, isReturnedInFull } from "./purchase-kept";
 
@@ -42,8 +41,7 @@ type Repair = {
 
 const holdAccount = async (tx: TxClient, userId: string): Promise<void> => {
   await lockAthletePurchases(tx, userId, START_LOCK_WAIT_MS);
-  await lockAccountLinks(tx, userId);
-  await holdLiveLinksInTx(tx, userId);
+  await holdPasswordInTx(tx, userId);
 };
 
 const withHeldAccount = <T>(userId: string, work: (tx: TxClient) => Promise<T>): Promise<T> =>

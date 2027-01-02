@@ -533,6 +533,7 @@ enum BillingEmailKind {
   ENDS_SOON
   PROGRAM_CLOSED
   NO_PASSWORD
+  PASSWORD_REMINDER
 }
 
 enum BillingEmailOutcome {

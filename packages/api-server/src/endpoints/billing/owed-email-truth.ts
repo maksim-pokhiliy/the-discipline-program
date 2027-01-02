@@ -4,6 +4,7 @@ import { SubscriptionStatus } from "@repo/contracts/billing/subscription";
 import {
   type NewcomerNoticeFacts,
   type PaidNoticeFacts,
+  type PasswordReminderNoticeFacts,
   type SubscriptionNotice,
 } from "@repo/email";
 
@@ -33,9 +34,14 @@ export type LetterLink =
   | { kind: "LIVE"; passwordLink: PasswordLink };
 
 export type LetterContent =
-  | Exclude<OwedContent, { kind: "ACTIVE" }>
+  | Exclude<OwedContent, { kind: "ACTIVE" | "PASSWORD_REMINDER" }>
   | { kind: "ACTIVE"; facts: PaidNoticeFacts }
-  | { kind: "NEWCOMER"; facts: NewcomerNoticeFacts; passwordLink: PasswordLink };
+  | { kind: "NEWCOMER"; facts: NewcomerNoticeFacts; passwordLink: PasswordLink }
+  | {
+      kind: "PASSWORD_REMINDER";
+      facts: PasswordReminderNoticeFacts;
+      passwordLink: PasswordLink;
+    };
 
 type EmailVerdict =
   | { kind: "SEND"; content: LetterContent }
@@ -99,6 +105,12 @@ const isStillTrue = (
         isEndStillAsTold(facts, state, now) &&
         eventKey === eventKeyOf(subscription.id, { kind, periodEnd })
       );
+    case "PASSWORD_REMINDER":
+      return (
+        status === SubscriptionStatus.ACTIVE &&
+        isRenewing &&
+        eventKey === eventKeyOf(subscription.id, { kind, periodEnd })
+      );
   }
 };
 
@@ -136,7 +148,11 @@ const contentNow = (
   email: ClaimedEmail,
   link: LetterLink,
   now: Date,
-): LetterContent => {
+): LetterContent | null => {
+  if (content.kind === "PASSWORD_REMINDER") {
+    return link.kind === "LIVE" ? { ...content, passwordLink: link.passwordLink } : null;
+  }
+
   if (content.kind !== "ACTIVE") {
     return content;
   }
@@ -173,6 +189,11 @@ export const judgeEmail = (
   }
 
   const content = contentNow(owed, email, link, now);
+
+  if (content === null) {
+    return { kind: "LAPSED" };
+  }
+
   const isPast = isPastItsMoment(content, email, now);
 
   if (!isStillTrue(content, email, now) || (isPast && firstTriedAt === null)) {

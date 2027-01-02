@@ -54,6 +54,7 @@ const ukTexts: LetterTexts = {
     endsSoon: "Доступ закінчується {date}: {program}",
     programClosed: "Підписка не продовжиться: {program}",
     noPassword: "Підписку не продовжено: {program}",
+    passwordReminder: "Встанови пароль до {date}: {program}",
   },
   lines: {
     paid: "Ми отримали оплату за «{program}»: {amount}.",
@@ -68,6 +69,7 @@ const ukTexts: LetterTexts = {
     nextCharge: "Наступне списання буде {date}.",
     noFurtherCharge: "Списань більше не буде.",
     setPassword: "В акаунті ще немає пароля. Натисни кнопку нижче, встанови його, і зможеш увійти.",
+    paidUntil: "Програму «{program}» оплачено до {moment}.",
     noPasswordNoRenewal: "Якщо до {date} пароля не буде, підписка не продовжиться.",
     charged: "Ми списали з картки {amount} за «{program}».",
     noCardForPayment: "Ми не змогли отримати оплату за «{program}», бо не маємо збереженої картки.",

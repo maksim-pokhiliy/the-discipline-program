@@ -51,6 +51,7 @@ export const enTexts = {
     endsSoon: "Ending on {date}: {program}",
     programClosed: "No more renewals: {program}",
     noPassword: "Not renewed: {program}",
+    passwordReminder: "Set your password by {date}: {program}",
   },
   lines: {
     paid: "We received your payment of {amount} for {program}.",
@@ -66,6 +67,7 @@ export const enTexts = {
     noFurtherCharge: "There will be no further charge.",
     setPassword:
       "Your account has no password yet. Set it with the button below, and you can sign in.",
+    paidUntil: "{program} is paid until {moment}.",
     noPasswordNoRenewal:
       "If your account still has no password on {date}, the subscription will not renew.",
     charged: "We charged {amount} to your card for {program}.",

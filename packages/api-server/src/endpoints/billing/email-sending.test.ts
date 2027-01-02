@@ -19,6 +19,7 @@ import { MS_PER_HOUR, MS_PER_SECOND, PURCHASE_NOW } from "../../test/purchase-st
 
 const PROFILE_URL = "http://localhost:3002/athlete/profile";
 const PROGRAMS_URL = "http://localhost:3001/storefront";
+const INVITE_URL = "http://localhost:3002/invite/";
 const ALL_SENT = { failed: 0, stoppedBy: null };
 
 const ids = createBillingFixtureIds();
@@ -101,6 +102,18 @@ const WORDS: Record<BillingEmailKind, Words> = {
       "To come back, buy it again on the site.",
     ],
   },
+  PASSWORD_REMINDER: {
+    subject: (title) => `Set your password by 12 March 2027: ${title}`,
+    lines: (title) => [
+      `${title} is paid until 12 March 2027, 14:00 Kyiv time. If your account still has no password on 12 March 2027, the subscription will not renew.`,
+      "Your account has no password yet. Set it with the button below, and you can sign in.",
+    ],
+  },
+};
+
+const ADDRESSES: Partial<Record<BillingEmailKind, string>> = {
+  NO_PASSWORD: PROGRAMS_URL,
+  PASSWORD_REMINDER: INVITE_URL,
 };
 
 const KINDS = Object.entries(WORDS) as [BillingEmailKind, Words][];
@@ -111,7 +124,7 @@ describe("an owed email", () => {
     const mail = createFakeEmail();
     const clock = createClock(PURCHASE_NOW);
     const { title } = owed.onSale.product;
-    const address = kind === "NO_PASSWORD" ? PROGRAMS_URL : PROFILE_URL;
+    const address = ADDRESSES[kind] ?? PROFILE_URL;
 
     expect(await sendList(mail, clock)).toEqual({ ...ALL_SENT, done: 1 });
     expect(mail.sent).toMatchObject([
