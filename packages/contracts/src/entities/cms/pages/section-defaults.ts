@@ -12,10 +12,16 @@ type SeoSectionKey = PageSectionsMap[Exclude<keyof PageSectionsMap, "site">]["se
 export type DefaultedSectionKey = SeoSectionKey | SiteSectionKey;
 
 export type SectionDefaults = {
-  [TKey in DefaultedSectionKey]: z.infer<(typeof SECTION_SCHEMAS)[TKey]>;
+  readonly [TKey in DefaultedSectionKey]: Readonly<z.infer<(typeof SECTION_SCHEMAS)[TKey]>>;
 };
 
-export const SECTION_DEFAULTS: SectionDefaults = {
+const freezeDefaults = (defaults: SectionDefaults): SectionDefaults => {
+  Object.values(defaults).forEach((words) => Object.freeze(words));
+
+  return Object.freeze(defaults);
+};
+
+export const SECTION_DEFAULTS: SectionDefaults = freezeDefaults({
   [PAGE_SECTIONS_MAP.home.seo]: {
     title: "The Discipline Program — Home",
     description:
@@ -63,11 +69,14 @@ export const SECTION_DEFAULTS: SectionDefaults = {
     openMenuLabel: "Open menu",
     closeMenuLabel: "Close menu",
     languageSwitchLabel: "Change language",
+    loadingLabel: "Loading…",
+    skipToContentLabel: "Skip to content",
   },
   [PAGE_SECTIONS_MAP.site.footer]: {
     tagline: "Your Discipline Dictates Your Success",
     subcopy: "Transform your fitness through discipline",
     rightsLabel: "All rights reserved.",
+    originLabel: "Created in Ukraine.",
   },
   [PAGE_SECTIONS_MAP.site.leadForm]: {
     title: "Get started",
@@ -91,4 +100,4 @@ export const SECTION_DEFAULTS: SectionDefaults = {
     retryLabel: "Try again",
     homeLabel: "Go home",
   },
-};
+});

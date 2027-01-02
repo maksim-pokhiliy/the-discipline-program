@@ -31,7 +31,7 @@ type SectionRowForState = {
 
 export type ReadableSectionData = { data: Prisma.InputJsonObject; isReadable: boolean };
 
-export const EMPTY_SECTION_DATA: Prisma.InputJsonObject = {};
+export const EMPTY_SECTION_DATA: Prisma.InputJsonObject = Object.freeze({});
 
 const DEFAULT_SECTION_DATA: ReadonlyMap<string, Prisma.InputJsonObject> = new Map(
   Object.entries(SECTION_DEFAULTS),

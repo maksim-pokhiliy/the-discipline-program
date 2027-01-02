@@ -45,6 +45,7 @@ export type ContentSectionProps = {
   textAlign?: "left" | "center" | undefined;
   id?: string | undefined;
   animated?: boolean | undefined;
+  lang?: string | undefined;
   children?: ReactNode | undefined;
 };
 
@@ -60,6 +61,7 @@ export const ContentSection = ({
   textAlign = "center",
   id = "",
   animated = true,
+  lang,
   children,
 }: ContentSectionProps) => {
   const MotionWrapper = animated ? MotionBox : Box;
@@ -81,6 +83,7 @@ export const ContentSection = ({
     <Box
       component="section"
       id={id || undefined}
+      lang={lang}
       aria-labelledby={sectionAriaLabelledBy}
       sx={(theme) => ({
         py: 8,

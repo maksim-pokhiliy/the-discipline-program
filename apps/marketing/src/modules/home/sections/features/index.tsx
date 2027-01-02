@@ -29,11 +29,17 @@ const FALLBACK_ICON: IconComponent = HelpOutlineIcon;
 
 type HomeFeaturesSectionProps = {
   whyChoose: NonNullable<HomePageData["whyChoose"]>;
+  lang?: string | undefined;
 };
 
-export const HomeFeaturesSection = ({ whyChoose }: HomeFeaturesSectionProps) => {
+export const HomeFeaturesSection = ({ whyChoose, lang }: HomeFeaturesSectionProps) => {
   return (
-    <ContentSection id="why-choose" title={whyChoose.title} subtitle={whyChoose.subtitle}>
+    <ContentSection
+      lang={lang}
+      id="why-choose"
+      title={whyChoose.title}
+      subtitle={whyChoose.subtitle}
+    >
       <Grid container spacing={6}>
         {(whyChoose.features ?? []).map((feature, index) => (
           <Grid key={feature.id ?? index} size={{ xs: 12, sm: 6, md: 4 }}>

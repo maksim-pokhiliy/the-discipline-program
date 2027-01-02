@@ -1,30 +1,23 @@
+import { type LocaleCode } from "@repo/contracts/cms/locale";
 import { type FaqPageData } from "@repo/contracts/cms/pages";
 
-import { StructuredData } from "@app/lib/components/seo";
 import { FullscreenSection, PageCTASection } from "@app/lib/components/ui";
+import { sectionLang } from "@app/lib/site";
 
-import { FaqSection } from "./sections";
+import { FaqSection, FaqStructuredData } from "./sections";
 
 type FaqPageContentProps = {
   data: FaqPageData;
+  locale: LocaleCode;
 };
 
-export const FaqPageContent = ({ data }: FaqPageContentProps) => (
+export const FaqPageContent = ({ data, locale }: FaqPageContentProps) => (
   <>
-    {data.content && (
-      <StructuredData
-        type="faq"
-        data={{
-          faqItems: data.content.items?.map((item) => ({
-            question: item.question ?? "",
-            answer: item.answer ?? "",
-          })),
-        }}
-      />
-    )}
+    <FaqStructuredData items={data.content?.items} />
 
     {data.hero && (
       <FullscreenSection
+        lang={sectionLang(data.servedLocales.hero, locale)}
         backgroundImage={data.hero.backgroundImage}
         title={data.hero.title}
         subtitle={data.hero.subtitle}
@@ -34,10 +27,13 @@ export const FaqPageContent = ({ data }: FaqPageContentProps) => (
       />
     )}
 
-    {data.content && <FaqSection content={data.content} />}
+    {data.content && (
+      <FaqSection content={data.content} lang={sectionLang(data.servedLocales.content, locale)} />
+    )}
 
     {data.cta && (
       <PageCTASection
+        lang={sectionLang(data.servedLocales.cta, locale)}
         id="faq-cta"
         title={data.cta.title}
         subtitle={data.cta.subtitle}

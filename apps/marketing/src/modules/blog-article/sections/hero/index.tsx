@@ -7,6 +7,7 @@ import {
 } from "@repo/contracts/cms/blog";
 
 import { FullscreenSection } from "@app/lib/components/ui";
+import { SEO_CONFIG } from "@app/lib/seo";
 
 type BlogArticleHeroProps = {
   post: PublicBlogPost;
@@ -23,7 +24,7 @@ export const BlogArticleHero = ({ post, labels }: BlogArticleHeroProps) => {
     : labels.notPublishedLabel || "Not published";
 
   return (
-    <FullscreenSection backgroundImage={post.coverImage ?? "/images/pages/home-hero.png"} priority>
+    <FullscreenSection backgroundImage={post.coverImage ?? SEO_CONFIG.defaultOgImage} priority>
       <Chip
         label={BLOG_CATEGORY_LABELS[post.category]}
         color="primary"

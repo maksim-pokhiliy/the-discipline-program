@@ -7,11 +7,12 @@ import { SplitSection } from "@app/lib/components/ui";
 
 type AboutPersonalSectionProps = {
   personal: NonNullable<AboutPageData["personal"]>;
+  lang?: string | undefined;
 };
 
-export const AboutPersonalSection = ({ personal }: AboutPersonalSectionProps) => {
+export const AboutPersonalSection = ({ personal, lang }: AboutPersonalSectionProps) => {
   return (
-    <ContentSection id="personal" title={personal.title} subtitle={personal.subtitle}>
+    <ContentSection lang={lang} id="personal" title={personal.title} subtitle={personal.subtitle}>
       <SplitSection backgroundImage={personal.image}>
         <Stack spacing={4} justifyContent="center" sx={{ height: "100%" }}>
           <Typography variant="h3" sx={{ fontStyle: "italic" }}>

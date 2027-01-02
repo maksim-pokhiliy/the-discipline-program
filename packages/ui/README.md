@@ -7,10 +7,11 @@ Shared React components used across admin, marketing, and platform. Built on `@r
 ```ts
 import {} from /* shared components */ "@repo/ui";
 import {} from /* error pages */ "@repo/ui/error-pages";
+import { GlobalErrorPageContent } from "@repo/ui/global-error-page";
 import { BrandIcon } from "@repo/ui/brand-icon";
 ```
 
-The `/error-pages` subpath isolates the `not-found` / `error` / `global-error` page shells so apps re-export them without pulling in the full UI barrel for a 404 route.
+The `/error-pages` subpath isolates the `not-found` / `error` / `global-error` page shells so apps re-export them without pulling in the full UI barrel for a 404 route. `/global-error-page` holds the `global-error` shell alone: it uses no MUI, so an app's `global-error.tsx` that imports it from there does not ship MUI a second time.
 
 ## Layout
 

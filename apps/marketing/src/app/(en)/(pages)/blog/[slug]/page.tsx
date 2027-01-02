@@ -1,0 +1,62 @@
+import { cache } from "react";
+
+import { type Metadata } from "next";
+
+import { BLOG_CATEGORY_LABELS } from "@repo/contracts/cms/blog";
+
+import { serverApi } from "@app/lib/api/server";
+import { SEO_CONFIG } from "@app/lib/seo";
+import { BlogArticlePageContent } from "@app/modules/blog-article";
+
+const getBlogArticle = cache((slug: string) => serverApi.blog.getArticle(slug));
+
+type BlogArticlePageProps = {
+  params: Promise<{ slug: string }>;
+};
+
+export const generateMetadata = async ({ params }: BlogArticlePageProps): Promise<Metadata> => {
+  const { slug } = await params;
+
+  try {
+    const { post } = await getBlogArticle(slug);
+
+    const images = [post.coverImage ?? SEO_CONFIG.defaultOgImage];
+
+    return {
+      title: `${post.title} | ${SEO_CONFIG.siteName}`,
+      description: post.excerpt ?? undefined,
+      keywords: post.tags.join(", "),
+      openGraph: {
+        type: "article",
+        title: post.title,
+        description: post.excerpt ?? undefined,
+        images,
+        url: `${SEO_CONFIG.siteUrl}/blog/${slug}`,
+        publishedTime: new Date(post.publishedAt).toISOString(),
+        authors: [post.authorName],
+        section: BLOG_CATEGORY_LABELS[post.category],
+        tags: post.tags,
+      },
+      twitter: {
+        card: "summary_large_image",
+        title: post.title,
+        description: post.excerpt ?? undefined,
+        images,
+      },
+    };
+  } catch {
+    return {
+      title: `Article Not Found | ${SEO_CONFIG.siteName}`,
+      description: "The requested article could not be found.",
+    };
+  }
+};
+
+const BlogArticlePage = async ({ params }: BlogArticlePageProps) => {
+  const { slug } = await params;
+  const data = await getBlogArticle(slug);
+
+  return <BlogArticlePageContent slug={slug} data={data} />;
+};
+
+export default BlogArticlePage;

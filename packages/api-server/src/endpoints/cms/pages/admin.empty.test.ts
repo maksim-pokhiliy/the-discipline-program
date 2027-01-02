@@ -5,13 +5,13 @@ import { NotFoundError } from "@repo/errors";
 
 import { cleanupRaw } from "../../../test/helpers";
 
+import { cmsPagesAdminApi } from "./__fixtures__/admin-pages";
 import {
   captureMarketingPagesState,
   clearMarketingPagesState,
   restoreMarketingPagesState,
   type MarketingPagesState,
 } from "./__fixtures__/marketing-pages-state";
-import { cmsPagesAdminApi } from "./admin";
 
 const TEST_PREFIX = `test-empty-pages-admin-${crypto.randomUUID().slice(0, 8)}`;
 const NON_CANONICAL_SLUG = "retired-landing";

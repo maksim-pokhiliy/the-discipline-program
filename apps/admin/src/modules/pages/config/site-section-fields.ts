@@ -25,6 +25,8 @@ const navigationControls = {
   openMenuLabel: { label: "Open-Menu Button" },
   closeMenuLabel: { label: "Close-Menu Button" },
   languageSwitchLabel: { label: "Language Switcher" },
+  loadingLabel: { label: "Loading Indicator" },
+  skipToContentLabel: { label: "Skip Link" },
 } satisfies RemainingFields<FieldsOf<typeof siteNavigationSchema>, keyof typeof navigationLinks>;
 
 export const SITE_NAVIGATION_GROUPS = [
@@ -36,6 +38,7 @@ const footerFields = {
   tagline: { label: "Tagline" },
   subcopy: { label: "Closing Line" },
   rightsLabel: { label: "Copyright Notice" },
+  originLabel: { label: "Origin Statement" },
 } satisfies FieldsOf<typeof siteFooterSchema>;
 
 export const SITE_FOOTER_GROUPS = [{ fields: footerFields }] satisfies readonly FieldGroup[];

@@ -5,11 +5,12 @@ import { ContentSection } from "@repo/ui";
 
 type AboutJourneySectionProps = {
   journey: NonNullable<AboutPageData["journey"]>;
+  lang?: string | undefined;
 };
 
-export const AboutJourneySection = ({ journey }: AboutJourneySectionProps) => {
+export const AboutJourneySection = ({ journey, lang }: AboutJourneySectionProps) => {
   return (
-    <ContentSection id="journey" title={journey.title} subtitle={journey.subtitle}>
+    <ContentSection lang={lang} id="journey" title={journey.title} subtitle={journey.subtitle}>
       <Box sx={{ position: "relative" }}>
         <Divider
           sx={{
@@ -25,7 +26,7 @@ export const AboutJourneySection = ({ journey }: AboutJourneySectionProps) => {
 
         <Stack spacing={6}>
           {(journey.timeline ?? []).map((item, index) => (
-            <Grid container key={item.year} alignItems="center">
+            <Grid container key={item.id ?? index} alignItems="center">
               <Grid size={{ xs: 12, md: 6 }} order={{ xs: 2, md: index % 2 === 0 ? 1 : 2 }}>
                 <Box
                   sx={{
