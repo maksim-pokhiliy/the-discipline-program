@@ -18,3 +18,34 @@
 ## The research, 2027-01-02 (claude)
 
 One research agent; it corrected the prompt in the points that stand at the head of `step-0.4f3-prompt.md`. Measured in a browser: a `Lax` cookie set on the redirect from the admin reaches the page at once, a `Strict` one does not. Nothing in it is the owner's.
+
+## The plan gate, 2027-01-02 (claude)
+
+The design and the plan came from one agent after the research. Ratified: one pull request, 14 tasks, no migration, no dependency, no new variable. Nothing in them is one of architecture; who may read a language that is off gets ADR-0049.
+
+**How it is built.**
+
+- **Two signed values instead of Next's draft mode.** Both are made from `REVALIDATE_SECRET` by a key of their own purpose. A ticket in the address lives 60 seconds and opens the preview; a pass in the site's cookie carries it for 8 hours. Each names one language and its end, and neither can stand in for the other or for the secret. Draft mode knows neither a language nor an end, and the site has no prerendered page for it to bypass.
+- **Two sets of readers from one factory.** The public readers keep refusing a language that is off and cannot be asked to do otherwise; the preview readers stand behind one function that looks at the pass. A visitor's request costs no database read more than before.
+- **The strip** stands in a frame that does not exist without a preview. The header finds its place under the strip by the browser's own layout, before the scripts as well.
+- **The secret** is sent as a bearer and compared over digests by one helper, which takes the place of three checks; the revalidation route gets a limit of its own.
+
+**Ruled by the planner.**
+
+- The open menu and the dialogs move down by the height of the strip. It is not in the drawing: without it the strip covers the button that closes the menu.
+- The tag and the button look as drawn, inside the strip only. Below 600 px the tag stands 4 px above the message.
+- The site refuses a dead link with one sentence of plain text. A page of its own would be one more public address for a text seen when a minute has passed.
+- A ticket may be used more than once in its minute: one use needs a store.
+- A refused entry is logged only when the address carried something.
+- Nothing tells search engines about a preview: they cannot reach one.
+
+**New texts,** under his veto:
+
+- "The preview is not set up yet: the admin and the site need the same shared secret (docs/DEPLOY.md)."
+- "This language no longer exists, so there is nothing to preview."
+- "The preview did not open. Try again in a minute."
+- "This preview link does not work. It is good for one minute: go back to Languages in the admin and press Preview again. If that does not help, the admin and the site do not share the same secret (docs/DEPLOY.md)."
+
+**To the ledger at the close:** the platform's two private page-load checks; `.env.example` and the root README, which do not name the variable; the admin's sign-in, which returns an admin to an address that does not exist.
+
+**Beside it runs 2.2a** (the purchase on the site), which changes the English root layout, the proxy and the site's data. Whoever merges second lays his branch over the other and runs the suite again. Ledger numbers: SB-232 to SB-239 are 2.2a's, from SB-240 on 2.3's, from SB-250 on this step's.
