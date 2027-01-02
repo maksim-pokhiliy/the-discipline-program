@@ -146,7 +146,6 @@ Prior: **FOUNDED 2026-09-23.** Two days of dialogue distilled: the Apple-vs-Mono
 
 - **A leading Ї in a clipped title** (SB-124): the owner passed the 0.4f1 gate with it as built and gave no word, so it is carried, not ruled. It comes back on his word.
 - **When the preview of a disabled language is built** (SB-53, 0.4f3): now or after 2.2, asked on 2027-01-02.
-- **In which language the cabinet shows the subscription** (2.3): that of the letters or English like the rest of it, asked on 2027-01-02.
 - **Which host is "dev"** for the seed of the Ukrainian chrome copy at the 0.4f2 delivery, now that Vercel builds no preview: the owner's, by the 0.4f2 handoff. The CLI can build a preview deployment too (the projects hold preview variables with a database URL of their own); that was not tried.
 
 ## Live carry-forwards

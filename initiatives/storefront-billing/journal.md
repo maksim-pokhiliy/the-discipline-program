@@ -1336,4 +1336,4 @@ The owner asked for the next step in the same session, on top of #512, with the 
 - **Accepted** with the departures of the designer: a failed charge is yellow and not red, the tries are counted only when it matters, the line on the timetable is pinned and has no close button.
 - **The six questions** are answered by the code and by earlier rulings, none is the owner's (`design-2.3-subscription-review.md`): a new card and a cancel stay open while the bank waits for a confirmation, because the server takes the waiting page away first; a new card becomes the one for the next charges, and the screen says so; the hour is in Kyiv time; the site opens in the same tab; a closed program names itself and not the workout (D-7); a closed card shows no price.
 - **Found on the way.** The frames know more than the server tells: SB-231. The one that matters most is the amount: after a raised price the card would name today's price, and the charge takes the old one.
-- **His to decide:** in which language the cabinet shows the subscription.
+- **His answer the same day:** the cabinet shows the subscription in the language of the letters (D-36).
