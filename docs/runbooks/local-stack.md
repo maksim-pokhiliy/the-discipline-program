@@ -679,7 +679,16 @@ curl -sS -H 'Authorization: Bearer local-cron-secret' http://localhost:4712/api/
 
 `purchaseOrderDeleted` is 1. Paid, returned and unclear orders stay.
 
-**12. Clean up.** This deletes every purchase of the local database, those of the section above too, and the
+**12. The reminder to set a password.** Start and pay for `newcomer@example.com` as in step 3, and do not open
+the link of its letter. Then let `26 days` pass with the block of step 6 of the section above, so that the end
+of the paid period is two days ahead, and call `run`: `reminders` is 1, and the mailbox holds "Set your
+password by <date>: Local renewal" with the button "Set your password". The link of the first letter opens
+"This link no longer works". Call `run` once more: `reminders` is 0 and no letter comes. Press the button and set a
+password: you are signed in, and the program is there. Let `3 days` more pass and call `run`: `charges.paid`
+is 1, and the letter is "Renewed: Local renewal". Without the password that run charges nothing and sends "Not
+renewed: Local renewal".
+
+**13. Clean up.** This deletes every purchase of the local database, those of the section above too, and the
 accounts that orders opened. The product, the plan and the demo athlete stay:
 
 ```sql

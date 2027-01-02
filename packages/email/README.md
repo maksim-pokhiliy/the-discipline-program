@@ -34,7 +34,7 @@ src/
   render.tsx      EmailTemplate<P> + RenderedEmail + defineEmail + renderEmail (wraps Body in EmailLayout, renders html + text)
   templates/      One descriptor per file (defineEmail): invitation, address-link, address-changed, password-reset, lead-notification, contact-notification, subscription-notice
     subscription-facts.ts    What each billing email is told
-    subscription-wording.ts  Subject + paragraphs of the nine billing emails and the newcomer's, as plain functions of their facts and a language
+    subscription-wording.ts  Subject + paragraphs of the ten billing emails and the newcomer's, as plain functions of their facts and a language
     index.ts           Barrel of the descriptors + their prop types
   format.ts       Amounts, days and moments in Kyiv time by the format of a set — internal, not in the root barrel
   port.ts         EmailPort interface + SendEmailInput / SendEmailResult / EmailAddress types + EmailSendError (zero vendor SDK imports)
