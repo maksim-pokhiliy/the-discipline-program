@@ -7,6 +7,8 @@ export * from "./language-move-buttons";
 export * from "./language-name-cell";
 export * from "./language-order";
 export * from "./language-path-cell";
+export * from "./language-preview-link";
+export * from "./language-preview-notice";
 export * from "./language-status-cell";
 export * from "./language-translation-cell";
 export * from "./translation-progress";

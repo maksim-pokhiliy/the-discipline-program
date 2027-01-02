@@ -8,7 +8,7 @@ import {
 import { NotFoundError } from "@repo/errors";
 
 import { prisma } from "../../../db/client";
-import { findOrThrow } from "../../../utils";
+import { findOrThrow, notImplemented } from "../../../utils";
 
 export const LOCALE_ORDER: Prisma.MarketingLocaleOrderByWithRelationInput[] = [
   { sortOrder: "asc" },
@@ -49,3 +49,6 @@ export const assertPublicLocale = async (code: LocaleCode): Promise<void> => {
     throw new NotFoundError(`Locale ${code} not found`, { code });
   }
 };
+
+export const assertExistingLocale = async (_code: LocaleCode): Promise<void> =>
+  notImplemented("assertExistingLocale");

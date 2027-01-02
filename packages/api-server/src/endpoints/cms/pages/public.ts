@@ -15,6 +15,7 @@ import {
 
 import { prisma } from "../../../db/client";
 import { mapToReview } from "../../../mappers/cms";
+import { notImplemented } from "../../../utils";
 import { cmsBlogPublicApi } from "../blog/public";
 import { assertPublicLocale } from "../locale/locale-access";
 import { readProgramOptions, readServedProducts } from "../product/served-products";
@@ -262,4 +263,17 @@ export const cmsPagesPublicApi = {
 
     return seo.data;
   },
+};
+
+export const cmsPagesPreviewApi: typeof cmsPagesPublicApi = {
+  getHomePage: async () => notImplemented("cmsPagesPreviewApi.getHomePage"),
+  getStorefrontProgramsPage: async () =>
+    notImplemented("cmsPagesPreviewApi.getStorefrontProgramsPage"),
+  getAboutPage: async () => notImplemented("cmsPagesPreviewApi.getAboutPage"),
+  getBlogPage: async () => notImplemented("cmsPagesPreviewApi.getBlogPage"),
+  getContactPage: async () => notImplemented("cmsPagesPreviewApi.getContactPage"),
+  getFaqPage: async () => notImplemented("cmsPagesPreviewApi.getFaqPage"),
+  getOfferPage: async () => notImplemented("cmsPagesPreviewApi.getOfferPage"),
+  getSitePage: async () => notImplemented("cmsPagesPreviewApi.getSitePage"),
+  getPageSeo: async () => notImplemented("cmsPagesPreviewApi.getPageSeo"),
 };
