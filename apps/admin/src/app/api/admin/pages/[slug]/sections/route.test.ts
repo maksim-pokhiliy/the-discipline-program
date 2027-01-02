@@ -54,12 +54,12 @@ describe("admin page sections PATCH revalidation", () => {
     {
       slug: "site",
       body: { section: "site:footer", data: { tagline: "T" } },
-      query: { secret, path: "/", type: "layout" },
+      query: { path: "/", type: "layout" },
     },
     {
       slug: "offer",
       body: { section: "offer:seo", data: { title: "T" }, locale: "uk" },
-      query: { secret, path: "/uk/offer" },
+      query: { path: "/uk/offer" },
     },
   ])("sends the exact revalidation query for $slug", async ({ slug, body, query }) => {
     const response = await PATCH(

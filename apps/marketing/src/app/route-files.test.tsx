@@ -23,9 +23,6 @@ const { getPageSeo } = vi.hoisted(() => ({
 }));
 
 vi.mock("@repo/env/base", async () => (await import("@app/test/mocks")).buildBaseEnvMock());
-vi.mock("next/headers", () => ({
-  cookies: async () => ({ toString: () => "", getAll: () => [] }),
-}));
 vi.mock("@repo/api-client/server", async () => {
   const { ApiClient } = await import("@repo/api-client");
 

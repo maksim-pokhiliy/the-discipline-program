@@ -49,6 +49,20 @@ class SilentIntersectionObserver implements IntersectionObserver {
   }
 }
 
+class SilentResizeObserver implements ResizeObserver {
+  disconnect(): void {
+    return undefined;
+  }
+
+  observe(): void {
+    return undefined;
+  }
+
+  unobserve(): void {
+    return undefined;
+  }
+}
+
 export const setViewportWidth = (px: number = DEFAULT_WIDTH_PX): void => {
   widthPx = px;
 };
@@ -56,4 +70,5 @@ export const setViewportWidth = (px: number = DEFAULT_WIDTH_PX): void => {
 export const installBrowserStubs = (): void => {
   vi.stubGlobal("matchMedia", matchMedia);
   vi.stubGlobal("IntersectionObserver", SilentIntersectionObserver);
+  vi.stubGlobal("ResizeObserver", SilentResizeObserver);
 };
