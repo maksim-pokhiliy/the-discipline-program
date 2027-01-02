@@ -91,6 +91,12 @@ describe.each(SCHEMAS)("the texts of a $submission", ({ schema }) => {
     });
   });
 
+  it("keep the tabs and the line breaks of a message", () => {
+    const message = "a\tb\r\nc\n\nd";
+
+    expect(schema.parse(submissionWith({ message }))).toEqual(submissionWith({ message }));
+  });
+
   it.each(["name", "program", "message"])("keep the spaces around a %s", (field) => {
     expect(schema.parse(submissionWith({ [field]: " a " }))).toEqual(
       submissionWith({ [field]: " a " }),

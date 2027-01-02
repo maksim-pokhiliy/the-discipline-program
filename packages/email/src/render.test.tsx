@@ -237,6 +237,7 @@ describe("leadNotificationEmail", () => {
     expect(result.html).not.toContain("<olena");
     expect(result.html).not.toContain("<img");
     expect(result.text).toContain("Олена <olena@example.com>");
+    expect(result.text).toContain(IMG_PAYLOAD);
   });
 
   it("escapes a script payload injected through the program preview preheader", async () => {
