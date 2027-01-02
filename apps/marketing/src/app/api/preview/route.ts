@@ -1,6 +1,4 @@
-import { NextResponse } from "next/server";
-
-import { isPageLoad, type RouteHandler } from "@repo/api-routes";
+import { isPageLoad, type RouteHandler, seeOther } from "@repo/api-routes";
 import {
   LOCALE_PREVIEW_ENTRY_PURPOSE,
   LOCALE_PREVIEW_PROOF_PARAM,
@@ -12,7 +10,6 @@ import { logger } from "@repo/shared";
 import { grantPreview, readPreviewProof } from "@app/lib/site/server";
 
 const NO_CONTENT = 204;
-const SEE_OTHER = 303;
 const FORBIDDEN = 403;
 const NO_STORE = { "Cache-Control": "no-store" };
 const REFUSAL =
@@ -43,10 +40,7 @@ export const GET: RouteHandler = async (request) => {
     return refuse(proof);
   }
 
-  const response = new NextResponse(null, {
-    status: SEE_OTHER,
-    headers: { ...NO_STORE, Location: marketingPagePath(PageSlug.HOME, code) },
-  });
+  const response = seeOther(marketingPagePath(PageSlug.HOME, code));
 
   grantPreview(response, code, request);
   logger.info("marketing.preview.opened", { locale: code });

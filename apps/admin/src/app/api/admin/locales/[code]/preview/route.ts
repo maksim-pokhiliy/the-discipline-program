@@ -3,6 +3,7 @@ import {
   parseRequest,
   RATE_LIMIT_TIER,
   type RouteHandler,
+  seeOther,
   signValue,
   withAuthRateLimit,
 } from "@repo/api-routes";
@@ -29,17 +30,11 @@ const FORBIDDEN = 403;
 const TICKET_LIFETIME_MS = 60_000;
 const LOGIN_PATH = `${AUTH_ROUTES.LOGIN}?${new URLSearchParams({ callbackUrl: "/" })}`;
 
-const leadTo = (location: string): Response =>
-  new Response(null, {
-    status: SEE_OTHER,
-    headers: { "Cache-Control": "no-store", Location: location },
-  });
-
 const leadToSite = (path: string): Response =>
-  leadTo(`${baseEnv.NEXT_PUBLIC_MARKETING_URL}${path}`);
+  seeOther(`${baseEnv.NEXT_PUBLIC_MARKETING_URL}${path}`);
 
 const leadToLanguages = (problem: LocalePreviewProblem): Response =>
-  leadTo(`${LANGUAGES_PATH}?${new URLSearchParams({ [LOCALE_PREVIEW_PROBLEM_PARAM]: problem })}`);
+  seeOther(`${LANGUAGES_PATH}?${new URLSearchParams({ [LOCALE_PREVIEW_PROBLEM_PARAM]: problem })}`);
 
 const openPreview: AuthenticatedHandler = async (_request, context) => {
   const { code } = parseRequest(localeCodeParamsSchema, await context.params);
@@ -87,6 +82,6 @@ export const GET: RouteHandler = async (request, context) => {
   }
 
   return answer.status === UNAUTHORIZED || answer.status === FORBIDDEN
-    ? leadTo(LOGIN_PATH)
+    ? seeOther(LOGIN_PATH)
     : leadToLanguages("failed");
 };

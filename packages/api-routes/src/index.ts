@@ -33,6 +33,7 @@ export type { CrossOrigin } from "./cross-origin";
 export { isBearerAuthorized } from "./bearer-secret";
 export { readSignedValue, signValue } from "./signed-value";
 export { isPageLoad } from "./page-load";
+export { seeOther } from "./see-other";
 export { applyCspHeaders, createCspResponse, generateNonce } from "./csp";
 export type { CspOptions } from "./csp";
 export { setMonitoring, getMonitoring } from "./monitoring";
