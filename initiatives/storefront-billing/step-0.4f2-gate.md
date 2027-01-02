@@ -78,3 +78,5 @@ Pull request [#551](https://github.com/maksim-pokhiliy/the-discipline-program/pu
 **Merged** on that word on 2027-01-02, squash `665ac178`.
 
 **After the release, 2027-01-02.** The repair of SB-221 is #555, merged on his «мержи» (11:30 UTC) as `cdeb9c65`. The release had gone out a few minutes before, so the site alone was deployed once more on his «да, выкладывай» (11:35 UTC): `dpl_BCGd1mueM2U9da4btkmNx6Wvh7ys` from GitHub through the Vercel API. No migration. The way back is the deployment it replaced, `dpl_DW17w72smJfA1WsGwfcL2K8EBTTW`.
+
+**The words are on production, 2027-01-02.** He ran `site-chrome-seed` on the production database himself, the dry run first: 58 words written, the second run found nothing to do (11:37 UTC). Ukrainian stays switched off.
