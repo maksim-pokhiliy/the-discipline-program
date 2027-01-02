@@ -106,7 +106,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' -X OPTIONS https://platform.thediscipl
 
 **No rollback of the platform's code after the first purchase without an account.** The older code does not know the orders: a message of Monobank about one that is open would be taken for an unknown purchase, and its money for nobody's. It cannot read a link to set a password without an issuer either. An admin older than the orders deletes those links 30 days after they end. Fix forward. As long as `app_purchase_orders` is empty, a rollback is free.
 
-**A rollback to code from before step 2.1d.** That code does not know the letter `PASSWORD_REMINDER`, which the run owes to a buyer without a password three days before his paid period ends. Prisma fails on a value it does not know: one such row that is not settled makes the whole list of owed letters unreadable, so the older code sends no letters at all until that row is settled, and cannot settle it itself. Before the rollback call the run by hand ("The hourly run" below), which sends them, and count what is left:
+**A rollback to code from before step 2.1d.** That code does not know the letter `PASSWORD_REMINDER`, which the run owes to a buyer without a password three days before his paid period ends. Prisma fails on a value it does not know: one such row that is not settled makes the list of owed letters unreadable, so the run of the older code sends no letters at all until that row is settled, and cannot settle it itself. Before the rollback call the run by hand ("The hourly run" below), which sends them, and count what is left:
 
 ```sql
 SELECT count(*) FROM app_billing_emails WHERE kind = 'PASSWORD_REMINDER' AND "settledAt" IS NULL;
@@ -120,11 +120,11 @@ SET outcome = 'LAPSED', "settledAt" = now() AT TIME ZONE 'UTC'
 WHERE kind = 'PASSWORD_REMINDER' AND "settledAt" IS NULL;
 ```
 
-Nothing has to be repaired afterwards. While the older code runs, nobody is reminded; the links that were sent go on working, and an account without a password is still not charged.
+Count once more right after the rollback, because an hourly run in between may have owed another one; the same statement settles it. Nothing else has to be repaired. While the older code runs, nobody is reminded; the links that were sent go on working, and an account without a password is still not charged.
 
 **A rollback to code from before step 2.1b.** That code knows neither the letter `NO_PASSWORD` nor the reminder above, does not ask for a password before a charge, and writes neither the language nor the mark of the name. So it takes work before, during and after.
 
-_Before._ The run owes the letter `NO_PASSWORD` when it finds that an account without a password would be charged. One such row that is not settled stops all letters of the older code, as in the passage above, and so does a reminder. Count both:
+_Before._ The run owes the letter `NO_PASSWORD` when it finds that an account without a password would be charged. One such row that is not settled stops the letters of the older code's run, as in the passage above, and so does a reminder. Count both, and once more right after the rollback:
 
 ```sql
 SELECT count(*) FROM app_billing_emails WHERE kind IN ('NO_PASSWORD', 'PASSWORD_REMINDER') AND "settledAt" IS NULL;
@@ -302,7 +302,7 @@ There is **no automated database rollback**. Prisma does not generate down-migra
 2. Check database connectivity: `curl https://<app-url>/api/ready`
 3. If app-only issue: Vercel instant rollback to previous deployment.
 4. If the platform has tried to charge a renewal, even without success: do NOT roll it back to code from before step 1.3a ("The hourly run" above).
-5. Before a rollback of the platform to code from before step 2.1d: settle the owed letters `PASSWORD_REMINDER`, or that code sends no billing letters ("Turning payments on" above).
+5. Before a rollback of the platform to code from before step 2.1d: settle the owed letters `PASSWORD_REMINDER` and count again right after it, or the run of that code sends no billing letters ("Turning payments on" above).
 6. Before a rollback of the platform to code from before step 2.1b: settle the owed letters `NO_PASSWORD` too, and disable the cron jobs, or that code charges accounts without a password. After the newer code is live again: run the two repairs first, then enable the cron jobs, because the language of a letter is fixed when it is owed ("Turning payments on" above).
 7. If database issue: do NOT roll back the app without first assessing schema compatibility. A rolled-back app may not work with a forward-migrated schema.
 
