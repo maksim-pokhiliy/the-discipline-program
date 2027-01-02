@@ -51,3 +51,23 @@ The research read the tree at `267f6b1`. What it found and the planner ruled; wh
 - **G10 — the amount** has the letters' form everywhere on the site: `2,400 UAH`, `2 400 ₴`, decimals only for a broken amount, `8 March 2027`, `8 березня 2027`. A third language takes its own tag with the English form. The calendar goes to `contracts/common`, the writing of a day and an amount to `shared/helpers`.
 - **G11 — Back from monobank.** `no-store` makes Chromium load a fresh page; Safari may restore the frozen one, so a restored page is an event of the dialog and is tested as one.
 - **G12 — `grid.offerAcceptLabel`** does not exist in the code; 0.4g brings it with the page it leads to.
+
+## 2.2a — the plan gate (2027-01-02)
+
+Research and design with plan came from two agents. The plan: 20 tasks, about 110 files with the edits, one pull request. Ratified by the planner with these rulings; a ruling outranks the design and the plan.
+
+- **P1 — the setting** is `SITE_PURCHASE`, `on` or `off`, in `packages/env/src/site.ts`. "Read once" (G4) means one function with two callers, the site's data and the policy header: they cannot disagree.
+- **P2 — the words** are read by a reader of their own, `getSitePurchase`, only when the setting is on: the site's page answer is public and would hand them out. The English defaults sit in the site's script with the setting off, like every default today: G4 is about what the server answers.
+- **P3 — the day of the next charge** is the parameter `charge`, a calendar day of Kyiv. An address with both days is not ours: `until` is told.
+- **P4 — the language** moves with the setting off as well, since the letters send `lang` today. The language switch drops `lang`.
+- **P5 — closing during the wait** is allowed and does not take the request back; a late answer does nothing. A second press after that opens a second payment page, and the first one ends unpaid after its hour.
+- **P6 — name and email** stay in memory while the page lives, across closes, like the text of the lead form, and nowhere else. A new opening chooses auto-renewal again.
+- **P7 — the seed** fills a word that somebody emptied on purpose, as its first version does; the runbook says so.
+- **P8 — the formats of the letters.** The design repeats two constants in `@repo/shared`. Refused: `format` in `packages/email/src/words/en.ts` and `uk.ts` takes its value from `languageFormatOf`, one line each, and nothing stands twice. Those two lines are granted; no text of a letter changes.
+- **P9 — granted beyond the fence:** the additive `ORDER_CONSTANTS`, `CHECKOUT_REFUSALS` and `PURCHASE_RETURN_PARAMS` in `contracts/entities/billing/purchase`; `docs/BOUNDED-CONTEXTS.md`, the sentence of ADR-0048 that becomes false, `docs/runbooks/local-stack.md`; `apps/marketing/eslint.config.mjs` for the one file that may call `redirect`.
+- **P10 — the message above the programs** stands below the first screen, so the focus brings it into view: it has to be wholly visible under the site's fixed header after it takes the focus, on a phone and on a desktop.
+- **P11 — where the theme and the frame differ** (the dialog's margin on a phone, the tint of the panel) the theme wins, by the first paragraph of `step-2.2-screens.md`.
+- **P12 — `nameInvalid`** keeps its text. It is untrue for a pasted control character, which nobody types.
+- **P13 — no ADR, no second pull request.**
+
+Shared with step 2.3, which runs beside: the writing of a day and an amount in `@repo/shared` under the names of the design; options of one request in `packages/api-client` are 2.3's; `order-addresses.ts` and `order-checkout.ts` are this step's. Ledger numbers SB-232 to SB-239 are this step's, from SB-240 on 2.3's.
