@@ -5,3 +5,5 @@ export {
   type ResolvedEmailConfig,
   sendTransactionalEmail,
 } from "./email-sender";
+
+export { deliverInRequest } from "./deliver-in-request";

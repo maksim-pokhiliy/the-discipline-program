@@ -6,6 +6,7 @@ import type {
   CreateUserData,
   GetUsersPageDataResponse,
   UpdateUserData,
+  UpdateUserResponse,
   UpdateUserRoleData,
   User,
 } from "@repo/contracts/iam/user";
@@ -23,7 +24,7 @@ export const createUsersAPI = (client: ApiClient) => ({
 
   create: (data: CreateUserData): Promise<User> => client.request("/api/admin/users", "POST", data),
 
-  update: (id: string, data: UpdateUserData): Promise<User> =>
+  update: (id: string, data: UpdateUserData): Promise<UpdateUserResponse> =>
     client.request(`/api/admin/users/${id}`, "PUT", data),
 
   delete: (id: string): Promise<void> =>

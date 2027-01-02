@@ -67,7 +67,7 @@ const orderAccessSchema = z
   .strict();
 
 const orderAccountSchema = z.discriminatedUnion("hasPassword", [
-  z.object({ hasPassword: z.literal(false), email: z.string().email() }).strict(),
+  z.object({ hasPassword: z.literal(false), email: z.string().email().nullable() }).strict(),
   z.object({ hasPassword: z.literal(true) }).strict(),
 ]);
 

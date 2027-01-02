@@ -1,9 +1,11 @@
 import { UserRole } from "@repo/contracts/iam/auth";
+import { type ResendInviteResponse } from "@repo/contracts/iam/invite-token";
 import {
   type AdminUserListItem,
   type CreateUserData,
   type GetUsersPageDataResponse,
   type UpdateUserData,
+  type UpdateUserResponse,
   type UpdateUserRoleData,
   type User,
 } from "@repo/contracts/iam/user";
@@ -17,8 +19,13 @@ import { findOrThrow, handlePrismaError } from "../../utils";
 
 import { assertCoachesExist, syncAthleteAssignments } from "./assignment-sync";
 import { iamInviteTokenApi, lockAccountLinks } from "./invite-token";
+import { tellLetterOutcome } from "./letter-outcome";
 import { recipientNameOf } from "./recipient-name";
-import { resolveInviteEmailConfig, sendInvitationEmail } from "./send-invitation-email";
+import {
+  deliverInvitationEmail,
+  linkHoursOf,
+  resolveInviteEmailConfig,
+} from "./send-invitation-email";
 import { iamUserCreationApi } from "./user-creation";
 import {
   applyRoleEnter,
@@ -26,8 +33,6 @@ import {
   assertNotLastAdminDemotion,
 } from "./users-admin-role-lifecycle";
 import { updateUserImpl } from "./users-admin-update";
-
-const MS_PER_HOUR = 3_600_000;
 
 const dedupe = <T>(xs: T[]): T[] => Array.from(new Set(xs));
 
@@ -89,7 +94,11 @@ export const iamUserAdminApi = {
     return user;
   },
 
-  updateUser: async (actorId: string, id: string, data: UpdateUserData): Promise<User> => {
+  updateUser: async (
+    actorId: string,
+    id: string,
+    data: UpdateUserData,
+  ): Promise<UpdateUserResponse> => {
     await requireAdminStrict(actorId);
 
     const existing = await findOrThrow(prisma.user.findUnique({ where: { id } }), "User");
@@ -178,7 +187,7 @@ export const iamUserAdminApi = {
     }
   },
 
-  resendInvite: async (actorId: string, userId: string): Promise<{ expiresAt: Date }> => {
+  resendInvite: async (actorId: string, userId: string): Promise<ResendInviteResponse> => {
     const { user, plainToken, expiresAt } = await prisma.$transaction(async (tx) => {
       await lockAccountLinks(tx, userId);
 
@@ -198,20 +207,19 @@ export const iamUserAdminApi = {
       return { user: invitee, ...issued };
     });
 
-    const expiresInHours = Math.max(
-      1,
-      Math.round((expiresAt.getTime() - Date.now()) / MS_PER_HOUR),
+    const letter = await tellLetterOutcome(
+      () =>
+        deliverInvitationEmail({
+          userId: user.id,
+          recipientEmail: user.email,
+          recipientName: recipientNameOf(user),
+          plainToken,
+          expiresInHours: linkHoursOf(expiresAt),
+          language: letterLanguageOf(user.locale),
+        }),
+      { event: "invite.email_send_failed", userId: user.id },
     );
 
-    await sendInvitationEmail({
-      userId: user.id,
-      recipientEmail: user.email,
-      recipientName: recipientNameOf(user),
-      plainToken,
-      expiresInHours,
-      language: letterLanguageOf(user.locale),
-    });
-
-    return { expiresAt };
+    return { expiresAt, letter };
   },
 };

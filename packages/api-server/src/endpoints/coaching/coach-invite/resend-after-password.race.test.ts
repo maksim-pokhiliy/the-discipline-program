@@ -18,6 +18,7 @@ import { coachingCoachInviteApi } from "./index";
 
 const ids = createBillingFixtureIds();
 const sendInvitation = vi.spyOn(sendModule, "sendInvitationEmail");
+const deliverInvitation = vi.spyOn(sendModule, "deliverInvitationEmail");
 let adminId: string;
 let coach: Awaited<ReturnType<typeof createTestCoach>>;
 
@@ -33,6 +34,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   sendInvitation.mockReset().mockResolvedValue(undefined);
+  deliverInvitation.mockReset().mockResolvedValue({ kind: "SENT" });
 });
 
 afterAll(async () => {
@@ -42,9 +44,17 @@ afterAll(async () => {
 
 describe("a repeated invitation that waits while the account gets its password", () => {
   it.each([
-    ["an admin", (userId: string) => iamUserAdminApi.resendInvite(adminId, userId)],
-    ["the coach", (userId: string) => coachingCoachInviteApi.resend(coach.user.id, userId)],
-  ])("is 409 for %s and issues no link", async (_who, resend) => {
+    [
+      "an admin",
+      (userId: string) => iamUserAdminApi.resendInvite(adminId, userId),
+      () => deliverInvitation.mock.calls,
+    ],
+    [
+      "the coach",
+      (userId: string) => coachingCoachInviteApi.resend(coach.user.id, userId),
+      () => sendInvitation.mock.calls,
+    ],
+  ])("is 409 for %s and issues no link", async (_who, resend, listLetters) => {
     const account = await createAccount(ids);
 
     await createTestAssignment(coach.profile.id, account.id);
@@ -57,6 +67,6 @@ describe("a repeated invitation that waits while the account gets its password",
 
     expect(outcome).toMatchObject({ status: "rejected", reason: { statusCode: 409 } });
     expect(await listLinksOf(account.id)).toEqual([]);
-    expect(sendInvitation).not.toHaveBeenCalled();
+    expect(listLetters()).toEqual([]);
   });
 });

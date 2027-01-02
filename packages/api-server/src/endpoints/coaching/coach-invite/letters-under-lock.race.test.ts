@@ -31,6 +31,7 @@ import { coachingCoachInviteApi } from "./index";
 
 const ids = createBillingFixtureIds();
 const sendInvitation = vi.spyOn(sendModule, "sendInvitationEmail");
+const deliverInvitation = vi.spyOn(sendModule, "deliverInvitationEmail");
 const sendReset = vi.spyOn(resetSender, "sendPasswordResetEmail");
 let adminId: string;
 let coach: Awaited<ReturnType<typeof createTestCoach>>;
@@ -47,6 +48,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   sendInvitation.mockReset().mockResolvedValue(undefined);
+  deliverInvitation.mockReset().mockResolvedValue({ kind: "SENT" });
   sendReset.mockReset().mockResolvedValue(undefined);
 });
 
@@ -86,17 +88,25 @@ const createInvited = async () => {
 };
 
 const resends = [
-  ["an admin", (userId: string) => iamUserAdminApi.resendInvite(adminId, userId)],
-  ["the coach", (userId: string) => coachingCoachInviteApi.resend(coach.user.id, userId)],
+  [
+    "an admin",
+    (userId: string) => iamUserAdminApi.resendInvite(adminId, userId),
+    () => deliverInvitation.mock.calls,
+  ],
+  [
+    "the coach",
+    (userId: string) => coachingCoachInviteApi.resend(coach.user.id, userId),
+    () => sendInvitation.mock.calls,
+  ],
 ] as const;
 
-describe.each(resends)("a resend by %s", (_who, resend) => {
+describe.each(resends)("a resend by %s", (_who, resend, listLetters) => {
   it("goes to the address the account has after the lock, not to the one before it", async () => {
     const account = await createInvited();
     const { to, held } = await holdMoveOf(account.id);
     const [outcome] = await queueBehind(held, [() => resend(account.id)]);
 
-    expect(sendInvitation.mock.calls.map(([{ recipientEmail }]) => recipientEmail)).toEqual([to]);
+    expect(listLetters().map(([{ recipientEmail }]) => recipientEmail)).toEqual([to]);
     expect(outcome).toMatchObject({ status: "fulfilled" });
     expect(await listLiveLinksOf(account.id)).toHaveLength(1);
   });
@@ -112,7 +122,7 @@ describe.each(resends)("a resend by %s", (_who, resend) => {
       statusCode: 429,
       message: "Too many resends in 24 hours",
     });
-    expect(sendInvitation).toHaveBeenCalledTimes(3);
+    expect(listLetters()).toHaveLength(3);
   });
 
   it("does not count a letter older than 24 hours", async () => {
@@ -125,7 +135,7 @@ describe.each(resends)("a resend by %s", (_who, resend) => {
 
     await resend(account.id);
 
-    expect(sendInvitation).toHaveBeenCalledTimes(1);
+    expect(listLetters()).toHaveLength(1);
   });
 
   it("counts the letters of a purchase", async () => {
@@ -134,7 +144,7 @@ describe.each(resends)("a resend by %s", (_who, resend) => {
 
     await expect(resend(account.id)).rejects.toMatchObject({ statusCode: 429 });
     expect(await listLinksOf(account.id)).toEqual(before);
-    expect(sendInvitation).not.toHaveBeenCalled();
+    expect(listLetters()).toEqual([]);
   });
 
   it("gives the last place to one of two at once, the other is 429", async () => {
@@ -153,7 +163,7 @@ describe.each(resends)("a resend by %s", (_who, resend) => {
     expect(outcomes.find(({ status }) => status === "rejected")).toMatchObject({
       reason: { statusCode: 429 },
     });
-    expect(sendInvitation).toHaveBeenCalledTimes(1);
+    expect(listLetters()).toHaveLength(1);
     expect(await listLinksOf(account.id)).toHaveLength(3);
   });
 });

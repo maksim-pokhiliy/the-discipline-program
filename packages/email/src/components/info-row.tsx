@@ -1,10 +1,12 @@
+import { type ReactNode } from "react";
+
 import { Text } from "@react-email/components";
 
 import { theme } from "../theme";
 
 type InfoRowProps = {
   label: string;
-  value: string;
+  value: ReactNode;
 };
 
 export const InfoRow = ({ label, value }: InfoRowProps) => (

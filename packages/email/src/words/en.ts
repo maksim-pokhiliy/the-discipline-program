@@ -33,6 +33,14 @@ export const enTexts = {
     notAsked:
       "If you didn't request a password reset, you can safely ignore this email — your password will not change.",
   },
+  changedAddress: {
+    subject: "Your account has a new email",
+    changed: "Your account at The Discipline Program is now linked to {email}.",
+    samePassword: "Use this email to sign in from now on. Your password is the same.",
+    unknownPassword:
+      "If you do not know the password, choose “Forgot password?” on the sign-in page and set a new one.",
+    signIn: "Sign in",
+  },
   subjects: {
     paid: "Payment received: {program}",
     renewed: "Renewed: {program}",

@@ -1,11 +1,17 @@
-import { invitationEmail } from "@repo/email";
-import { baseEnv } from "@repo/env/base";
+import { invitationEmail, type InvitationEmailProps, renderEmail } from "@repo/email";
 
+import { deliverInRequest } from "../../infrastructure/email/deliver-in-request";
+import { type EmailDelivery } from "../../infrastructure/email/email-delivery";
 import {
   resolveEmailConfig,
   type ResolvedEmailConfig,
   sendTransactionalEmail,
 } from "../../infrastructure/email/email-sender";
+
+import { hashPlainToken } from "./plain-token";
+import { platformUrlOf } from "./platform-url";
+
+const MS_PER_HOUR = 3_600_000;
 
 export const resolveInviteEmailConfig = (): ResolvedEmailConfig =>
   resolveEmailConfig({ required: true });
@@ -19,19 +25,37 @@ type SendInvitationEmailInput = {
   language?: string;
 };
 
-export const sendInvitationEmail = async (input: SendInvitationEmailInput): Promise<void> => {
-  const { language } = input;
-  const query = language === undefined ? "" : `?lang=${encodeURIComponent(language)}`;
-  const inviteUrl = `${baseEnv.NEXT_PUBLIC_PLATFORM_URL}/invite/${input.plainToken}${query}`;
+export const inviteUrlOf = (plainToken: string, language?: string): string =>
+  platformUrlOf(`/invite/${plainToken}`, language);
 
+export const linkHoursOf = (expiresAt: Date): number =>
+  Math.max(1, Math.round((expiresAt.getTime() - Date.now()) / MS_PER_HOUR));
+
+const propsOf = ({
+  plainToken,
+  recipientName,
+  expiresInHours,
+  language,
+}: SendInvitationEmailInput): InvitationEmailProps => ({
+  inviteUrl: inviteUrlOf(plainToken, language),
+  recipientName,
+  expiresInHours,
+  ...(language === undefined ? {} : { language }),
+});
+
+export const deliverInvitationEmail = async (
+  input: SendInvitationEmailInput,
+): Promise<EmailDelivery> =>
+  deliverInRequest({
+    to: { email: input.recipientEmail },
+    email: await renderEmail(invitationEmail, propsOf(input)),
+    idempotencyKey: `invitation:${hashPlainToken(input.plainToken)}`,
+  });
+
+export const sendInvitationEmail = async (input: SendInvitationEmailInput): Promise<void> => {
   await sendTransactionalEmail({
     template: invitationEmail,
-    props: {
-      inviteUrl,
-      recipientName: input.recipientName,
-      expiresInHours: input.expiresInHours,
-      ...(language === undefined ? {} : { language }),
-    },
+    props: propsOf(input),
     to: { email: input.recipientEmail },
     required: true,
     logKey: "invite.email",

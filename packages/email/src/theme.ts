@@ -73,6 +73,9 @@ export const theme = {
     lineHeight: "28px",
     margin: `0 0 ${SPACE_MD}`,
   },
+  longWords: {
+    wordBreak: "break-word",
+  },
   text: {
     color: TEXT,
     fontFamily: FONT_STACK,

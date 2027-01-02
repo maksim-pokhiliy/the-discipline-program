@@ -3,6 +3,7 @@ import { z } from "zod";
 import { idParamSchema } from "../../../common";
 import { timezoneSchema } from "../../../common/timezone";
 import { AUTH_CONSTANTS } from "../auth";
+import { letterOutcomeSchema } from "../user";
 
 import { INVITE_TOKEN_CONSTANTS } from "./invite-token.constants";
 import { inviteTokenSchema } from "./invite-token.schema";
@@ -37,4 +38,5 @@ export const resendInviteParamsSchema = idParamSchema;
 
 export const resendInviteResponseSchema = z.object({
   expiresAt: z.date(),
+  letter: letterOutcomeSchema,
 });

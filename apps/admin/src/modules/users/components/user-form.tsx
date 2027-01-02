@@ -21,6 +21,9 @@ type UserFormProps = {
 
 type UserFormValues = CreateUserData & UpdateUserData;
 
+const EMAIL_CHANGE_NOTE =
+  "If you change the email, the person is signed out and gets a letter at the new address.";
+
 const CREATE_ROLE_OPTIONS: readonly UserRole[] = [UserRole.ATHLETE, UserRole.COACH];
 
 export const UserForm = ({
@@ -36,6 +39,7 @@ export const UserForm = ({
   const currentRole = useWatch({ control, name: "role" });
 
   const roleOptions = isEdit ? Object.values(UserRole) : CREATE_ROLE_OPTIONS;
+  const emailNote = isEdit && !isReadOnly ? EMAIL_CHANGE_NOTE : undefined;
   const readOnlySlotProps = { input: { readOnly: isReadOnly } };
 
   return (
@@ -49,12 +53,10 @@ export const UserForm = ({
                 placeholder="user@example.com"
                 variant="outlined"
                 fullWidth
-                disabled={isLoading || isEdit}
+                disabled={isLoading}
                 slotProps={readOnlySlotProps}
                 error={!!errors.email}
-                helperText={
-                  isEdit ? "Email cannot be changed after creation" : errors.email?.message
-                }
+                helperText={errors.email?.message ?? emailNote}
                 {...register("email")}
               />
 

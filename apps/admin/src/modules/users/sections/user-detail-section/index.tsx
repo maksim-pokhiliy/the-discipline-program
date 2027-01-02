@@ -40,7 +40,7 @@ export const UserDetailSection = ({ user, isPending, isReadOnly }: UserDetailSec
             color="primary"
             startIcon={<SendIcon />}
             disabled={isResending}
-            onClick={() => resendInvite(user.id)}
+            onClick={() => resendInvite(user)}
           >
             {isResending ? "Resending..." : "Resend invite"}
           </Button>

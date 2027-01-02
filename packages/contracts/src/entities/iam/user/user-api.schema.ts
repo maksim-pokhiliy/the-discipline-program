@@ -6,6 +6,7 @@ import { coachListItemSchema } from "./coach-list.schema";
 import {
   adminUserListItemSchema,
   createUserSchema,
+  letterOutcomeSchema,
   updateUserRoleSchema,
   updateUserSchema,
   userSchema,
@@ -40,6 +41,8 @@ export const updateUserParamsSchema = idParamSchema;
 
 export const updateUserRequestSchema = updateUserSchema;
 
-export const updateUserResponseSchema = userSchema;
+export const updateUserResponseSchema = userSchema.extend({
+  letter: z.enum(["NOT_DUE", ...letterOutcomeSchema.options]),
+});
 
 export const deleteUserParamsSchema = idParamSchema;
