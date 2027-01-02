@@ -5,6 +5,7 @@ import { endPreview } from "@app/lib/site/server";
 const HOME_PATH = "/";
 const SAME_ORIGIN = "same-origin";
 const OWN_ORIGIN = "https://site.invalid";
+const OWN_PATH = /^\/(?!\/)/;
 
 const isFromSite = ({ headers }: Request): boolean =>
   (headers.get("sec-fetch-site") ?? SAME_ORIGIN) === SAME_ORIGIN;
@@ -16,7 +17,7 @@ const ownPathOf = (address: string): string => {
 
   const { origin, pathname, search } = new URL(address, OWN_ORIGIN);
 
-  return origin === OWN_ORIGIN && !pathname.startsWith("//") ? `${pathname}${search}` : HOME_PATH;
+  return origin === OWN_ORIGIN && OWN_PATH.test(pathname) ? `${pathname}${search}` : HOME_PATH;
 };
 
 export const POST: RouteHandler = async (request) => {
