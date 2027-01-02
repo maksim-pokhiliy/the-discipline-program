@@ -44,6 +44,7 @@ cross-initiative architecture calls go to `docs/adr/` (ADR-0044 is this initiati
 | D-32 | What the iOS app shows when the coach pauses or removes an athlete who pays by subscription     | RATIFIED |
 | D-33 | The site sells, in the program's dialog; the account appears after the payment                  | RATIFIED |
 | D-34 | An account without a password by the end of the paid period is not charged again                | RATIFIED |
+| D-35 | A buyer without a password is reminded three days before the paid period ends                   | RATIFIED |
 
 ---
 
@@ -365,3 +366,10 @@ cross-initiative architecture calls go to `docs/adr/` (ADR-0044 is this initiati
 - **Rationale.** Since D-33 an account appears after the payment and gets its password from a letter. Whoever never opened that letter never opened the program, and a second charge for it ends in a refund.
 - **Consequences.** The renewal stops for good and the stored card is dropped; coming back is a new purchase. The letter after the purchase says that without a password the subscription will not renew. The rule holds for every subscription that renews by itself, however the account appeared (the planner's reading, 2.1b).
 - **Links.** D-3, D-29, D-33; SB-183; plan 2.1b.
+
+### D-35 — A buyer without a password is reminded three days before the paid period ends
+
+- **Status:** RATIFIED (owner, 2027-01-02: «добавить»).
+- **Decision.** Three days before the end of a paid period, a buyer whose account still has no password gets one letter: set a password, or the subscription stops. Nothing else of D-34 changes.
+- **Rationale.** D-34 is told once, in the letter after the purchase. The next letter comes when the subscription has already stopped: the card is dropped and the program has to be bought again.
+- **Links.** D-34, D-31; plan 2.1d.

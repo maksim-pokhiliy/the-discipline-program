@@ -67,17 +67,21 @@ Stages before it: one research agent, one agent for design and plan, both fresh;
 
 ## The handoff
 
-Pull request [#541](https://github.com/maksim-pokhiliy/the-discipline-program/pull/541), pushed at `9dabf5d2` on 2026-12-31, open and not merged. The code scanning of GitHub then named the helpers of one test, which took the tags out of our own letter by a replace; a tester rewrote them, nothing the tests expect changed, and the head is `e5d7061a`. Outside that one test file it is the tree verified at `9dabf5d2`. The checklist went to him the same day.
+Pull request [#541](https://github.com/maksim-pokhiliy/the-discipline-program/pull/541), pushed at `9dabf5d2` on 2026-12-31. The code scanning of GitHub then named the helpers of one test, which took the tags out of our own letter by a replace; a tester rewrote them, nothing the tests expect changed, and the head is `e5d7061a`. Outside that one test file it is the tree verified at `9dabf5d2`. The checklist went to him the same day.
 
 His check is the first part of `step-2.1-hand-check.md`, which covers the three parts of 2.1 and took the place of `step-2.1a-hand-check.md` on 2026-12-31; the merge waits for his word after it. The merge applies the migration to production by itself, through the `db-migrate` workflow; the code that is live keeps working on it. The code reaches production only with a release.
 
-- [ ] A new buyer pays: no account before the payment, one after it
-- [ ] The letter, the password, the program on his screen
-- [ ] A declined card: "not paid", then the order closes and leaves no account
-- [ ] A wrong address is repaired, the old link is dead
-- [ ] An address that belongs to somebody is not given away
-- [ ] Bought and set no password: a letter instead of a second payment, the dead link brings a new one
-- [ ] An address with an account goes through the sign-in to the payment
-- [ ] The bank said nothing: the page finds the payment by itself
-- [ ] A refund: "not paid", the access is over
-- [ ] Monobank's own page in its test mode
+- [x] A new buyer pays: no account before the payment, one after it
+- [x] The letter, the password, the program on his screen
+- [x] A declined card: "not paid", then the order closes and leaves no account
+- [x] A wrong address is repaired, the old link is dead
+- [x] An address that belongs to somebody is not given away
+- [x] Bought and set no password: a letter instead of a second payment, the dead link brings a new one
+- [x] An address with an account goes through the sign-in to the payment
+- [x] The bank said nothing: the page finds the payment by itself
+- [x] A refund: "not paid", the access is over
+- [x] Monobank's own page in its test mode
+
+**His check, 2027-01-02.** «чек-лист прошёл, всё работает идеально, можем релизить» (10:01 UTC); asked about both checklists, he answered «прошёл оба», and to the scope of the release «да, всё верно» (10:04 UTC).
+
+**Merged** on that word on 2027-01-02, squash `d656efc2`. Its migration `20261231040827_storefront_billing_orders` is on production.
