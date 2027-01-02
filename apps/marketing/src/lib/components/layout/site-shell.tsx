@@ -12,10 +12,11 @@ import { QueryProvider } from "@repo/query";
 
 import { StructuredData } from "@app/lib/components/seo";
 import { SiteProvider } from "@app/lib/site";
-import { readSite } from "@app/lib/site/server";
+import { readPreviewedLanguage, readSite } from "@app/lib/site/server";
 
 import { Footer } from "./footer";
 import { MarketingHeader } from "./header";
+import { PreviewFrame } from "./preview";
 import { SkipLink } from "./skip-link";
 
 const isVercelDeployment = !!process.env.VERCEL_ENV;
@@ -25,34 +26,48 @@ export type SiteShellProps = {
   children: ReactNode;
 };
 
-export const SiteShell = async ({ locale, children }: SiteShellProps): Promise<ReactNode> => (
-  <html lang={locale}>
-    <head>
-      <StructuredData type="website" />
-      <StructuredData type="organization" />
-    </head>
+export const SiteShell = async ({ locale, children }: SiteShellProps): Promise<ReactNode> => {
+  const [site, previewedLanguage] = await Promise.all([readSite(locale), readPreviewedLanguage()]);
 
-    <body id="body-dom-anchor" className={fontVariables}>
-      <NextProvider>
-        <MotionConfig reducedMotion="user">
-          <QueryProvider>
-            <SiteProvider site={await readSite(locale)}>
-              <SkipLink />
+  const page = (
+    <SiteProvider site={site}>
+      <SkipLink />
 
-              <MarketingHeader />
+      <MarketingHeader />
 
-              <Box component="main" id="main-content" sx={{ minHeight: "100dvh" }}>
-                {children}
-              </Box>
+      <Box component="main" id="main-content" sx={{ minHeight: "100dvh" }}>
+        {children}
+      </Box>
 
-              <Footer />
-            </SiteProvider>
+      <Footer />
+    </SiteProvider>
+  );
 
-            {isVercelDeployment && <Analytics />}
-            {isVercelDeployment && <SpeedInsights />}
-          </QueryProvider>
-        </MotionConfig>
-      </NextProvider>
-    </body>
-  </html>
-);
+  return (
+    <html lang={locale}>
+      <head>
+        <StructuredData type="website" />
+        <StructuredData type="organization" />
+      </head>
+
+      <body id="body-dom-anchor" className={fontVariables}>
+        <NextProvider>
+          <MotionConfig reducedMotion="user">
+            <QueryProvider>
+              {previewedLanguage === null ? (
+                page
+              ) : (
+                <PreviewFrame language={previewedLanguage} locale={locale}>
+                  {page}
+                </PreviewFrame>
+              )}
+
+              {isVercelDeployment && <Analytics />}
+              {isVercelDeployment && <SpeedInsights />}
+            </QueryProvider>
+          </MotionConfig>
+        </NextProvider>
+      </body>
+    </html>
+  );
+};
