@@ -18,7 +18,7 @@ Required in this app:
 - `DATABASE_URL` — Postgres connection string for read-only CMS queries.
 - `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_MARKETING_URL` — used by HTTP loopback ([ADR 0010](../../docs/adr/0010-bff-via-http-loopback-for-rsc.md)) and cross-app links.
 
-Optional: `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` (rate limiting on contact forms), Sentry tokens, `SKIP_ENV_VALIDATION=1` (CI/build bypass).
+Optional: `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` (rate limiting on contact forms), Sentry tokens, `SKIP_ENV_VALIDATION=1` (CI/build bypass), `REVALIDATE_SECRET` (the value the admin has: the preview of a disabled language and the refresh after a save do not work without it, see [`docs/DEPLOY.md`](../../docs/DEPLOY.md#the-secret-of-the-admin-and-the-site)).
 
 ## Layout
 
@@ -28,10 +28,12 @@ src/
     (en)/                 English, at the unprefixed addresses: root layout, 404, error page
       (pages)/            home, storefront, about, contact, faq, blog, blog/[slug]
     [locale]/             Every other enabled language, under /{code}: root layout, 404, error page
-      (site)/layout.tsx   The guard: 404 unless the segment is an enabled language
+      (site)/layout.tsx   The guard: 404 unless the segment is an enabled language, or one this browser previews
       (site)/(pages)/     home, storefront, about, contact, faq
       (site)/[...rest]/   404 for an address no page owns
     api/                  Route handlers (CMS read endpoints, contact and lead intake, revalidation)
+      preview/            The way into the preview of a disabled language
+      preview/exit/       The way out of it
   modules/                One folder per page: page.ts (its definition), index.tsx, sections/
   lib/
     site/                 The language of the page, its words and its links (client and server)
@@ -45,7 +47,7 @@ Modules: `home`, `blog`, `blog-article`, `contact`, `faq`, `about`, `storefront`
 
 ## Languages
 
-The address decides the language: `/about` is English, `/uk/about` is Ukrainian. The blog is English only. A language that is disabled or unknown is a 404. The decisions behind this are in [ADR 0048](../../docs/adr/0048-marketing-locale-routing-and-chrome.md).
+The address decides the language: `/about` is English, `/uk/about` is Ukrainian. The blog is English only. A language that is unknown is a 404, and so is a disabled one, except to the coach while he previews it ([below](#the-preview-of-a-disabled-language)). The decisions behind this are in [ADR 0048](../../docs/adr/0048-marketing-locale-routing-and-chrome.md).
 
 ### In a client component
 
@@ -54,7 +56,7 @@ The address decides the language: `/about` is English, `/uk/about` is Ukrainian.
 | Member                           | What it is                                                                                                                                                                    |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `locale`                         | The language of the page                                                                                                                                                      |
-| `languages`                      | The enabled languages, in the coach's order; empty when the list cannot be read                                                                                               |
+| `languages`                      | The enabled languages and the previewed one, in the coach's order; empty when the list cannot be read                                                                         |
 | `chrome`                         | The words of `navigation`, `footer`, `leadForm` and `errors`. Each part has the `locale` it was served in and its `words`; each word is `{ text, locale }` and is never blank |
 | `href(stored)`                   | An address in the page's language: `/storefront` becomes `/uk/storefront`. External addresses, hashes and blog paths stay as they are                                         |
 | `langAttribute(own, enclosing?)` | The `lang` for an element whose text is in `own`, or `undefined` when none is needed. `enclosing` is the language of the element around it, the page's by default             |
@@ -94,6 +96,13 @@ export const ReadyNote = () => {
 ### In a server component
 
 `readSite(locale)` from `@app/lib/site/server` gives the same `locale`, `languages` and `chrome`, once per render. Pass `locale` down from the page definition; do not read it from the address.
+
+### The preview of a disabled language
+
+The coach presses "Preview" in the admin and gets a signed cookie for one language, for 8 hours. While the cookie is valid, that language is served to his browser as if it were enabled, under a strip that says so and holds the exit. The decision is in [ADR 0049](../../docs/adr/0049-previewing-a-disabled-language.md). Two things have to respect it:
+
+- **A new reader of CMS pages** takes its functions from `await readPagesApi(locale)` (`src/lib/site/server/pages-api.ts`), never from `cmsPagesPublicApi` or `cmsPagesPreviewApi` directly. The first would answer 404 in a preview; the second checks no cookie and would show the language to everybody. A list of languages comes from `readLanguageCatalog()` beside it.
+- **Anything new that is fixed to the top of the window** has to stand under the strip, or the strip covers it. `PreviewFrame` (`src/lib/components/layout/preview/index.tsx`) holds the rules, and they exist only during a preview. An element inside the page (the header, the skip link) gets `top: auto`, which puts a fixed box at its place in the flow, right under the strip. A portal (the menu's drawer, the dialogs) gets the measured height of the strip as its `top`.
 
 ### Add a word to the chrome
 
@@ -167,6 +176,7 @@ The contact form and the lead form are built from the same pieces. A third publi
 - [ADR 0045 — Localization is CMS data](../../docs/adr/0045-cms-managed-localization.md)
 - [ADR 0046 — Chrome, page SEO and the offer are CMS sections](../../docs/adr/0046-chrome-and-seo-as-cms-sections.md)
 - [ADR 0048 — Route trees, in-process chrome and the language mark](../../docs/adr/0048-marketing-locale-routing-and-chrome.md)
+- [ADR 0049 — Looking at a language before it is public](../../docs/adr/0049-previewing-a-disabled-language.md)
 - [ADR 0020 — API design decisions](../../docs/adr/0020-api-design-decisions.md) (pagination, error shape)
 
 See the root [README](../../README.md) for the full architecture overview.

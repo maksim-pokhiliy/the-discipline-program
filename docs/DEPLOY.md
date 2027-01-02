@@ -75,6 +75,33 @@ Every env var is validated by `@repo/env` (Zod via `@t3-oss/env-nextjs`) when it
 | `LEGACY_MOBILE_API_BASE_URL`    | Server | Admin, Platform | Legacy Spring backend base URL; nothing calls it for publishing since 2026-10-03 (P4.1a) — still REQUIRED at boot until P4.1b removes the connector                                                                                                         |
 | `MOBILE_SHIM_JWT_SECRET`        | Server | Platform        | Signs the bearer token the App-Store iOS app stores for `/api/v1/*` (min 32 chars)                                                                                                                                                                          |
 
+### The secret of the admin and the site
+
+`REVALIDATE_SECRET` is optional, on the admin project and on the marketing project, with the same value on both. Make it with `openssl rand -base64 32`; it has to be random, because what is signed with it lets its holder test guesses. Two things need it:
+
+- **Preview** on the Languages page opens the site in a language that is still off ([ADR-0049](adr/0049-previewing-a-disabled-language.md)). Without the variable on the admin the link answers that the preview is not set up yet. Without it on the site, or with another value there, the site answers 403 and one sentence.
+- **Saving a page section** makes the admin tell the site to refresh that page. Without the variable on the admin it does not tell; without it on the site, or with another value there, the site answers 401 and the admin logs it. The save succeeds either way, and because every page of the site renders per request, visitors see the new text all the same.
+
+The order:
+
+1. **Code first.** The code that takes the secret as a bearer token is merged. Nothing changes while the variable is unset.
+2. **Set the variable** on both projects for Production. The live deployments do not see it: a deployment keeps the variables it was made with, so older code, which puts the secret into an address, never gets this one.
+3. **The ordinary release** ("Releasing to production" below): admin, marketing, platform. Between the first two the new admin meets the old site: Preview shows the site's 404 and a section save logs a 401. Visitors notice neither.
+
+A rollback of either app needs nothing: a deployment older than the variable does not have it, so the preview is off until the next release.
+
+A new value works only after both apps are deployed again. It ends every preview that is open; the coach presses Preview again.
+
+To check the site, with the value in a shell variable so that it does not stand in the history:
+
+```bash
+read -rs REVALIDATE_SECRET
+curl -sS -H "Authorization: Bearer $REVALIDATE_SECRET" 'https://www.thedisciplineprogram.com/api/revalidate?path=/'
+unset REVALIDATE_SECRET
+```
+
+`{"revalidated":true,"path":"/"}` means that the site has this value; a 401 that it has none or another.
+
 ### Billing variables
 
 All optional, platform only. A purchase with a price above 0, an order from the site, a retry of the stored card and the Monobank webhook need both `MONOBANK_MERCHANT_TOKEN` and `BILLING_ENCRYPTION_KEY`: without either they answer 503 `PAYMENTS_UNAVAILABLE` and write nothing, and the hourly run charges nobody. Everything else works, a free product included.
