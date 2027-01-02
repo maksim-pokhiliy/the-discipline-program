@@ -1,5 +1,5 @@
 const TOKEN_IN_PATH = /((?:invite|password-reset|reset-password)(?:\/|%2F))[\w-]{32,}/gi;
-const SECRET_IN_QUERY = /((?:^|[?&])secret=)[^&#\s"']+/gi;
+const SECRET_IN_QUERY = /((?:^|[?&])(?:secret|proof)=)[^&#\s"']+/gi;
 const TOKEN_MASK = "$1[token]";
 const SECRET_MASK = "$1[secret]";
 const SDK_OWN_KEY = "sdkProcessingMetadata";
