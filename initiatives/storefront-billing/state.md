@@ -138,7 +138,7 @@ Prior: **FOUNDED 2026-09-23.** Two days of dialogue distilled: the Apple-vs-Mono
 
 ## Next action
 
-**▶ P2.1**: his answers to the contour in `step-2.1-gate.md`. The brief `design-2.2-purchase.md` goes to the designer through him. The rest of this section is 0.4f2, which comes before 2.2 and has its prompt ready.
+**▶ The designer has three briefs since 2027-01-02**, carried by the owner: `design-2.2-purchase.md` (refreshed by what 2.1 and 0.4f2 built), `design-2.3-subscription.md` and `design-small-questions.md` (SB-128, the preview of 0.4f3). 2.2 waits for the answer to the first, 2.3 for the second; 2.1d needs no designer. The screens of 3.1 and 3.2 get briefs before their steps. The rest of this section is 0.4f2, which comes before 2.2 and has its prompt ready.
 
 **▶ P0.4f2: marketing in two languages** (`step-0.4f2-prompt.md`), on the owner's word. The mode is asked again, the branch is `feat/storefront-billing-marketing-locales` from `main`, and the local content already stands in its true state (`seed.ts --site=en`, 2026-12-22). Its release goes the way 0.4f1's did unless the owner connects the repository again: CLI deployments from a clean clone, on his word each time (`docs/DEPLOY.md`, "Releasing to production"). SB-126 (the missing share image) and SB-127 (the founder's name in the structured data, which needs the owner's fact) are candidates to ride with it. The local database was rebuilt on 2026-12-22 with the page content in both languages and the training plan with enrolled athletes; the gate record of 0.4f1 says where the scripts live, and `bootstrap.ts` beside them creates the language and the three products an empty database needs first. A session that resumes here reads that gate record from `main` first.
 
