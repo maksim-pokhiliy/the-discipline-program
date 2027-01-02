@@ -1329,3 +1329,11 @@ The owner asked for the next step in the same session, on top of #512, with the 
 - **The line heights (SB-128).** The proposal is taken whole: `hero` 1.1, `h1` to `h3` 1.15, `h4` 1.2, which leaves a ramp of three steps. Built in #558 and measured again: every size keeps a clear row between two lines of capitals.
 - **The preview of a disabled language (SB-53).** A link on the row of the admin's table and a yellow strip over the site. Two questions came back to us; the planner proposes one rule for both, the preview shows what a visitor will see.
 - **Next:** his word on the merge of #558 and on when to build the preview.
+
+## 2027-01-02 — the frames of the subscription, 2.3 (claude)
+
+- **Read, not rendered.** Three pages in the mockups of the profile, the timetable and the workout, and the designer's document with 95 strings. The planner read their source against the brief, the letters and the server; the viewer does not open them from here, so the look on a screen is the designer's to check.
+- **Accepted** with the departures of the designer: a failed charge is yellow and not red, the tries are counted only when it matters, the line on the timetable is pinned and has no close button.
+- **The six questions** are answered by the code and by earlier rulings, none is the owner's (`design-2.3-subscription-review.md`): a new card and a cancel stay open while the bank waits for a confirmation, because the server takes the waiting page away first; a new card becomes the one for the next charges, and the screen says so; the hour is in Kyiv time; the site opens in the same tab; a closed program names itself and not the workout (D-7); a closed card shows no price.
+- **Found on the way.** The frames know more than the server tells: SB-231. The one that matters most is the amount: after a raised price the card would name today's price, and the charge takes the old one.
+- **His to decide:** in which language the cabinet shows the subscription.
