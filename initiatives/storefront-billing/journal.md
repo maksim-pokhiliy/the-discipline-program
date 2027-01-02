@@ -1309,3 +1309,23 @@ The owner asked for the next step in the same session, on top of #512, with the 
 - **Counts of 2.1b and 2.1c** are in their entries of 2026-12-31; nothing of the code changed since but that helper.
 - **His five answers.** D-35 is new; SB-184 and SB-203 stay open with his words; SB-221 went to #555; the password after a changed address stays.
 - **Next:** his run of the script with the site's words, his word for #555, then 2.1d.
+
+## 2027-01-02 — the site's forms keep the address, on production (claude)
+
+- **His word.** «мержи» for #555 and, since the release had gone out a few minutes before it, «да, выкладывай» for one more deployment of the site. Both are in `step-0.4f2-gate.md` with the deployment.
+- **Before the merge** the repair was laid over the `main` of the release and run together with the coach's new letter about a contact message (2.1c), which the checks of #555 had not seen: 2,174 tests green, and that letter takes the contact as text only, never as an address or a subject.
+- **Next:** unchanged, his run of the script with the site's words, then 2.1d.
+
+## 2027-01-02 — three briefs for the designer (claude)
+
+- **His word.** «дай пожалуйста всё что у нас накопилось для дизайнера, отнесу сразу».
+- **2.2 was out of date in its states, not in its rulings.** Written before the server existed, it missed five answers of the start and of the sign-in, and four states of the page after the payment. They come from the contracts and the README of billing now. A free program on its card (SB-17) joined it.
+- **2.3 has its brief.** The profile design (`Athlete Profile v2`) holds nothing about a subscription. Two calls of the planner, under his veto: "buy again" and "pay for the next period" open the program's dialog on the site, so the way to pay and the consent stand in one place; a line on the timetable tells of an overdue payment, because the profile is seldom opened and the grace is 48 hours.
+- **Open before 2.3 is built:** in which language the cabinet shows the subscription to a buyer who reads Ukrainian. The strings are asked for in both.
+- **Not written:** 3.1 and 3.2 have no contour agreed with him, so no brief.
+
+## 2027-01-02 — the designer's answer to the small questions (claude)
+
+- **The line heights (SB-128).** The proposal is taken whole: `hero` 1.1, `h1` to `h3` 1.15, `h4` 1.2, which leaves a ramp of three steps. Built in #558 and measured again: every size keeps a clear row between two lines of capitals.
+- **The preview of a disabled language (SB-53).** A link on the row of the admin's table and a yellow strip over the site. Two questions came back to us; the planner proposes one rule for both, the preview shows what a visitor will see.
+- **Next:** his word on the merge of #558 and on when to build the preview.
