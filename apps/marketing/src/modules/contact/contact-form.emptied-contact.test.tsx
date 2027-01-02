@@ -26,7 +26,8 @@ vi.mock("@repo/env/base", async () => (await import("@app/test/mocks")).buildBas
 vi.mock("next/navigation", async () => (await import("@app/test/mocks")).buildNextNavigationMock());
 
 const { fieldLabels } = CONTACT_FORM_WORDS;
-const TAG_LIKE_ADDRESS = "<olena@example.com>";
+const ADDRESS_IN_BRACKETS = "<olena@example.com>";
+const SPACES = "   ";
 const UKRAINIAN_LINE = UKRAINIAN_CHROME.leadForm.words.contactRequiredMessage.text;
 const ENGLISH_LINE = ENGLISH_CHROME.leadForm.words.contactRequiredMessage.text;
 
@@ -57,10 +58,10 @@ beforeEach(() => {
 
 describe("a contact of which the cleaning leaves nothing", () => {
   it.each([
-    { typed: "a tag-like address", contact: TAG_LIKE_ADDRESS, site: UKRAINIAN_SITE },
-    { typed: "tags alone", contact: "<b></b>", site: UKRAINIAN_SITE },
+    { typed: "spaces alone", contact: SPACES, site: UKRAINIAN_SITE },
+    { typed: "a no-break space alone", contact: "\u00a0", site: UKRAINIAN_SITE },
     { typed: "zero-width characters alone", contact: "\u200b\u200d", site: UKRAINIAN_SITE },
-    { typed: "a tag-like address in English", contact: TAG_LIKE_ADDRESS, site: ENGLISH_SITE },
+    { typed: "spaces alone in English", contact: SPACES, site: ENGLISH_SITE },
   ])("holds the button and sends nothing: $typed", async ({ contact, site }) => {
     renderFilledForm(site, contact);
     await settle();
@@ -77,7 +78,7 @@ describe("a contact of which the cleaning leaves nothing", () => {
     { language: "Ukrainian", site: UKRAINIAN_SITE, line: UKRAINIAN_LINE },
     { language: "English", site: ENGLISH_SITE, line: ENGLISH_LINE },
   ])("shows the required line in $language once the field is left", async ({ site, line }) => {
-    renderFilledForm(site, TAG_LIKE_ADDRESS);
+    renderFilledForm(site, SPACES);
     await settle();
 
     expect(lineUnder(fieldLabels.contact)).toBe("");
@@ -90,15 +91,15 @@ describe("a contact of which the cleaning leaves nothing", () => {
     expect(submitButton()).toBeDisabled();
   });
 
-  it("is sent once it is corrected", async () => {
-    renderFilledForm(UKRAINIAN_SITE, TAG_LIKE_ADDRESS);
+  it("is sent once it is corrected, an address in angle brackets as typed", async () => {
+    renderFilledForm(UKRAINIAN_SITE, SPACES);
     leave(fieldLabels.contact);
 
     await waitFor(() => {
       expect(lineUnder(fieldLabels.contact)).toBe(UKRAINIAN_LINE);
     });
 
-    type(fieldLabels.contact, "olena@example.com");
+    type(fieldLabels.contact, ADDRESS_IN_BRACKETS);
 
     await waitFor(() => {
       expect(lineUnder(fieldLabels.contact)).toBe("");
@@ -112,7 +113,7 @@ describe("a contact of which the cleaning leaves nothing", () => {
           path: "/api/public/contact",
           body: {
             name: "Олена",
-            contact: "olena@example.com",
+            contact: ADDRESS_IN_BRACKETS,
             program: "",
             message: "Добрий день",
           },

@@ -226,6 +226,19 @@ describe("leadNotificationEmail", () => {
     expect(result.html).toContain(ESCAPED_IMG);
   });
 
+  it("shows a contact and a message in angle brackets as text, in html and in plain text", async () => {
+    const result = await renderEmail(
+      leadNotificationEmail,
+      makeLeadProps({ contact: "Олена <olena@example.com>", message: IMG_PAYLOAD }),
+    );
+
+    expect(result.html).toContain("Олена &lt;olena@example.com&gt;");
+    expect(result.html).toContain(ESCAPED_IMG);
+    expect(result.html).not.toContain("<olena");
+    expect(result.html).not.toContain("<img");
+    expect(result.text).toContain("Олена <olena@example.com>");
+  });
+
   it("escapes a script payload injected through the program preview preheader", async () => {
     const result = await renderEmail(
       leadNotificationEmail,
