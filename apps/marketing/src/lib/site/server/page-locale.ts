@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 
 import { DEFAULT_LOCALE_CODE, type LocaleCode, localeCodeSchema } from "@repo/contracts/cms/locale";
 
-import { readEnabledLanguages } from "./enabled-languages";
+import { readLanguageCatalog } from "./language-catalog";
 
 const enabledLocaleOf = async (segment: string): Promise<LocaleCode | null> => {
   const parsed = localeCodeSchema.safeParse(segment);
@@ -11,7 +11,7 @@ const enabledLocaleOf = async (segment: string): Promise<LocaleCode | null> => {
     return null;
   }
 
-  const languages = await readEnabledLanguages();
+  const { languages } = await readLanguageCatalog();
 
   return languages.some(({ code }) => code === parsed.data) ? parsed.data : null;
 };
