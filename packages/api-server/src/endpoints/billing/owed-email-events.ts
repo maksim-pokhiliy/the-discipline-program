@@ -22,12 +22,11 @@ export const owePaid = async (
   now: Date,
 ): Promise<void> => {
   const { id: purchaseId, kind } = purchase;
+  const facts = paidFactsOf(paid, purchase);
 
   if (kind !== "RENEWAL" && (await hasNoPassword(tx, paid.userId))) {
-    await oweLetterWithLinkInTx(tx, paid, purchase, now);
+    await oweLetterWithLinkInTx(tx, paid, { kind: "ACTIVE", purchaseId, facts }, now);
   } else if (!isPeriodOver) {
-    const facts = paidFactsOf(paid, purchase);
-
     await oweEmail(
       tx,
       paid,
@@ -100,6 +99,14 @@ export const oweEndsSoon = async (
   };
 
   await oweEmail(tx, subscription, { kind: "ENDS_SOON", periodEnd, facts }, now);
+};
+
+export const owePasswordReminder: (
+  tx: TxClient,
+  subscription: Subscription,
+  now: Date,
+) => Promise<void> = async () => {
+  throw new Error("owePasswordReminder is not implemented");
 };
 
 const accessAfterStopOf = (

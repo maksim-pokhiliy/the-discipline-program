@@ -13,6 +13,7 @@ import {
   type EndsSoonNoticeFacts,
   type ProgramClosedNoticeFacts,
   type NoPasswordNoticeFacts,
+  type PasswordReminderNoticeFacts,
   type NewcomerNoticeFacts,
 } from "./subscription-facts";
 import { type SubscriptionNotice } from "./subscription-notice";
@@ -240,6 +241,13 @@ export const endsSoonWording = (
       ...(canBuyAgain ? [lines.payNextPeriod] : []),
     ],
   };
+};
+
+export const passwordReminderWording: (
+  facts: PasswordReminderNoticeFacts,
+  language?: string,
+) => SubscriptionWording = () => {
+  throw new Error("passwordReminderWording is not implemented");
 };
 
 export const programClosedWording = (

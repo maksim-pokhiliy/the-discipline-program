@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 
-import { type Purchase, type Subscription } from "@prisma/client";
+import { type Prisma, type Subscription } from "@prisma/client";
 
 import { letterLanguageOf } from "@repo/email";
 import { billingEnv } from "@repo/env/billing";
@@ -9,10 +9,11 @@ import { PaymentsUnavailableError } from "@repo/errors";
 import { prisma } from "../../db/client";
 import { type TxClient } from "../../db/tx";
 import { findOrThrow, withMappedErrors } from "../../utils";
+import { holdLiveLinksInTx } from "../iam/account-by-email";
 import { iamInviteTokenApi, lockAccountLinks } from "../iam/invite-token";
 import { hashPlainToken } from "../iam/plain-token";
 
-import { eventKeyOf, writeOwedEmail } from "./owed-email";
+import { eventKeyOf, type LinkedEmailEvent, writeOwedEmail } from "./owed-email";
 import { paidFactsOf } from "./owed-email-facts";
 import { type ClaimedEmail, type LetterLink, type PasswordLink } from "./owed-email-truth";
 import { platformUrl } from "./purchase-invoice";
@@ -23,7 +24,12 @@ const LINK_KEY_BYTES = 32;
 const MS_PER_HOUR = 3_600_000;
 const AGAIN = "again";
 
-type LetterOfPurchase = Pick<Purchase, "id" | "amountCents" | "currency">;
+export const WITHOUT_PASSWORD = {
+  password: null,
+  deletedAt: null,
+} satisfies Prisma.UserWhereInput;
+
+export const canDeriveLinks = (): boolean => billingEnv.BILLING_ENCRYPTION_KEY !== undefined;
 
 const derivePlainToken = (eventKey: string): string => {
   const key = billingEnv.BILLING_ENCRYPTION_KEY;
@@ -54,18 +60,28 @@ export const hasNoPassword = async (
   userId: string,
 ): Promise<boolean> =>
   (await client.user.findFirst({
-    where: { id: userId, password: null, deletedAt: null },
+    where: { id: userId, ...WITHOUT_PASSWORD },
     select: { id: true },
   })) !== null;
 
+export const holdPasswordInTx = async (tx: TxClient, userId: string): Promise<void> => {
+  await lockAccountLinks(tx, userId);
+  await holdLiveLinksInTx(tx, userId);
+};
+
 export const oweLetterWithLinkInTx = async (
   tx: TxClient,
-  subscription: Subscription,
-  purchase: LetterOfPurchase,
+  subscription: Pick<Subscription, "id" | "userId">,
+  event: LinkedEmailEvent,
   now: Date,
 ): Promise<void> => {
+  if (event.kind === "PASSWORD_REMINDER") {
+    throw new Error("oweLetterWithLinkInTx: PASSWORD_REMINDER is not implemented");
+  }
+
   const { id: subscriptionId, userId } = subscription;
-  const eventKey = eventKeyOf(subscriptionId, { kind: "ACTIVE", purchaseId: purchase.id });
+  const { kind, facts } = event;
+  const eventKey = eventKeyOf(subscriptionId, event);
 
   await lockAccountLinks(tx, userId);
 
@@ -79,9 +95,8 @@ export const oweLetterWithLinkInTx = async (
     plainToken: derivePlainToken(eventKey),
     now,
   });
-  const facts = paidFactsOf(subscription, purchase);
 
-  await writeOwedEmail(tx, subscriptionId, { eventKey, kind: "ACTIVE", facts, lapsesAt }, now);
+  await writeOwedEmail(tx, subscriptionId, { eventKey, kind, facts, lapsesAt }, now);
 };
 
 export const oweLetterAgainInTx = async (
@@ -122,7 +137,7 @@ const findLiveLink = async (
   { eventKey, locale }: Pick<ClaimedEmail, "eventKey" | "locale">,
   now: Date,
 ): Promise<PasswordLink | null> => {
-  if (billingEnv.BILLING_ENCRYPTION_KEY === undefined) {
+  if (!canDeriveLinks()) {
     return null;
   }
 

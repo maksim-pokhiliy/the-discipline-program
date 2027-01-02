@@ -55,6 +55,10 @@ export const noPasswordFactsSchema = factsSchema.extend({
   canBuyAgain: z.boolean(),
 });
 
+export const passwordReminderFactsSchema = factsSchema.extend({
+  accessEndsAt: z.coerce.date(),
+});
+
 const owedContentSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("ACTIVE"), facts: paidFactsSchema }),
   z.object({ kind: z.literal("RENEWED"), facts: paidFactsSchema }),
@@ -65,6 +69,7 @@ const owedContentSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("ENDS_SOON"), facts: endsSoonFactsSchema }),
   z.object({ kind: z.literal("PROGRAM_CLOSED"), facts: programClosedFactsSchema }),
   z.object({ kind: z.literal("NO_PASSWORD"), facts: noPasswordFactsSchema }),
+  z.object({ kind: z.literal("PASSWORD_REMINDER"), facts: passwordReminderFactsSchema }),
 ]);
 
 export type OwedContent = z.infer<typeof owedContentSchema>;
@@ -85,6 +90,7 @@ export type CanceledFacts = FactsOfEvent<typeof canceledFactsSchema>;
 export type EndsSoonFacts = FactsOfEvent<typeof endsSoonFactsSchema>;
 export type ProgramClosedFacts = FactsOfEvent<typeof programClosedFactsSchema>;
 export type NoPasswordFacts = FactsOfEvent<typeof noPasswordFactsSchema>;
+export type PasswordReminderFacts = FactsOfEvent<typeof passwordReminderFactsSchema>;
 
 export const paidFactsOf = (
   { status, autoRenew, currentPeriodEnd: accessEndsAt }: Subscription,

@@ -46,4 +46,6 @@ export type NoPasswordNoticeFacts = NoticeFacts & {
   canBuyAgain: boolean;
 };
 
+export type PasswordReminderNoticeFacts = NoticeFacts & { accessEndsAt: Date };
+
 export type NewcomerNoticeFacts = PaidNoticeFacts & { isInGrace: boolean; isAccessOver: boolean };

@@ -4,6 +4,7 @@ import { SubscriptionStatus } from "@repo/contracts/billing/subscription";
 import {
   type NewcomerNoticeFacts,
   type PaidNoticeFacts,
+  type PasswordReminderNoticeFacts,
   type SubscriptionNotice,
 } from "@repo/email";
 
@@ -33,9 +34,14 @@ export type LetterLink =
   | { kind: "LIVE"; passwordLink: PasswordLink };
 
 export type LetterContent =
-  | Exclude<OwedContent, { kind: "ACTIVE" }>
+  | Exclude<OwedContent, { kind: "ACTIVE" | "PASSWORD_REMINDER" }>
   | { kind: "ACTIVE"; facts: PaidNoticeFacts }
-  | { kind: "NEWCOMER"; facts: NewcomerNoticeFacts; passwordLink: PasswordLink };
+  | { kind: "NEWCOMER"; facts: NewcomerNoticeFacts; passwordLink: PasswordLink }
+  | {
+      kind: "PASSWORD_REMINDER";
+      facts: PasswordReminderNoticeFacts;
+      passwordLink: PasswordLink;
+    };
 
 type EmailVerdict =
   | { kind: "SEND"; content: LetterContent }
@@ -99,6 +105,8 @@ const isStillTrue = (
         isEndStillAsTold(facts, state, now) &&
         eventKey === eventKeyOf(subscription.id, { kind, periodEnd })
       );
+    case "PASSWORD_REMINDER":
+      throw new Error("isStillTrue: PASSWORD_REMINDER is not implemented");
   }
 };
 
@@ -137,6 +145,10 @@ const contentNow = (
   link: LetterLink,
   now: Date,
 ): LetterContent => {
+  if (content.kind === "PASSWORD_REMINDER") {
+    throw new Error("contentNow: PASSWORD_REMINDER is not implemented");
+  }
+
   if (content.kind !== "ACTIVE") {
     return content;
   }
