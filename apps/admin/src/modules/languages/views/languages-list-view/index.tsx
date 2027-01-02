@@ -9,19 +9,17 @@ import { LanguagePreviewNotice } from "../../components";
 import { LanguagesListSection } from "../../sections";
 
 export const LanguagesListView = (): ReactElement => (
-  <AdminListView
-    queryResult={useLocales()}
-    loadingMessage="Loading languages..."
-    title="Languages"
-    subtitle="Languages of the marketing site and their translation progress"
-  >
-    {(locales) => (
-      <>
-        <Suspense>
-          <LanguagePreviewNotice />
-        </Suspense>
-        <LanguagesListSection locales={locales} />
-      </>
-    )}
-  </AdminListView>
+  <>
+    <Suspense>
+      <LanguagePreviewNotice />
+    </Suspense>
+    <AdminListView
+      queryResult={useLocales()}
+      loadingMessage="Loading languages..."
+      title="Languages"
+      subtitle="Languages of the marketing site and their translation progress"
+    >
+      {(locales) => <LanguagesListSection locales={locales} />}
+    </AdminListView>
+  </>
 );

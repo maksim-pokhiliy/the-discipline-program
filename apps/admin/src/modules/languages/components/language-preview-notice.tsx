@@ -1,6 +1,6 @@
 import { type ReactElement } from "react";
 
-import { Alert, type AlertColor } from "@mui/material";
+import { Alert, type AlertColor, Container } from "@mui/material";
 import { useSearchParams } from "next/navigation";
 
 import {
@@ -36,8 +36,8 @@ export const LanguagePreviewNotice = (): ReactElement | null => {
   const { severity, text } = NOTICES[problem.data];
 
   return (
-    <Alert severity={severity} sx={{ mb: 3 }}>
-      {text}
-    </Alert>
+    <Container maxWidth="xl" sx={{ pt: 4, pb: 2 }}>
+      <Alert severity={severity}>{text}</Alert>
+    </Container>
   );
 };
