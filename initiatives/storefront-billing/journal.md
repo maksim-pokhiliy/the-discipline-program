@@ -1309,3 +1309,9 @@ The owner asked for the next step in the same session, on top of #512, with the 
 - **Counts of 2.1b and 2.1c** are in their entries of 2026-12-31; nothing of the code changed since but that helper.
 - **His five answers.** D-35 is new; SB-184 and SB-203 stay open with his words; SB-221 went to #555; the password after a changed address stays.
 - **Next:** his run of the script with the site's words, his word for #555, then 2.1d.
+
+## 2027-01-02 — the site's forms keep the address, on production (claude)
+
+- **His word.** «мержи» for #555 and, since the release had gone out a few minutes before it, «да, выкладывай» for one more deployment of the site. Both are in `step-0.4f2-gate.md` with the deployment.
+- **Before the merge** the repair was laid over the `main` of the release and run together with the coach's new letter about a contact message (2.1c), which the checks of #555 had not seen: 2,174 tests green, and that letter takes the contact as text only, never as an address or a subject.
+- **Next:** unchanged, his run of the script with the site's words, then 2.1d.
