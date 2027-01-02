@@ -48,4 +48,10 @@ The design and the plan came from one agent after the research. Ratified: one pu
 
 **To the ledger at the close:** the platform's two private page-load checks; `.env.example` and the root README, which do not name the variable; the admin's sign-in, which returns an admin to an address that does not exist.
 
-**Beside it runs 2.2a** (the purchase on the site), which changes the English root layout, the proxy and the site's data. Whoever merges second lays his branch over the other and runs the suite again. Ledger numbers: SB-232 to SB-239 are 2.2a's, from SB-240 on 2.3's, from SB-250 on this step's.
+**Beside it runs 2.2a** (the purchase on the site), which changes the English root layout, the proxy and the site's data. Whoever merges second lays his branch over the other and runs the suite again. Ledger numbers: SB-232 to SB-239 are 2.2a's, from SB-240 on 2.3's, SB-250 to SB-259 2.1d's, from SB-260 on this step's.
+
+## Boundary 1, 2027-01-02 (claude)
+
+Before any line of the code: the surface with nothing behind it, then the tests, written from the requirements by an agent that will not write the code. 383 tests in 25 files: 287 red, because the behaviour is not there yet, and 96 green, because they pin what has to stay. 101 of the red ones stop at the first call that signs a value, so their later lines have not run yet.
+
+Seven points, all ruled by the planner. Five were no hole. Two closed a gap of the plan: a value signed with an empty secret is never read, and English always counts as public, whatever the table of languages holds.
