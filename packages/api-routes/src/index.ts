@@ -30,7 +30,6 @@ export { createHealthHandler, createReadyHandler, createVersionHandler } from ".
 export { CACHE_POLICY, withCacheControl } from "./cache-control";
 export { createCrossOrigin } from "./cross-origin";
 export type { CrossOrigin } from "./cross-origin";
-export { isCronAuthorized } from "./cron-secret";
 export { isBearerAuthorized } from "./bearer-secret";
 export { readSignedValue, signValue } from "./signed-value";
 export { isPageLoad } from "./page-load";
