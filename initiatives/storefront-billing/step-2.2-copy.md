@@ -118,7 +118,7 @@ The designer's copy table (canvas 01, page `Purchase-spec`, 2027-01-02) as the s
 
 | String                   | Where                                                                                                             | English                                | Ukrainian                              |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------- | -------------------------------------- |
-| `grid.offerAcceptLabel`  | Under the main button of the purchase, the whole line is the link. Absent while the offer has no text             | By paying, you accept the public offer | Оплачуючи, ти приймаєш публічну оферту |
+| `grid.offerAcceptLabel`  | **Not in the code yet, 0.4g brings it.** Under the main button of the purchase, the whole line is the link        | By paying, you accept the public offer | Оплачуючи, ти приймаєш публічну оферту |
 | `grid.freeLabel`         | The free program on its card and in its dialog, followed by “ · ” and the period                                  | Free                                   | Безкоштовно                            |
 | `grid.modalActionLabel`  | Button of step 1. Leads to the payment step, or to the lead form for a free program and a program without a price | Get started                            | Почати                                 |
 | `grid.modalDismissLabel` | Close buttons                                                                                                     | Close                                  | Закрити                                |
