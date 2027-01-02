@@ -1337,3 +1337,8 @@ The owner asked for the next step in the same session, on top of #512, with the 
 - **The six questions** are answered by the code and by earlier rulings, none is the owner's (`design-2.3-subscription-review.md`): a new card and a cancel stay open while the bank waits for a confirmation, because the server takes the waiting page away first; a new card becomes the one for the next charges, and the screen says so; the hour is in Kyiv time; the site opens in the same tab; a closed program names itself and not the workout (D-7); a closed card shows no price.
 - **Found on the way.** The frames know more than the server tells: SB-231. The one that matters most is the amount: after a raised price the card would name today's price, and the charge takes the old one.
 - **His answer the same day:** the cabinet shows the subscription in the language of the letters (D-36).
+
+## 2027-01-02 — the frames of 2.3 are final, and the preview of a language starts (claude)
+
+- **2.3.** The designer sent the second version with every correction in it. The planner compared the two documents string by string and accepted it, with one call of the designer beyond the answers: while the bank waits for a confirmation, its page is the filled button and the new card is outlined (`design-2.3-subscription-review.md`, the last section). 2.3 is not started, its time is the owner's to say.
+- **0.4f3 runs,** on his «Сейчас» of the same day (`step-0.4f3-gate.md`). The mode is full by the planner's recommendation, which the owner has not confirmed. Nothing of it waits for 2.2 or 2.1d, and it needs no migration.
