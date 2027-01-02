@@ -13,12 +13,9 @@ import {
 } from "@app/lib/components/localized-editor/section-field";
 import { useUploadImage } from "@app/lib/hooks";
 
-type SectionImageFieldProps = { name: string; onRemoveImage?: (url: string) => void };
+type SectionImageFieldProps = { name: string };
 
-export const SectionImageField = ({
-  name,
-  onRemoveImage,
-}: SectionImageFieldProps): ReactElement => {
+export const SectionImageField = ({ name }: SectionImageFieldProps): ReactElement => {
   const { watch, setValue } = useFormContext<Record<string, string | undefined>>();
   const { mutate: uploadImage, isPending: isUploading } = useUploadImage();
   const isShared = useSectionField(name).mode === "shared";
@@ -35,12 +32,6 @@ export const SectionImageField = ({
     );
   };
   const handleRemove = () => {
-    const currentUrl = watch(name);
-
-    if (currentUrl) {
-      onRemoveImage?.(currentUrl);
-    }
-
     setValue(name, "", { shouldDirty: true });
   };
 

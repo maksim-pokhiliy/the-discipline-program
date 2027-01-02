@@ -44,6 +44,15 @@ const THIRD_LOCALE_ABOUT_HERO = { title: "A third locale's hero" };
 const THIRD_LOCALES = SEEDED_LOCALES.filter((locale) => locale.code !== UKRAINIAN.code);
 const UK_SEO = { title: "Пошуковий заголовок сторінки", description: "Пошуковий опис сторінки" };
 
+const ENGLISH_MARKS = {
+  hero: DEFAULT_LOCALE_CODE,
+  journey: DEFAULT_LOCALE_CODE,
+  credentials: DEFAULT_LOCALE_CODE,
+  personal: DEFAULT_LOCALE_CODE,
+  cta: DEFAULT_LOCALE_CODE,
+  seo: DEFAULT_LOCALE_CODE,
+};
+
 const ENGLISH_ABOUT_PAGE = {
   hero: ENGLISH_ABOUT_HERO,
   journey: FULL_SECTION_DATA[ABOUT.journey],
@@ -51,6 +60,7 @@ const ENGLISH_ABOUT_PAGE = {
   personal: FULL_SECTION_DATA[ABOUT.personal],
   cta: FULL_SECTION_DATA[ABOUT.cta],
   seo: FULL_SECTION_DATA[ABOUT.seo],
+  servedLocales: ENGLISH_MARKS,
 };
 
 const FALLBACK_CASES = sectionFallbackCases(ABOUT.hero, UK_ABOUT_HERO, UNPARSABLE_SECTION_DATA);
@@ -150,7 +160,11 @@ describe("cmsPagesPublicApi — locales", () => {
 
       const page = await cmsPagesPublicApi.getAboutPage(UKRAINIAN.code);
 
-      expect(page).toEqual({ ...ENGLISH_ABOUT_PAGE, hero: UK_ABOUT_HERO });
+      expect(page).toEqual({
+        ...ENGLISH_ABOUT_PAGE,
+        hero: UK_ABOUT_HERO,
+        servedLocales: { ...ENGLISH_MARKS, hero: UKRAINIAN.code },
+      });
     });
 
     it("reads the English rows for the default locale in one query per read even when uk rows exist", async () => {

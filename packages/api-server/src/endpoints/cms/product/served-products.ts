@@ -2,7 +2,7 @@ import { type Prisma } from "@prisma/client";
 
 import { DEFAULT_LOCALE_CODE, type LocaleCode } from "@repo/contracts/cms/locale";
 import { type ContactPageData } from "@repo/contracts/cms/pages";
-import { type Product } from "@repo/contracts/cms/product";
+import { type ServedProduct } from "@repo/contracts/cms/product";
 
 import { prisma } from "../../../db/client";
 import { mapToPublicProduct } from "../../../mappers/cms";
@@ -14,7 +14,10 @@ export const PUBLIC_PRODUCT_ORDER: Prisma.ProductOrderByWithRelationInput[] = [
   { id: "asc" },
 ];
 
-export const readServedProducts = async (locale: LocaleCode, take?: number): Promise<Product[]> => {
+export const readServedProducts = async (
+  locale: LocaleCode,
+  take?: number,
+): Promise<ServedProduct[]> => {
   if (locale === DEFAULT_LOCALE_CODE) {
     const products = await prisma.product.findMany({
       where: SHOWN_PRODUCT_WHERE,
@@ -43,11 +46,13 @@ export const readProgramOptions = async (
   locale: LocaleCode,
 ): Promise<ContactPageData["programOptions"]> => {
   if (locale === DEFAULT_LOCALE_CODE) {
-    return prisma.product.findMany({
+    const products = await prisma.product.findMany({
       where: SHOWN_PRODUCT_WHERE,
       select: { slug: true, title: true },
       orderBy: PUBLIC_PRODUCT_ORDER,
     });
+
+    return products.map((product) => ({ ...product, servedLocale: DEFAULT_LOCALE_CODE }));
   }
 
   const products = await prisma.product.findMany({
@@ -55,13 +60,14 @@ export const readProgramOptions = async (
     select: {
       slug: true,
       title: true,
-      translations: { where: { locale, isActive: true }, select: { title: true } },
+      translations: { where: { locale, isActive: true }, select: { locale: true, title: true } },
     },
     orderBy: PUBLIC_PRODUCT_ORDER,
   });
 
-  return products.map((product) => ({
-    slug: product.slug,
-    title: product.translations[0]?.title ?? product.title,
+  return products.map(({ slug, title, translations: [translation] }) => ({
+    slug,
+    title: translation?.title ?? title,
+    servedLocale: translation?.locale ?? DEFAULT_LOCALE_CODE,
   }));
 };

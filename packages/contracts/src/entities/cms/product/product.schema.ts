@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { blobImageUrlSchema, Currency, imageUrlSchema, periodSchema } from "../../../common";
+import { localeCodeSchema } from "../locale";
 
 import { PRODUCT_CONSTANTS, PRODUCT_PRICE_DEFAULTS } from "./product.constants";
 
@@ -49,6 +50,8 @@ export const productSchema = z.object({
   createdAt: z.date(),
   updatedAt: z.date(),
 });
+
+export const servedProductSchema = productSchema.extend({ servedLocale: localeCodeSchema });
 
 export const adminProductSchema = productSchema.extend({
   features: z.array(productFeatureSchema),

@@ -98,14 +98,26 @@ describe("cmsPagesPublicApi — bootstrapped DB (sections with data={})", () => 
   it("getOfferPage returns null sections without throwing", async () => {
     const data = await cmsPagesPublicApi.getOfferPage();
 
-    expect(data).toEqual({ hero: null, requisites: null, terms: null, seo: null });
+    expect(data).toEqual({
+      hero: null,
+      requisites: null,
+      terms: null,
+      seo: null,
+      servedLocales: { hero: null, requisites: null, terms: null, seo: null },
+    });
     expect(getOfferPageResponseSchema.safeParse(data).success).toBe(true);
   });
 
   it("getSitePage returns null sections without throwing", async () => {
     const data = await cmsPagesPublicApi.getSitePage();
 
-    expect(data).toEqual({ navigation: null, footer: null, leadForm: null, errors: null });
+    expect(data).toEqual({
+      navigation: null,
+      footer: null,
+      leadForm: null,
+      errors: null,
+      servedLocales: { navigation: null, footer: null, leadForm: null, errors: null },
+    });
     expect(getSitePageResponseSchema.safeParse(data).success).toBe(true);
   });
 });

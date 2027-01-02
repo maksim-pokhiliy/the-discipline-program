@@ -123,6 +123,7 @@ const PUBLIC_PRODUCT_KEYS = [
   "prices",
   "createdAt",
   "updatedAt",
+  "servedLocale",
 ];
 
 describe("public product reads — per language", () => {
@@ -179,6 +180,7 @@ describe("public product reads — per language", () => {
         description: TRANSLATION_WORDS.description,
         features: [FIRST_TRANSLATION.text, SECOND_TRANSLATION.text],
         imageUrl: PHOTO,
+        servedLocale: "uk",
       });
     },
   );
@@ -213,6 +215,7 @@ describe("public product reads — per language", () => {
     expect(translated.find(({ slug }) => slug === product.slug)).toEqual({
       slug: product.slug,
       title: TRANSLATION_WORDS.title,
+      servedLocale: "uk",
     });
     expect(translated.filter(({ slug }) => slug !== product.slug)).toEqual(
       english.filter(({ slug }) => slug !== product.slug),

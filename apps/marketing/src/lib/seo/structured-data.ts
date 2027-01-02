@@ -69,7 +69,7 @@ export const generateStructuredData = (
             position: index + 1,
             name: product.title,
             description: product.description,
-            url: `${SEO_CONFIG.siteUrl}/storefront`,
+            url: data?.url,
           })) ?? [],
       };
 

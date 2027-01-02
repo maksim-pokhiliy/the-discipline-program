@@ -8,6 +8,7 @@ type PageCTASectionProps = {
   subtitle?: string | undefined;
   buttonText?: string | undefined;
   buttonHref?: string | undefined;
+  lang?: string | undefined;
 };
 
 export const PageCTASection = ({
@@ -16,9 +17,10 @@ export const PageCTASection = ({
   subtitle,
   buttonText,
   buttonHref,
+  lang,
 }: PageCTASectionProps) => {
   return (
-    <ContentSection id={id} surface="raised">
+    <ContentSection id={id} surface="raised" lang={lang}>
       <CTASection
         title={title}
         subtitle={subtitle}

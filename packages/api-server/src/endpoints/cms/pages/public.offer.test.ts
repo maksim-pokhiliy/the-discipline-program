@@ -1,6 +1,7 @@
 import { type Prisma } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 
+import { DEFAULT_LOCALE_CODE } from "@repo/contracts/cms/locale";
 import { getOfferPageResponseSchema, PAGE_SECTIONS_MAP, PageSlug } from "@repo/contracts/cms/pages";
 import { NotFoundError } from "@repo/errors";
 
@@ -35,11 +36,19 @@ const ENGLISH_REQUISITES_WITHOUT_VALUE = {
   items: [{ label: "Seller" }],
 };
 
+const ENGLISH_MARKS = {
+  hero: DEFAULT_LOCALE_CODE,
+  requisites: DEFAULT_LOCALE_CODE,
+  terms: DEFAULT_LOCALE_CODE,
+  seo: DEFAULT_LOCALE_CODE,
+};
+
 const ENGLISH_OFFER_PAGE = {
   hero: FULL_SECTION_DATA[OFFER.hero],
   requisites: ENGLISH_REQUISITES,
   terms: FULL_SECTION_DATA[OFFER.terms],
   seo: FULL_SECTION_DATA[OFFER.seo],
+  servedLocales: ENGLISH_MARKS,
 };
 
 const REQUISITES_FALLBACK_CASES = sectionFallbackCases(
@@ -73,6 +82,7 @@ describe("cmsPagesPublicApi.getOfferPage", () => {
       ...ENGLISH_OFFER_PAGE,
       requisites: UK_REQUISITES,
       terms: UK_TERMS,
+      servedLocales: { ...ENGLISH_MARKS, requisites: UKRAINIAN.code, terms: UKRAINIAN.code },
     });
   });
 
@@ -97,7 +107,11 @@ describe("cmsPagesPublicApi.getOfferPage", () => {
 
     const page = await cmsPagesPublicApi.getOfferPage(UKRAINIAN.code);
 
-    expect(page).toEqual({ ...ENGLISH_OFFER_PAGE, requisites: null });
+    expect(page).toEqual({
+      ...ENGLISH_OFFER_PAGE,
+      requisites: null,
+      servedLocales: { ...ENGLISH_MARKS, requisites: null },
+    });
   });
 
   it("refuses a disabled locale with the same NotFoundError as an unknown one, before any page query", async () => {

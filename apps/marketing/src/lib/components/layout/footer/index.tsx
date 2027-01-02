@@ -1,46 +1,29 @@
-import { Divider, Stack, Toolbar, Typography } from "@mui/material";
+"use client";
+
+import { Box, Divider, Stack, Toolbar, Typography } from "@mui/material";
 
 import { Logo } from "@repo/ui";
 
-import { MARKETING_NAVIGATION } from "@app/lib/config";
 import { SEO_CONFIG } from "@app/lib/seo";
+import { SiteText, useSite } from "@app/lib/site";
 
-import { FooterNavLink } from "./footer-nav-link";
+export const Footer = () => {
+  const { chrome, href, langAttribute } = useSite();
+  const { locale, words } = chrome.footer;
+  const origin = words.originLabel;
 
-type FooterProps = {
-  tagline?: string;
-  subcopy?: string;
-};
-
-export const Footer = ({
-  tagline = SEO_CONFIG.tagline,
-  subcopy = SEO_CONFIG.subcopy,
-}: FooterProps) => {
   return (
     <>
       <Divider />
 
-      <Toolbar component="footer" sx={{ height: "auto" }}>
-        <Stack sx={{ width: "100%", py: 4 }} spacing={4}>
-          <Stack direction={{ md: "row" }} justifyContent="space-between" rowGap={2} columnGap={2}>
-            <Stack
-              direction={{ sm: "column", md: "row" }}
-              alignItems="center"
-              rowGap={2}
-              columnGap={2}
-            >
-              <Logo />
+      <Toolbar component="footer" lang={langAttribute(locale)} sx={{ height: "auto" }}>
+        <Stack sx={{ width: "100%", py: 4, textAlign: { xs: "center", md: "left" } }} spacing={4}>
+          <Stack direction={{ md: "row" }} alignItems="center" rowGap={2} columnGap={2}>
+            <Logo href={href("/")} />
 
-              <Typography color="text.primary" variant="body2">
-                {tagline}
-              </Typography>
-            </Stack>
-
-            <Stack direction={{ md: "row" }} alignItems="center" rowGap={2} columnGap={2}>
-              {MARKETING_NAVIGATION.footerLinks.map(({ text, href }) => (
-                <FooterNavLink key={text} text={text} href={href} />
-              ))}
-            </Stack>
+            <Typography color="text.primary" variant="body2">
+              <SiteText word={words.tagline} within={locale} />
+            </Typography>
           </Stack>
 
           <Divider />
@@ -53,12 +36,19 @@ export const Footer = ({
             columnGap={2}
           >
             <Typography color="text.secondary" variant="caption" suppressHydrationWarning>
-              © {new Date().getFullYear()} {SEO_CONFIG.siteName}. All rights reserved. Created in
-              Ukraine.
+              © {new Date().getFullYear()} {SEO_CONFIG.siteName}.{" "}
+              <SiteText word={words.rightsLabel} within={locale} />{" "}
+              <Box
+                component="span"
+                lang={origin.locale === locale ? undefined : origin.locale}
+                sx={{ whiteSpace: "nowrap" }}
+              >
+                {origin.text}
+              </Box>
             </Typography>
 
             <Typography color="text.secondary" variant="caption">
-              {subcopy}
+              <SiteText word={words.subcopy} within={locale} />
             </Typography>
           </Stack>
         </Stack>

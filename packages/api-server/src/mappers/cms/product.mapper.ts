@@ -6,12 +6,13 @@ import {
 } from "@prisma/client";
 import { z } from "zod";
 
+import { DEFAULT_LOCALE_CODE } from "@repo/contracts/cms/locale";
 import {
   type AdminProduct,
   type Price,
-  type Product,
   type ProductFeature,
   productFeatureSchema,
+  type ServedProduct,
 } from "@repo/contracts/cms/product";
 import { InternalServerError } from "@repo/errors";
 
@@ -63,7 +64,7 @@ export const mapToAdminProduct = (p: ProductWithPrices): AdminProduct => ({
 export const mapToPublicProduct = (
   p: ProductWithPrices,
   translation: ProductTranslation | null = null,
-): Product => {
+): ServedProduct => {
   const product = mapToAdminProduct(p);
   const words = translation
     ? { ...translation, features: parseFeatureList(translation.featureList, p.id) }
@@ -74,5 +75,6 @@ export const mapToPublicProduct = (
     title: words.title,
     description: words.description,
     features: words.features.map(({ text }) => text),
+    servedLocale: translation?.locale ?? DEFAULT_LOCALE_CODE,
   };
 };

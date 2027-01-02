@@ -1232,3 +1232,64 @@ The owner asked for the next step in the same session, on top of #512, with the 
 - His answers are quoted in `step-2.1-gate.md`: three parts, full mode, his check at the end, auto-renewal chosen by default. The night run is his word: «дальше без меня, я спать, вернусь на чек-лист».
 - He told us where the platform's languages go: to the admin, like the site's. It binds the base of 2.1b (D-33 point 7).
 - **Next:** 2.1a by `step-2.1a-prompt.md`.
+
+## 2026-12-31 — 2.1a: built, reviewed twice (claude)
+
+- **The code.** An order that becomes a purchase, an account and a letter in the transaction of the money; the four routes for the site and the way through the sign-in; the dead link that brings a new letter; orders in the hourly run and in the nightly cleanup. The account is in `step-2.1a-gate.md`.
+- **How it ran.** A cloud container, overnight, every stage an agent launched by the planner: research, design and plan, contract, a tester who saw no code, one implementer, two reviews of three lenses, refuters and a breaker, one fix pass after each. The docs of the code were written by the implementer and read by the second review, not by an agent of their own.
+- **Counts.** Points: 22 at boundary 1, 7 at boundary 2, 8 escalations of the reviews (6 and 2) and 2 of the tester after them, none returned, none critical; rulings R-1 to R-56. Tests from the prompt: 700 in 52 new files. Two of them changed after the code, each by a ruling and by the tester. Candidates before any cap: 74 and 55, reported 31 and 11, merged to 29 and 9; refuted whole 6 and 0. The breakers: 6 and 4 breakages, 82 mutations with 67 red, 55 with 52 red. Freeze violations: 0.
+- **What the reviews taught.** A page that anybody with its address can open has to tell what it was made for and never the state of the account behind it: the state goes on living and the address stays. And a mark that says "killed" has to survive the nightly cleanup, or the cleanup brings the dead thing back.
+- **What the planner got wrong.** He ruled that a decline told by monobank's message reaches the order of a signed-in buyer; the design believes only an answer to our own question. The contract author and the tester showed it, and the code was taken back the same night (R-55).
+- **His checklist, walked first by the planner,** changed twice by it: the local bank does not end an unpaid page by itself, so the abandoned payment is shown by a declined card; and a second page of an order comes with a new secret.
+- **Dropped with a reason:** a 503 that can be repeated when the database is slow; a reload of the dead link's page that shows the button again (its first press tells the truth); the noise a signed-in person makes for himself by opening pages; an address of the site without a scheme in the variables (only a wrong setup, `docs/DEPLOY.md` gives the form).
+- **New:** SB-185 to SB-189.
+- **Next:** the owner's check of the pull request, the merge on his word, then 2.1b.
+
+## 2026-12-31 — 2.1b starts before the check of 2.1a (claude)
+
+- The owner has no time for the checklist of 2.1a today. He asked for the next step from start to end without reading its contour, in the same mode, size and merge rules, and walks both checklists together when it is ready (`step-2.1b-gate.md`). So 2.1b stands on the branch of #541, and #541 is merged first.
+- He answered the open card: an account without a password by the end of the paid period is not charged again (D-34, SB-183). It is built in 2.1b, beside the letters it needs.
+- **Next:** 2.1b by `step-2.1b-prompt.md`.
+
+## 2026-12-31 — 2.1b: the plan is ratified, 2.1c joins the run (claude)
+
+- He widened his word at 14:03 UTC: it covers 2.1b and the step after it, and he is back in a day (`step-2.1b-gate.md`).
+- **What the gate changed in the design.** One thing went against the architecture and was turned: IAM was to read the orders of billing to know who typed a name. The account carries the fact itself. One promise of the design was measured and did not hold: without a network the sign-in library does not fail, it leaves the page.
+- **New:** SB-190.
+- **Next:** the contract and the tests from the prompt.
+
+## 2026-12-31 — 2.1b is built: the buyer's language, and no renewal without a password (claude)
+
+- **Delivered.** The pages without a sign-in and every letter to a buyer in Ukrainian and English, from sets of words that will move to the admin later (ADR 0047); the language of the last paid purchase on the account; the stop of a renewal on an account without a password, with its letter (D-34); a typed name kept out of the letters until a password is set (SB-185); one frame for the pages (SB-188). Pull request #547 on top of #541. The account is in `step-2.1b-gate.md`.
+- **How it ran.** A cloud container, every stage an agent launched by the planner: research, design and plan, contract, two testers who saw no code, one implementer, two reviews of three readers and a breaker, one fix pass after each.
+- **Counts.** Points: 10 at boundary 1, 1 at boundary 2, 5 of the first review and none of the second, none critical, none returned; rulings R-1 to R-43. Tests from the prompt: 738 cases in 59 new files and 10 edited ones, 510 of them red on the contract. After the code the tester changed three things, each by a ruling: one import, three cases of the first review, one helper that was red under load. Candidates before any cap: 44 and 41, reported 22 and 14. The breakers: 73 mutations with 67 red, 56 with 51 red. Freeze violations: 0.
+- **What the reviews taught.** A rollback is a change with its own rules. The first text said it was harmless while no letter was owed; the older code would have charged accounts without a password and printed the typed names. And a repair of a check made the check worse in one place (RS-11): the second review found it by running the first one's cases again.
+- **Dropped with a reason:** two tabs in two languages share one choice; the pay route tells the language of an order to whoever holds its number; the first invitation reads the language of an account that was made a moment before.
+- **New:** SB-191 to SB-200.
+
+## 2026-12-31 — 2.1c is built: the message reaches the head coach, the admin mends an address (claude)
+
+- **Delivered.** One letter to the head coach for every message of the contact form (SB-181); the email in the admin's form for an administrator, with the end of the sessions and links and one letter to the new address (SB-182). No migration. Pull request #548 on top of #547. The account is in `step-2.1c-gate.md`.
+- **How it ran.** As 2.1b, in a working tree of its own beside it, on the finished server part of 2.1b; its commits were laid over the finished 2.1b before the reviews.
+- **Counts.** Points: 9 of the contract and 6 of the testers at boundary 1, 2 at boundary 2, 4 escalations of the first review and 1 of the second, none critical; one ruling was replaced (C-40 by C-41); rulings C-1 to C-51. Tests from the prompt: 393 cases in 46 new files and 3 edited ones, 257 of them red on the contract. Candidates before any cap: 39 and 41, reported 11 and 11. The breakers: 47 mutations with 42 red, 41 with 34 red. Freeze violations: 0.
+- **What the reviews taught.** `lock_timeout` of Postgres begins anew for every holder of a row, so a bound on the wait for one lock is no bound on the wait of a statement. The planner had accepted the sentence that said otherwise; three readers broke it independently. The bound that holds is on the statement.
+- **Dropped with a reason:** the toast can name an address that somebody else changed in the same moment; a change of the address and the role in one save fails when the role alone needs seconds, and passes one after the other.
+- **New:** SB-201 to SB-210.
+
+## 2026-12-31 — one checklist for the three parts of 2.1 (claude)
+
+- He walks the three parts together, so they have one checklist on the top branch, `step-2.1-hand-check.md`: 22 items, one preparation. The planner walked 1 to 21 in a browser. The walk changed the kit in four places: the repair of an address answers "write to us" until the payment is recorded, so the item asks for the status first; the admin's list shows names and all buyers had the same one, so the items search by the address; the cleanup failed on an account that the test administrator had invited; the rule about the name needed a second letter to be seen.
+- **Next:** his check, then the merges on his word in the order #541, #547, #548, each laid over `main` after the one before it.
+
+## 2027-01-01 — 0.4f2: the site in two languages, built (claude)
+
+- **Asked** by the owner at 13:20 UTC, to be ready before he comes back to walk the checklists. Full mode, full calibre, his check at the end, the contour not read by him. Everything of this step is in `step-0.4f2-gate.md`.
+- **Agents.** One for the research, one for the design and the plan, one for the contract, one tester, one implementer; the first review three readers, two refuters, one breaker; the second the same with one refuter, all new.
+- **Counts of the chain.** 55 rulings: 17 on the open questions of the research, 9 at the plan gate, 11 at the boundary before the code (12 points of the contract agent, 7 of the tester; the hole was 9 times in the design, twice in the contract, 8 points were confirmed as read), 3 while the code was written, 15 in and after the reviews. Two points of the implementer, none returned. Two escalations, both repaired from the contract down: the head of a page that read the whole page (first review), a contact that the cleaning empties (second). No violation of the freeze.
+- **The reviews.** First: 61 candidates, 23 reported, seven more from a refuter and the breaker, one refuted. Second: 46 candidates, 14 reported, then the breaker's. Nothing critical in either. Deferred rows: SB-211 to SB-228.
+- **Dropped, with reasons.** A wrong word in a commit message: history is not rewritten for it. The drawer's `onOpen`: refuted, it closes the list after a cancelled scroll. A prefetch header without its partner hangs: Next's own, older. The title of a page whose language was switched off while the visitor was on it: one visitor, a reload corrects it. A long word that breaks in the middle at 900 px: it gives way and overlaps nothing. `<hostname>` in the seed's report: as its siblings do. Four remarks on the shape of tests and footer code: no cost.
+- **Two repairs of the first fix pass had side effects that the second review found** (a contact stored empty, a tall phone header until the scripts came). Both came from a fix that was right for its own case and was not tried on the neighbour: the other form, the other width.
+- **Found on the way.** On production every blog article is titled "Article Not Found". The 30 s limit on a database statement is applied in no app (SB-215). Both public forms lose an address typed as `Name <address>` (SB-221).
+- **Measured.** The scripts of the home page: 688,916 bytes (gzip) before the step, 697,572 after it. Requests to the public route per view of a page: one, as before.
+- **The first run on GitHub was red in one test file.** The test looked for the name of the database as a piece of text, and there it is called `test`. It looks for whole words now. The local databases are called `tdp_…`, so no run here could show it.
+- **Next:** his check, then the merge on his word.

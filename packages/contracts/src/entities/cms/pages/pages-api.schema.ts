@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { publicBlogPostSchema } from "../blog";
 import { DEFAULT_LOCALE_CODE, localeCodeSchema, TranslationState } from "../locale";
-import { productSchema } from "../product";
+import { servedProductSchema } from "../product";
 import { reviewSchema } from "../review";
 
 import { PageSlug, PAGE_SECTIONS_MAP } from "./pages.constants";
@@ -38,6 +38,7 @@ import {
   siteLeadFormSchema,
   siteErrorsSchema,
 } from "./pages.schema";
+import { SERVED_LOCALES_SCHEMAS } from "./served-locales.schema";
 
 const seoResponseSchema = seoSectionSchema.deepPartial().nullable();
 
@@ -48,7 +49,8 @@ export const getHomePageResponseSchema = z.object({
   reviews: homePageReviewsSchema.deepPartial().nullable(),
   contact: homePageContactSchema.deepPartial().nullable(),
   seo: seoResponseSchema,
-  productsList: z.array(productSchema),
+  servedLocales: SERVED_LOCALES_SCHEMAS.home,
+  productsList: z.array(servedProductSchema),
   reviewsList: z.array(reviewSchema),
 });
 
@@ -57,7 +59,8 @@ export const getStorefrontProgramsPageResponseSchema = z.object({
   grid: storefrontGridSchema.deepPartial().nullable(),
   cta: storefrontPageCtaSchema.deepPartial().nullable(),
   seo: seoResponseSchema,
-  productsList: z.array(productSchema),
+  servedLocales: SERVED_LOCALES_SCHEMAS.storefront,
+  productsList: z.array(servedProductSchema),
 });
 
 export const getAboutPageResponseSchema = z.object({
@@ -67,12 +70,14 @@ export const getAboutPageResponseSchema = z.object({
   personal: aboutPagePersonalSchema.deepPartial().nullable(),
   cta: aboutPageCtaSchema.deepPartial().nullable(),
   seo: seoResponseSchema,
+  servedLocales: SERVED_LOCALES_SCHEMAS.about,
 });
 
 export const getBlogPageResponseSchema = z.object({
   hero: blogPageHeroSchema.deepPartial().nullable(),
   grid: blogGridSchema.deepPartial().nullable(),
   seo: seoResponseSchema,
+  servedLocales: SERVED_LOCALES_SCHEMAS.blog,
   featuredPost: publicBlogPostSchema.optional(),
   posts: z.array(publicBlogPostSchema),
   categories: z.array(z.string()),
@@ -82,6 +87,7 @@ export const getContactPageResponseSchema = z.object({
   hero: contactPageHeroSchema.deepPartial().nullable(),
   form: contactPageFormSchema.deepPartial().nullable(),
   seo: seoResponseSchema,
+  servedLocales: SERVED_LOCALES_SCHEMAS.contact,
   programOptions: z.array(programOptionSchema),
 });
 
@@ -90,6 +96,7 @@ export const getFaqPageResponseSchema = z.object({
   content: faqContentSchema.deepPartial().nullable(),
   cta: faqPageCtaSchema.deepPartial().nullable(),
   seo: seoResponseSchema,
+  servedLocales: SERVED_LOCALES_SCHEMAS.faq,
 });
 
 export const getOfferPageResponseSchema = z.object({
@@ -97,6 +104,7 @@ export const getOfferPageResponseSchema = z.object({
   requisites: offerRequisitesSchema.deepPartial().nullable(),
   terms: offerTermsSchema.deepPartial().nullable(),
   seo: seoResponseSchema,
+  servedLocales: SERVED_LOCALES_SCHEMAS.offer,
 });
 
 export const getSitePageResponseSchema = z.object({
@@ -104,6 +112,7 @@ export const getSitePageResponseSchema = z.object({
   footer: siteFooterSchema.deepPartial().nullable(),
   leadForm: siteLeadFormSchema.deepPartial().nullable(),
   errors: siteErrorsSchema.deepPartial().nullable(),
+  servedLocales: SERVED_LOCALES_SCHEMAS.site,
 });
 
 export const adminPageListItemSchema = z.object({

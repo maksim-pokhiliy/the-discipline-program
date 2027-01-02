@@ -6,14 +6,15 @@ import { ContentSection } from "@repo/ui";
 
 type FaqSectionProps = {
   content: NonNullable<FaqPageData["content"]>;
+  lang?: string | undefined;
 };
 
-export const FaqSection = ({ content }: FaqSectionProps) => {
+export const FaqSection = ({ content, lang }: FaqSectionProps) => {
   return (
-    <ContentSection id="faq-content" title={content.title} subtitle={content.subtitle}>
+    <ContentSection lang={lang} id="faq-content" title={content.title} subtitle={content.subtitle}>
       <Stack>
-        {(content.items ?? []).map((item) => (
-          <Accordion key={item.question} variant="outlined">
+        {(content.items ?? []).map((item, index) => (
+          <Accordion key={item.id ?? index} variant="outlined">
             <AccordionSummary expandIcon={<ExpandMoreIcon />}>
               <Typography variant="h3">{item.question}</Typography>
             </AccordionSummary>

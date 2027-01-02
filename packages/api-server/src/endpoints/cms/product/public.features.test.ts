@@ -27,6 +27,7 @@ describe("public product features", () => {
     expect((await cmsPagesPublicApi.getContactPage()).programOptions).toContainEqual({
       slug: product.slug,
       title: product.title,
+      servedLocale: "en",
     });
   });
 });

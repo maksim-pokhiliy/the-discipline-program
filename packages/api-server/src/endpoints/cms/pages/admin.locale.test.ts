@@ -19,6 +19,7 @@ import {
 } from "../locale/__fixtures__/locale-catalog";
 import { openTransaction, refusalOf, waitForLockWaiter } from "../locale/__fixtures__/lock-race";
 
+import { cmsPagesAdminApi } from "./__fixtures__/admin-pages";
 import {
   captureMarketingPagesState,
   clearMarketingPagesState,
@@ -30,7 +31,6 @@ import { FULL_SECTION_DATA, GERMAN_ABOUT_HERO, UK_ABOUT_HERO } from "./__fixture
 import { ABOUT_HERO_ROW, ABOUT_SECTIONS, readRows } from "./__fixtures__/section-rows";
 import { seedSectionsWithOverrides } from "./__fixtures__/seed-with-overrides";
 import { ENGLISH_JOURNEY, seedTranslationRow } from "./__fixtures__/translation-rows";
-import { cmsPagesAdminApi } from "./admin";
 
 const ABOUT_HERO = PAGE_SECTIONS_MAP.about.hero;
 const ABOUT_JOURNEY_ROW = { pageSlug: PageSlug.ABOUT, section: PAGE_SECTIONS_MAP.about.journey };

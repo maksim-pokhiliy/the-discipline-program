@@ -26,11 +26,19 @@ const UK_FOOTER = {
 };
 const UNPARSABLE_FOOTER = { tagline: 42 };
 
+const ENGLISH_MARKS = {
+  navigation: DEFAULT_LOCALE_CODE,
+  footer: DEFAULT_LOCALE_CODE,
+  leadForm: DEFAULT_LOCALE_CODE,
+  errors: DEFAULT_LOCALE_CODE,
+};
+
 const ENGLISH_SITE_PAGE = {
   navigation: FULL_SECTION_DATA[SITE.navigation],
   footer: ENGLISH_FOOTER,
   leadForm: FULL_SECTION_DATA[SITE.leadForm],
   errors: FULL_SECTION_DATA[SITE.errors],
+  servedLocales: ENGLISH_MARKS,
 };
 
 const FOOTER_FALLBACK_CASES = sectionFallbackCases(SITE.footer, UK_FOOTER, UNPARSABLE_FOOTER);
@@ -52,7 +60,11 @@ describe("cmsPagesPublicApi.getSitePage", () => {
     it("answers null for a site section whose English row is inactive", async () => {
       await updateEnglishFooter({ isActive: false });
 
-      expect(await cmsPagesPublicApi.getSitePage()).toEqual({ ...ENGLISH_SITE_PAGE, footer: null });
+      expect(await cmsPagesPublicApi.getSitePage()).toEqual({
+        ...ENGLISH_SITE_PAGE,
+        footer: null,
+        servedLocales: { ...ENGLISH_MARKS, footer: null },
+      });
     });
 
     it("reads the default locale without a catalog lookup", async () => {
@@ -75,6 +87,7 @@ describe("cmsPagesPublicApi.getSitePage", () => {
       expect(await cmsPagesPublicApi.getSitePage(UKRAINIAN.code)).toEqual({
         ...ENGLISH_SITE_PAGE,
         footer: UK_FOOTER,
+        servedLocales: { ...ENGLISH_MARKS, footer: UKRAINIAN.code },
       });
     });
 
@@ -99,7 +112,11 @@ describe("cmsPagesPublicApi.getSitePage", () => {
 
       const page = await cmsPagesPublicApi.getSitePage(UKRAINIAN.code);
 
-      expect(page).toEqual({ ...ENGLISH_SITE_PAGE, footer: null });
+      expect(page).toEqual({
+        ...ENGLISH_SITE_PAGE,
+        footer: null,
+        servedLocales: { ...ENGLISH_MARKS, footer: null },
+      });
     });
 
     it("fetches the uk and English site rows in one query", async () => {

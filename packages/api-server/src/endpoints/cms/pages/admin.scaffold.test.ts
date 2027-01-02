@@ -12,6 +12,7 @@ import { cleanupRaw } from "../../../test/helpers";
 import { FRENCH, seedLocaleCatalog, UKRAINIAN } from "../locale/__fixtures__/locale-catalog";
 import { cmsLocaleAdminApi } from "../locale/admin";
 
+import { cmsPagesAdminApi } from "./__fixtures__/admin-pages";
 import {
   captureMarketingPagesState,
   clearMarketingPagesState,
@@ -19,7 +20,6 @@ import {
   type MarketingPagesState,
 } from "./__fixtures__/marketing-pages-state";
 import { FULL_SECTION_DATA } from "./__fixtures__/section-data";
-import { cmsPagesAdminApi } from "./admin";
 import { scaffoldSectionData } from "./page-sections";
 
 type ScaffoldRow = { section: string; data: unknown };

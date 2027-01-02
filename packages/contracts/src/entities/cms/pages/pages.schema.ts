@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { localeCodeSchema } from "../locale";
+
 import { PageSlug, type PublicPageSlug } from "./pages.constants";
 
 const titleSubtitleSchema = z.object({
@@ -97,6 +99,8 @@ export const contactPageFormSchema = titleSubtitleSchema.extend({
   sendAnotherLabel: z.string(),
   sendingLabel: z.string(),
   errorMessage: z.string(),
+  nameRequiredMessage: z.string(),
+  messageRequiredMessage: z.string(),
   fieldLabels: z.object({
     name: z.string(),
     contact: z.string(),
@@ -112,6 +116,7 @@ export const contactPageFormSchema = titleSubtitleSchema.extend({
 export const programOptionSchema = z.object({
   slug: z.string(),
   title: z.string(),
+  servedLocale: localeCodeSchema,
 });
 
 export const faqItemSchema = z.object({
@@ -197,12 +202,15 @@ export const siteNavigationSchema = z.object({
   openMenuLabel: z.string(),
   closeMenuLabel: z.string(),
   languageSwitchLabel: z.string(),
+  loadingLabel: z.string(),
+  skipToContentLabel: z.string(),
 });
 
 export const siteFooterSchema = z.object({
   tagline: z.string(),
   subcopy: z.string(),
   rightsLabel: z.string(),
+  originLabel: z.string(),
 });
 
 export const siteLeadFormSchema = z.object({

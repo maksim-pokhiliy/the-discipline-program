@@ -68,9 +68,9 @@ export const createContactSubmissionSchema = z.object({
     .transform(stripHtmlAndControlChars),
   contact: z
     .string()
-    .min(1, "Phone, Telegram, or other contact is required")
     .max(CONTACT_CONSTANTS.MAX_CONTACT_LENGTH)
-    .transform(stripHtmlAndControlChars),
+    .transform(stripHtmlAndControlChars)
+    .pipe(z.string().min(1, "Phone, Telegram, or other contact is required")),
   program: z
     .string()
     .max(CONTACT_CONSTANTS.MAX_PROGRAM_LENGTH)

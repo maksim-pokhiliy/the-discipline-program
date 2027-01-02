@@ -1,16 +1,19 @@
-import { Avatar, Card, CardContent, Grid, Rating, Stack, Typography } from "@mui/material";
+import { Avatar, Card, CardContent, Grid, Stack, Typography } from "@mui/material";
 
 import { type HomePageData } from "@repo/contracts/cms/pages";
 import { ContentSection } from "@repo/ui";
 
+import { ReviewStars } from "@app/lib/components/ui";
+
 type HomeReviewsSectionProps = {
   reviews: NonNullable<HomePageData["reviews"]>;
   reviewsList: HomePageData["reviewsList"];
+  lang?: string | undefined;
 };
 
-export const HomeReviewsSection = ({ reviews, reviewsList }: HomeReviewsSectionProps) => {
+export const HomeReviewsSection = ({ reviews, reviewsList, lang }: HomeReviewsSectionProps) => {
   return (
-    <ContentSection id="reviews" title={reviews.title} subtitle={reviews.subtitle}>
+    <ContentSection lang={lang} id="reviews" title={reviews.title} subtitle={reviews.subtitle}>
       <Grid container spacing={4}>
         {reviewsList.map((review) => (
           <Grid key={review.id} size={{ xs: 12, md: 4 }}>
@@ -18,7 +21,7 @@ export const HomeReviewsSection = ({ reviews, reviewsList }: HomeReviewsSectionP
               <CardContent>
                 <Stack spacing={4} sx={{ height: "100%" }}>
                   <Stack spacing={2} sx={{ height: "100%" }}>
-                    <Rating value={review.rating} readOnly size="small" />
+                    <ReviewStars rating={review.rating} />
 
                     <Typography
                       variant="body1"

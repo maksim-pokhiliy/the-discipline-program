@@ -1,7 +1,6 @@
 import { after } from "next/server";
 
 import { createPatchByParamHandler, RATE_LIMIT_TIER, withAuthRateLimit } from "@repo/api-routes";
-import { cmsPagesAdminApi } from "@repo/api-server/cms";
 import {
   type MarketingRevalidationTarget,
   marketingRevalidationTarget,
@@ -12,6 +11,7 @@ import { baseEnv } from "@repo/env/base";
 import { logger } from "@repo/shared";
 
 import { withAdminAuth } from "@app/lib/server/auth";
+import { cmsPagesAdminApi } from "@app/lib/server/cms-pages-admin-api";
 
 const REVALIDATE_TIMEOUT_MS = 10_000;
 const REVALIDATE_ERROR_BODY_PREVIEW_LENGTH = 200;

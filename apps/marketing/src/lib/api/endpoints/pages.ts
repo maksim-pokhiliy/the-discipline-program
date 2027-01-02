@@ -1,21 +1,29 @@
 import { type ApiClient } from "@repo/api-client";
+import { type LocaleCode } from "@repo/contracts/cms/locale";
 import {
   type AboutPageData,
   type BlogPageData,
   type ContactPageData,
   type FaqPageData,
   type HomePageData,
+  PageSlug,
+  type PublicPageSlug,
   type StorefrontProgramsPageData,
 } from "@repo/contracts/cms/pages";
 
+const pageUrl = (slug: PublicPageSlug, locale: LocaleCode): string =>
+  `/api/public/pages/${slug}?${new URLSearchParams({ locale })}`;
+
 export const createPagesAPI = (client: ApiClient) => ({
-  getHome: (): Promise<HomePageData> => client.request("/api/public/pages/home"),
-
-  getStorefrontPrograms: (): Promise<StorefrontProgramsPageData> =>
-    client.request("/api/public/pages/storefront"),
-
-  getAbout: (): Promise<AboutPageData> => client.request("/api/public/pages/about"),
+  getHome: (locale: LocaleCode): Promise<HomePageData> =>
+    client.request(pageUrl(PageSlug.HOME, locale)),
+  getStorefrontPrograms: (locale: LocaleCode): Promise<StorefrontProgramsPageData> =>
+    client.request(pageUrl(PageSlug.STOREFRONT, locale)),
+  getAbout: (locale: LocaleCode): Promise<AboutPageData> =>
+    client.request(pageUrl(PageSlug.ABOUT, locale)),
   getBlog: (): Promise<BlogPageData> => client.request("/api/public/pages/blog"),
-  getContact: (): Promise<ContactPageData> => client.request("/api/public/pages/contact"),
-  getFaq: (): Promise<FaqPageData> => client.request("/api/public/pages/faq"),
+  getContact: (locale: LocaleCode): Promise<ContactPageData> =>
+    client.request(pageUrl(PageSlug.CONTACT, locale)),
+  getFaq: (locale: LocaleCode): Promise<FaqPageData> =>
+    client.request(pageUrl(PageSlug.FAQ, locale)),
 });

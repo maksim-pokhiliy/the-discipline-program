@@ -27,6 +27,8 @@ const GENERAL_FIELDS: readonly ContactField[] = [
   { name: "submitLabel", label: "Submit Button Label" },
   { name: "sendingLabel", label: "Sending Label" },
   { name: "errorMessage", label: "Error Message" },
+  { name: "nameRequiredMessage", label: "Missing Name Message" },
+  { name: "messageRequiredMessage", label: "Missing Message Text" },
 ];
 const LABEL_FIELDS: readonly ContactField[] = [
   { name: "fieldLabels.name", label: "Name Field Label" },

@@ -44,7 +44,7 @@ Each risk is documented below with: current state, trigger (when it becomes crit
 - **Trigger:** First non-English user or market expansion decision.
 - **Approach:** Phase 1 (now): make `formatPrice`/`formatDate` accept locale parameter with `DEFAULT_LOCALE` fallback — covered by bullet 7.2.B. Phase 2 (pre-launch): extract all user-facing strings to a message catalog. Phase 3 (post-launch): full i18n with `next-intl` or similar.
 
-**5. SEO from CMS, not static config.** `MarketingPage` model has `seoTitle` and `seoDesc` fields in the database. The marketing app ignores them — `PAGE_SEO` in `apps/marketing/src/lib/seo/` is a hardcoded config object. Admin cannot change page SEO through the CMS.
+**5. SEO from CMS, not static config.** Resolved by [ADR-0046](0046-chrome-and-seo-as-cms-sections.md) and [ADR-0048](0048-marketing-locale-routing-and-chrome.md), not by the approach below: each page has a `seo` section per language, edited in the admin, and the marketing app takes its metadata from it. The static `PAGE_SEO` config is gone. The `seoTitle` and `seoDesc` fields of `MarketingPage` are still in the database, and nothing reads them.
 
 - **Trigger:** SEO becomes a business priority (pre-launch content optimization, marketing team onboarding).
 - **Approach:** Wire `seoTitle`/`seoDesc` from page API responses into Next.js `generateMetadata()`. Remove `PAGE_SEO` static config. Admin already has the editing UI via `MarketingPageSection` — just needs the plumbing.

@@ -14,6 +14,7 @@ import { seedLocaleCatalog, UKRAINIAN } from "../locale/__fixtures__/locale-cata
 import { openTransaction, refusalOf, waitForLockWaiter } from "../locale/__fixtures__/lock-race";
 import { cmsLocaleAdminApi } from "../locale/admin";
 
+import { cmsPagesAdminApi } from "./__fixtures__/admin-pages";
 import { insertSectionRows } from "./__fixtures__/localized-section-rows";
 import {
   captureMarketingPagesState,
@@ -40,7 +41,6 @@ import {
   UK_HERO,
   UK_HERO_TITLE_ONLY,
 } from "./__fixtures__/translation-rows";
-import { cmsPagesAdminApi } from "./admin";
 import { lockPageSection, scaffoldSectionData } from "./page-sections";
 import { cmsPagesPublicApi } from "./public";
 
