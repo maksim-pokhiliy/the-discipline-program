@@ -1342,3 +1342,13 @@ The owner asked for the next step in the same session, on top of #512, with the 
 
 - **2.3.** The designer sent the second version with every correction in it. The planner compared the two documents string by string and accepted it, with one call of the designer beyond the answers: while the bank waits for a confirmation, its page is the filled button and the new card is outlined (`design-2.3-subscription-review.md`, the last section). 2.3 is not started, its time is the owner's to say.
 - **0.4f3 runs,** on his «Сейчас» of the same day (`step-0.4f3-gate.md`). The mode is full by the planner's recommendation, which the owner has not confirmed. Nothing of it waits for 2.2 or 2.1d, and it needs no migration.
+
+## 2027-01-02 — 2.1d: the reminder to set a password, built (claude)
+
+- **His word.** «добавить» (D-35), then on the card «Гибрид, с проверкой»: the planner writes the code, one independent review, his hand check, the merge on his word. PR #564; the record is `step-2.1d-gate.md`.
+- **The chain.** Agents: one for the research, one for the design and the plan, one for the contract, the tester (woken twice after its first work), three readers, one refuter, one breaker. Eight points at the first boundary, none at the second, two during the review; rulings by where the hole was: six no hole (one of them asked whether his word covers the migration: the card named it), two in the spec tests, one in the spec, one in the code. No violation of the freeze. 91 tests written from the spec: 88 new, 3 that keep what was there.
+- **The review.** 38 candidates, 9 reported, 6 after the doubles. Confirmed: three in full, three in part, none refuted. The breaker: 66 forced orders and 60 random rounds without a letter too many, three behaviours and two holes in the tests. Fixed: two sentences of the documents; the two holes, by the tester. Later: SB-251, SB-252. Dropped: two fields of a fixture that nothing reads; the letter of a closed program that leaves in the seconds before the run closes it (ruled at the gate); two guards that are there twice.
+- **Found on the way.** SB-250: tests that turn red by themselves from 2027-03-13. The runbook called a replaced link an invalid invitation; the page says "This link no longer works".
+- **The checklist's own commands did not load at first:** the formatter had widened the fence around a block that holds three backticks. The planner's walk of the checklist caught it; a block that a command cuts out of a document is run from the formatted file.
+- **The release is complete.** He ran the script with the site's words on production: 58 written, the second run found nothing to do.
+- **Next:** his hand check and his word for the merge of #564.
