@@ -66,7 +66,7 @@ For the build proof, compare each emitted display file in `apps/marketing/.next/
 
 Update `src/fonts/index.ts`, `src/fonts/font-stacks.ts` and `apps/storybook/.storybook/preview-head.html` together. For a locally loaded display family, replace the assets and licence in its directory under `src/fonts/`. If its subsets change, update `src/fonts/font-display.module.css` and the guard expectations too.
 
-Re-measure display line heights with the replacement faces. In `src/theme/typography.ts`, the display floor is 1.1 for `hero` and `h1`–`h4`, and `h5` and `h6` use 1.2. The clipped titles use 1.3 to leave room for accents. This applies to the `noWrap` titles of `PageHeader` and the admin header, and to the editable title input in `PageHeader`.
+Re-measure display line heights with the replacement faces. In `src/theme/typography.ts`, `hero` uses 1.1, `h1`–`h3` use 1.15 and `h4`–`h6` use 1.2. With the present faces these values keep at least one blank pixel row between two lines of Ukrainian capitals, a descender of Ц, Щ or Д above the marks of Ї or Й, at device pixel ratios 1, 1.25, 1.5 and 2. The clipped titles use 1.3 to leave room for accents. This applies to the `noWrap` titles of `PageHeader` and the admin header, and to the editable title input in `PageHeader`.
 
 The swap guard takes its family names from `font-stacks.ts` and checks the following contracts. [Guard source](../ui/src/__tests__/font-swap-surface.test.ts)
 

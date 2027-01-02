@@ -76,3 +76,5 @@ Pull request [#551](https://github.com/maksim-pokhiliy/the-discipline-program/pu
 **His check, 2027-01-02.** «чек-лист прошёл, всё работает идеально, можем релизить» (10:01 UTC); asked whether he had walked both checklists, this one and the one of 2.1, he answered «прошёл оба», and to the list of what the release does, the merge of #551 and the script on the production database among it, «да, всё верно» (10:04 UTC). The merges and the release are run in one place with those of 2.1. The contact that loses its address (SB-221) is repaired before the sales open, in a pull request of its own: «починить до открытия продаж».
 
 **Merged** on that word on 2027-01-02, squash `665ac178`.
+
+**After the release, 2027-01-02.** The repair of SB-221 is #555, merged on his «мержи» (11:30 UTC) as `cdeb9c65`. The release had gone out a few minutes before, so the site alone was deployed once more on his «да, выкладывай» (11:35 UTC): `dpl_BCGd1mueM2U9da4btkmNx6Wvh7ys` from GitHub through the Vercel API. No migration. The way back is the deployment it replaced, `dpl_DW17w72smJfA1WsGwfcL2K8EBTTW`.

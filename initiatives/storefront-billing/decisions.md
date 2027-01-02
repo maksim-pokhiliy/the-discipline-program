@@ -44,6 +44,8 @@ cross-initiative architecture calls go to `docs/adr/` (ADR-0044 is this initiati
 | D-32 | What the iOS app shows when the coach pauses or removes an athlete who pays by subscription     | RATIFIED |
 | D-33 | The site sells, in the program's dialog; the account appears after the payment                  | RATIFIED |
 | D-34 | An account without a password by the end of the paid period is not charged again                | RATIFIED |
+| D-35 | A buyer without a password is reminded three days before the paid period ends                   | RATIFIED |
+| D-36 | The cabinet shows the subscription in the language of the letters                               | RATIFIED |
 
 ---
 
@@ -365,3 +367,20 @@ cross-initiative architecture calls go to `docs/adr/` (ADR-0044 is this initiati
 - **Rationale.** Since D-33 an account appears after the payment and gets its password from a letter. Whoever never opened that letter never opened the program, and a second charge for it ends in a refund.
 - **Consequences.** The renewal stops for good and the stored card is dropped; coming back is a new purchase. The letter after the purchase says that without a password the subscription will not renew. The rule holds for every subscription that renews by itself, however the account appeared (the planner's reading, 2.1b).
 - **Links.** D-3, D-29, D-33; SB-183; plan 2.1b.
+
+### D-35 — A buyer without a password is reminded three days before the paid period ends
+
+- **Status:** RATIFIED (owner, 2027-01-02: «добавить»).
+- **Decision.** Three days before the end of a paid period, a buyer whose account still has no password gets one letter: set a password, or the subscription stops. Nothing else of D-34 changes.
+- **Rationale.** D-34 is told once, in the letter after the purchase. The next letter comes when the subscription has already stopped: the card is dropped and the program has to be bought again.
+- **Links.** D-34, D-31; plan 2.1d.
+
+### D-36 — The cabinet shows the subscription in the language of the letters
+
+- **Status:** RATIFIED (owner 2027-01-02, the decision card: «Как в письмах», and a few seconds later: «язык как в письмах, только если это можно реализовать без костылей»).
+- **Fork.** (a) The language of the letters. (b) English, like the rest of the cabinet.
+- **Decision.** (a). Who bought in Ukrainian reads in Ukrainian the subscription card, the dialog about cancelling and the closed program. The rest of the cabinet stays English for now.
+- **His condition, read against the code the same day: it holds.** The base of 2.1b (ADR 0047) does this on the sign-in pages already: a page picks the set on the server and hands its words down as props. The three screens, the profile, the timetable and the workout, are client views under a server page, so they take the same way; `User.locale` is stored since 2.1b. New are the strings in the two sets of `apps/platform/src/lib/words/`, the reading of the account's language in the three pages, which are rendered per request from then on, and `lang` on the translated part. No library, no second store of words, no change of the data. If the plan gate of 2.3 finds that it takes a workaround after all, the fork goes back to him, and (b) is the way out.
+- **The planner's reading.** The line about an overdue payment on the timetable goes with them. The language is `User.locale`, read by the rule of the letters (`letterLanguageOf`), so an athlete who never bought reads English.
+- **Rationale.** These screens are about money and cancelling, and our letters lead to them. A Ukrainian letter about a failed payment should not end on an English screen.
+- **Links.** D-33.7, ADR 0047; `design-2.3-subscription-answer.md` holds every string in both languages; plan 2.3.

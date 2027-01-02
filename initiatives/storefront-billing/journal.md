@@ -1300,3 +1300,40 @@ The owner asked for the next step in the same session, on top of #512, with the 
 - **SB-221, PR #555.** The public forms cut everything between angle brackets, so `Name <address>` lost the address. The cutting came in as a guard against injected markup; the admin and the letters escape what they show and nothing else reads the texts, so the forms keep a text as typed now. Reviewed by two readers and a breaker: no defect, three small additions to tests and the README.
 - **Dropped:** a contact made only of rare invisible characters (a soft hyphen, a Hangul filler) is still accepted, as before: nobody types one by mistake. Contacts stored without their address stay as they are, the text is gone.
 - **Next:** his word for the merge of #555. Both forms have to be repaired before the sales open.
+
+## 2027-01-02 — 2.1 closed, the release of everything since 28 December (claude)
+
+- **His word.** Both checklists passed, the scope of the release confirmed; the quotes are in `step-2.1c-gate.md`, which holds the record of the release as well.
+- **Merged** in the order #541, #551, #547, #548. Each squash made the next branch of the stack conflict with `main`; the merge of `main` into it was made with the old base as the common ancestor, and the difference to `main` was compared with the reviewed one before the push: the same files, the same lines.
+- **Two things met on the way.** The code scanning of GitHub reads a stacked branch only once its base is `main`, so #547 got two alerts about a test helper after both reviews. And generated route types of an older build of the site failed the type check before a push, because #551 had moved the routes; the folder was deleted.
+- **Counts of 2.1b and 2.1c** are in their entries of 2026-12-31; nothing of the code changed since but that helper.
+- **His five answers.** D-35 is new; SB-184 and SB-203 stay open with his words; SB-221 went to #555; the password after a changed address stays.
+- **Next:** his run of the script with the site's words, his word for #555, then 2.1d.
+
+## 2027-01-02 — the site's forms keep the address, on production (claude)
+
+- **His word.** «мержи» for #555 and, since the release had gone out a few minutes before it, «да, выкладывай» for one more deployment of the site. Both are in `step-0.4f2-gate.md` with the deployment.
+- **Before the merge** the repair was laid over the `main` of the release and run together with the coach's new letter about a contact message (2.1c), which the checks of #555 had not seen: 2,174 tests green, and that letter takes the contact as text only, never as an address or a subject.
+- **Next:** unchanged, his run of the script with the site's words, then 2.1d.
+
+## 2027-01-02 — three briefs for the designer (claude)
+
+- **His word.** «дай пожалуйста всё что у нас накопилось для дизайнера, отнесу сразу».
+- **2.2 was out of date in its states, not in its rulings.** Written before the server existed, it missed five answers of the start and of the sign-in, and four states of the page after the payment. They come from the contracts and the README of billing now. A free program on its card (SB-17) joined it.
+- **2.3 has its brief.** The profile design (`Athlete Profile v2`) holds nothing about a subscription. Two calls of the planner, under his veto: "buy again" and "pay for the next period" open the program's dialog on the site, so the way to pay and the consent stand in one place; a line on the timetable tells of an overdue payment, because the profile is seldom opened and the grace is 48 hours.
+- **Open before 2.3 is built:** in which language the cabinet shows the subscription to a buyer who reads Ukrainian. The strings are asked for in both.
+- **Not written:** 3.1 and 3.2 have no contour agreed with him, so no brief.
+
+## 2027-01-02 — the designer's answer to the small questions (claude)
+
+- **The line heights (SB-128).** The proposal is taken whole: `hero` 1.1, `h1` to `h3` 1.15, `h4` 1.2, which leaves a ramp of three steps. Built in #558 and measured again: every size keeps a clear row between two lines of capitals.
+- **The preview of a disabled language (SB-53).** A link on the row of the admin's table and a yellow strip over the site. Two questions came back to us; the planner proposes one rule for both, the preview shows what a visitor will see.
+- **Next:** his word on when to build the preview. #558 is merged on his word the same day (`bc20f4cc`) and goes out with the next deployment.
+
+## 2027-01-02 — the frames of the subscription, 2.3 (claude)
+
+- **Read, not rendered.** Three pages in the mockups of the profile, the timetable and the workout, and the designer's document with 95 strings. The planner read their source against the brief, the letters and the server; the viewer does not open them from here, so the look on a screen is the designer's to check.
+- **Accepted** with the departures of the designer: a failed charge is yellow and not red, the tries are counted only when it matters, the line on the timetable is pinned and has no close button.
+- **The six questions** are answered by the code and by earlier rulings, none is the owner's (`design-2.3-subscription-review.md`): a new card and a cancel stay open while the bank waits for a confirmation, because the server takes the waiting page away first; a new card becomes the one for the next charges, and the screen says so; the hour is in Kyiv time; the site opens in the same tab; a closed program names itself and not the workout (D-7); a closed card shows no price.
+- **Found on the way.** The frames know more than the server tells: SB-231. The one that matters most is the amount: after a raised price the card would name today's price, and the charge takes the old one.
+- **His answer the same day:** the cabinet shows the subscription in the language of the letters (D-36).

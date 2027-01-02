@@ -72,11 +72,15 @@ The design and the plan are ratified: 20 tasks, about 90 files, one pull request
 
 ## The handoff
 
-Pull request [#547](https://github.com/maksim-pokhiliy/the-discipline-program/pull/547) on top of #541, pushed at `8ee3092b` on 2026-12-31, open and not merged. The three parts of 2.1 have one checklist, `step-2.1-hand-check.md`, walked on the branch of 2.1c, which holds all three. The planner walked its items 1 to 21 in a browser at `639a3f2a` with the local bank and mailbox; item 22 needs the owner's test token. The merge waits for his word, applies the migration to production by itself and comes after #541.
+Pull request [#547](https://github.com/maksim-pokhiliy/the-discipline-program/pull/547) on top of #541, pushed at `8ee3092b` on 2026-12-31. The three parts of 2.1 have one checklist, `step-2.1-hand-check.md`, walked on the branch of 2.1c, which holds all three. The planner walked its items 1 to 21 in a browser at `639a3f2a` with the local bank and mailbox; item 22 needs the owner's test token. The merge waits for his word, applies the migration to production by itself and comes after #541.
 
-- [ ] The pages without a sign-in in Ukrainian, the switch, the choice that stays (item 10)
-- [ ] A purchase in English beside one in Ukrainian (item 11)
-- [ ] A forgotten password in the language of the purchase (item 12)
-- [ ] The name only after a password is set (item 13)
-- [ ] A renewal with a password (item 14)
-- [ ] No renewal without one, and its letter (item 15)
+- [x] The pages without a sign-in in Ukrainian, the switch, the choice that stays (item 10)
+- [x] A purchase in English beside one in Ukrainian (item 11)
+- [x] A forgotten password in the language of the purchase (item 12)
+- [x] The name only after a password is set (item 13)
+- [x] A renewal with a password (item 14)
+- [x] No renewal without one, and its letter (item 15)
+
+**His check, 2027-01-02.** «чек-лист прошёл, всё работает идеально, можем релизить» (10:01 UTC); asked about both checklists, he answered «прошёл оба», and to the scope of the release «да, всё верно» (10:04 UTC).
+
+**Merged** on that word on 2027-01-02, squash `c29c7c33`. Its migration `20261231144152_storefront_billing_buyer_language` is on production. Before the merge, and after the reviews, one test helper of the letters was rewritten for the code scanning of GitHub: `packages/email/src/test/letter-reading.ts` takes the tags out with `split` and `join`, and reads the same.
