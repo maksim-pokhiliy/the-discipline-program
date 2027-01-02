@@ -7,6 +7,7 @@ import { type AdminLocaleListItem } from "@repo/contracts/cms/locale";
 
 import { pagesTranslationPath } from "../constants";
 
+import { LanguagePreviewLink } from "./language-preview-link";
 import { TranslationProgress } from "./translation-progress";
 
 type LanguageTranslationCellProps = { language: AdminLocaleListItem };
@@ -21,13 +22,16 @@ export const LanguageTranslationCell = ({
   return (
     <Stack spacing={1}>
       <TranslationProgress language={language} />
-      <Link
-        component={NextLink}
-        href={pagesTranslationPath(language.code)}
-        aria-label={`Translate ${language.name}`}
-      >
-        Translate
-      </Link>
+      <Stack direction="row" spacing={2}>
+        <Link
+          component={NextLink}
+          href={pagesTranslationPath(language.code)}
+          aria-label={`Translate ${language.name}`}
+        >
+          Translate
+        </Link>
+        <LanguagePreviewLink language={language} />
+      </Stack>
     </Stack>
   );
 };
