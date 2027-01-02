@@ -1300,3 +1300,12 @@ The owner asked for the next step in the same session, on top of #512, with the 
 - **SB-221, PR #555.** The public forms cut everything between angle brackets, so `Name <address>` lost the address. The cutting came in as a guard against injected markup; the admin and the letters escape what they show and nothing else reads the texts, so the forms keep a text as typed now. Reviewed by two readers and a breaker: no defect, three small additions to tests and the README.
 - **Dropped:** a contact made only of rare invisible characters (a soft hyphen, a Hangul filler) is still accepted, as before: nobody types one by mistake. Contacts stored without their address stay as they are, the text is gone.
 - **Next:** his word for the merge of #555. Both forms have to be repaired before the sales open.
+
+## 2027-01-02 — 2.1 closed, the release of everything since 28 December (claude)
+
+- **His word.** Both checklists passed, the scope of the release confirmed; the quotes are in `step-2.1c-gate.md`, which holds the record of the release as well.
+- **Merged** in the order #541, #551, #547, #548. Each squash made the next branch of the stack conflict with `main`; the merge of `main` into it was made with the old base as the common ancestor, and the difference to `main` was compared with the reviewed one before the push: the same files, the same lines.
+- **Two things met on the way.** The code scanning of GitHub reads a stacked branch only once its base is `main`, so #547 got two alerts about a test helper after both reviews. And generated route types of an older build of the site failed the type check before a push, because #551 had moved the routes; the folder was deleted.
+- **Counts of 2.1b and 2.1c** are in their entries of 2026-12-31; nothing of the code changed since but that helper.
+- **His five answers.** D-35 is new; SB-184 and SB-203 stay open with his words; SB-221 went to #555; the password after a changed address stays.
+- **Next:** his run of the script with the site's words, his word for #555, then 2.1d.

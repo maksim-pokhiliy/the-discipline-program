@@ -250,6 +250,12 @@ CLI deployments from a clean clone of `main`, one app at a time.
    app logged, and `vercel logs requests` with the same options holds every response with its
    status.
 
+**Without the CLI**, as on 2027-01-02 from a cloud session: one call of Vercel's
+`POST /v13/deployments` per project, in the same order and with the same checks between them, with
+`target: "production"` and a `gitSource` of type `github` that names the organization, the
+repository, `ref: "main"` and the commit in `sha`. Vercel takes the files from GitHub, so no clone is
+needed, and the version endpoint names that commit.
+
 Choosing the project by the two variables skips the CLI's link step. The CLI connects a repository
 only when it creates a new project, so these deployments leave the projects unconnected.
 

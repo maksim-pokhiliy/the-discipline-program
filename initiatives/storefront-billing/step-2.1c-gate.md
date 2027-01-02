@@ -47,17 +47,32 @@
 
 - An order that was opened with the old address and is paid after the change makes an account at the old address again.
 - The iOS app refuses an email longer than 100 characters at the sign-in; the admin takes a longer one.
-- The bound on the waiting assumes the database's usual second before it breaks a deadlock. Before the release somebody reads `SHOW deadlock_timeout` on production.
+- The bound on the waiting assumes the database's usual second before it breaks a deadlock. He read `SHOW deadlock_timeout` on production on 2027-01-02: `1s`.
 - A letter that leaves in the very second of the change can still reach the old mailbox (SB-187).
 - For 2.2: the page after the payment offers the repair of an address only once the state is `RECEIVED`. While it is `CHECKING` the repair answers `WRITE_TO_US`.
 
 ## The handoff
 
-Pull request [#548](https://github.com/maksim-pokhiliy/the-discipline-program/pull/548) on top of #547, pushed at `639a3f2a` on 2026-12-31, open and not merged. The checklist is the third part of `step-2.1-hand-check.md`. The merge waits for his word and comes after #541 and #547.
+Pull request [#548](https://github.com/maksim-pokhiliy/the-discipline-program/pull/548) on top of #547, pushed at `639a3f2a` on 2026-12-31. The checklist is the third part of `step-2.1-hand-check.md`. The merge waits for his word and comes after #541 and #547.
 
-- [ ] A message from the site reaches the head coach (item 16)
-- [ ] The address of a buyer without a password (item 17)
-- [ ] An address that is taken (item 18)
-- [ ] The address of an athlete with a password (item 19)
-- [ ] The mail did not take the letter (item 20)
-- [ ] An invitation reads as before (item 21)
+- [x] A message from the site reaches the head coach (item 16)
+- [x] The address of a buyer without a password (item 17)
+- [x] An address that is taken (item 18)
+- [x] The address of an athlete with a password (item 19)
+- [x] The mail did not take the letter (item 20)
+- [x] An invitation reads as before (item 21)
+
+**His check, 2027-01-02.** «чек-лист прошёл, всё работает идеально, можем релизить» (10:01 UTC); asked about both checklists, he answered «прошёл оба», and to the scope of the release «да, всё верно» (10:04 UTC).
+
+**Merged** on that word on 2027-01-02, squash `afe68229`.
+
+**His answers of the same day.** The password of a person whose address an admin changes stays («оставить»). The second typing of an administrator's new address comes later (SB-203). How long a paid order keeps the name and the email is decided with the privacy text (SB-184). The reminder three days before the end is added (D-35).
+
+## The release, 2027-01-02
+
+- **What went out.** `afe68229`, the head of `main` after the four merges: everything since `d25c1b38` of 2026-12-28, so 1.3a, 1.3b, 1.4, 2.1 and 0.4f2. Four migrations stand between the two, all of them on production.
+- **How.** From the cloud, by a deployment of that commit from GitHub through the Vercel API, one project at a time: admin `dpl_Bh4nGmu6428GQaEd4tFRTNv3wTrh`, marketing `dpl_DW17w72smJfA1WsGwfcL2K8EBTTW`, platform `dpl_3SJUm9f2ZdvHC7HVMMN5vZPFk6FP`. The way is in `docs/DEPLOY.md`.
+- **The way back.** The three they replaced, all of `d25c1b38`: `dpl_AUi8yTsotfX7Ub43apwuejRGW5at`, `dpl_XaQiaRnmryqNjTGoUL5XUDgbFRe1`, `dpl_GUs9GZ6GVAS97FoUMJXpx7VRmEgj`. It is free while `app_purchase_orders` is empty and no purchase is a `RENEWAL` (`docs/DEPLOY.md`).
+- **Checked on production.** The three hosts name `afe68229` and answer ready. The site is English alone: `/uk` answers 404 and the sitemap names no second language; the blog article has its own title again. The sign-in of the platform is in Ukrainian with the switch to English. The apex answers the iOS app's list of levels. No runtime error in the three projects in the two hours around the release. The platform logged a closed database connection for two requests at 11:19 UTC, eight minutes before the switch, so on the old deployment; nothing of the kind on the new one.
+- **Not checked.** The admin behind its sign-in (SB-28) and a signed-in athlete: no account was used. The production database is out of reach of the cloud, so what runs on it is the owner's.
+- **Left switched off.** Payments: no Monobank variable and no encryption key. Ukrainian on the site. The hourly run and the nightly cleanup: no `CRON_SECRET` (SB-230).
