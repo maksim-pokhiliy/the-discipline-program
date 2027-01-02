@@ -76,6 +76,23 @@ export default defineConfig({
           testTimeout: 15_000,
         },
       },
+      {
+        plugins: [reactPlugin()],
+        resolve: {
+          alias: {
+            "@app": resolve(__dirname, "apps/marketing/src"),
+          },
+        },
+        test: {
+          name: "marketing",
+          root: "apps/marketing",
+          environment: "jsdom",
+          globals: true,
+          include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+          setupFiles: ["./src/test/setup.ts"],
+          testTimeout: 15_000,
+        },
+      },
     ],
     coverage: {
       provider: "v8",

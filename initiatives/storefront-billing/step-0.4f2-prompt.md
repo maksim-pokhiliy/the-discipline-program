@@ -8,6 +8,60 @@ opened by you or by any agent under you: the run ends on the local commit, and t
 publishes on the owner's go-ahead. This file is skill INPUT, not a plan override; where it
 pins a live-verified fact, trust it over guessing, and verify anchors against the tree.
 
+## Amendments of 2027-01-01 (the planner; they outrank everything below where they differ)
+
+The text below was written on 2026-12-09 and 2026-12-16 for the owner's machine. It stands
+as the request, with these corrections.
+
+- **Where it runs.** A cloud container with 4 cores and 15 GB, no other session in it. The
+  branch is `claude/project-thread-xkf2xi`, cut from `main` at `fb35644d`; it takes the place
+  of `feat/storefront-billing-marketing-locales`. The resource fence (`systemd-run`, WSL) does
+  not apply. What applies: `--maxWorkers=2` on every test run, heavy commands one at a time
+  (a build never beside a test run), every command in the foreground. The planner launches
+  every stage agent himself and commits what they leave.
+- **The database.** PostgreSQL 16 of the container on `127.0.0.1:5460`
+  (`postgres`/`postgres`), databases `tdp` and `tdp_test`, migrated by `pnpm db:deploy`. It is
+  a sandbox of this run; there is no container to make or remove. The owner's stack is on his
+  machine and nobody touches it from here.
+- **The facts hold.** `apps/marketing`, `packages/contracts/src/entities/cms`, the CMS
+  endpoints and mappers of the api-server and its `scripts/` are byte for byte what they were
+  at `645f7c462`. What changed beside them: the fonts are on `main` (#490), with guards in
+  `packages/ui/src/__tests__/` (the swap surface, the floor of the display line height);
+  `packages/ui/src/components/error-pages/global-error-page-content.tsx` names no font family
+  of its own any more; `.dependency-cruiser.cjs` has new Billing rules; the rate limiter has
+  one more tier. Node and pnpm of the container: `export PATH=/opt/node22/bin:$PATH`.
+- **Three pull requests are open and not on `main`:** #541, #547 and #548 (buying without an
+  account, the platform in Ukrainian, the letter of the contact form). This step neither needs
+  them nor waits for them, and the merges may come in any order. They move `localeCodeSchema`
+  and the constants of a code from `cms/locale` to `@repo/contracts/common` (`cms/locale`
+  exports them as before), add `docs/adr/0047-*`, and edit `docs/BOUNDED-CONTEXTS.md`,
+  `packages/ui/src/components/{login-form,toast}` and
+  `packages/api-server/src/endpoints/cms/contact/inbound.ts`. So: import the locale code from
+  `@repo/contracts/cms/locale`; a new ADR, if one is needed, is 0048; keep an edit of
+  `docs/BOUNDED-CONTEXTS.md` to the sentences that become false.
+- **What is sold here next (D-33).** The purchase will stand in the program's dialog of this
+  site (step 2.2) and speaks the language of the page. Nothing of it is built here. A client
+  component of the site has to be able to read the page's language and its chrome strings in
+  one documented way, because 2.2 will lean on it.
+- **The drawing.** The planner read the canvas «Storefront UK» at version
+  `1798559210-121b` and wrote what it shows into `.feature-dev/<ts>/canvas-notes.md`. It is
+  the source for the looks; where it differs from `design-0.4.md` or from a ruling here, the
+  ruling wins. The existing components and the theme of the project stand above the canvas's
+  inline styles: the pill, the icon button, the alert, the text field and the dialog are those
+  the site has today.
+- **R17 — the share image (SB-126) rides here.** The default share image
+  (`lib/seo/seo.ts`) and the fallback cover of an article
+  (`modules/blog-article/sections/hero`) point at a file that exists
+  (`/images/pages/home/hero.png`), and every page that sets its own Open Graph block keeps the
+  image, which today's pages lose by setting the block without it. The founder's name in the
+  structured data (SB-127) is the owner's fact and stays as it is.
+- **The seed (R15).** Dev Neon cannot be reached from the container. You run the script on the
+  container's database; the planner gives the owner the command for his local stack, and
+  production gets it with the release, on his word.
+- **Writing.** The word of the owner's canon that is banned stays out of every file (see the
+  rules file). No signature lines. The checklist you propose is for the owner's own machine
+  (`task stack:up`, `pnpm --filter marketing dev`, port 4710; the admin is 4712).
+
 ## Mission
 
 The coach's acquiring application needs a Ukrainian version of the site (D-12). Since 0.4a

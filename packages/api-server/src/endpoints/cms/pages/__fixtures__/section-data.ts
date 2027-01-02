@@ -101,6 +101,8 @@ export const FULL_SECTION_DATA: FullSectionData = {
     sendAnotherLabel: "Send one more",
     sendingLabel: "Sending...",
     errorMessage: "Could not send",
+    nameRequiredMessage: "Name missing",
+    messageRequiredMessage: "Message missing",
     fieldLabels: { name: "Name", contact: "Contact", program: "Program", message: "Message" },
     fieldPlaceholders: { contact: "Email or phone", message: "Your message" },
   },
@@ -134,11 +136,14 @@ export const FULL_SECTION_DATA: FullSectionData = {
     openMenuLabel: "Nav open",
     closeMenuLabel: "Nav close",
     languageSwitchLabel: "Nav language",
+    loadingLabel: "Nav loading",
+    skipToContentLabel: "Nav skip",
   },
   "site:footer": {
     tagline: "Footer tagline",
     subcopy: "Footer subcopy",
     rightsLabel: "Footer rights",
+    originLabel: "Footer origin",
   },
   "site:leadForm": {
     title: "Lead title",

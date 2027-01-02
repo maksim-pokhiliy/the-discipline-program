@@ -11,9 +11,10 @@ import {
   Typography,
 } from "@mui/material";
 import Image from "next/image";
-import Link from "next/link";
 
 import { type BlogCategory, BLOG_CATEGORY_LABELS } from "@repo/contracts/cms/blog";
+
+import { SiteLink } from "@app/lib/site";
 
 type BlogPostCardProps = {
   slug: string;
@@ -129,7 +130,7 @@ export const BlogPostCard = ({
           </Stack>
 
           <Button
-            component={Link}
+            component={SiteLink}
             href={`/blog/${slug}`}
             variant={isFeatured ? "contained" : "text"}
             size={isFeatured ? "medium" : "small"}

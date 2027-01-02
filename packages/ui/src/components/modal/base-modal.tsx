@@ -22,7 +22,7 @@ const MODAL_TITLE_GAP = 1;
 export type BaseModalProps = {
   open: boolean;
   onClose: () => void;
-  title: string;
+  title: ReactNode;
   subtitle?: ReactNode | undefined;
   maxWidth?: DialogProps["maxWidth"] | undefined;
   fullWidth?: boolean | undefined;
@@ -31,6 +31,8 @@ export type BaseModalProps = {
   disableBackdropClick?: boolean | undefined;
   disableEscapeKeyDown?: boolean | undefined;
   onTransitionExited?: (() => void) | undefined;
+  closeLabel?: string | undefined;
+  lang?: string | undefined;
 };
 
 export const BaseModal = ({
@@ -45,6 +47,8 @@ export const BaseModal = ({
   disableBackdropClick = false,
   disableEscapeKeyDown = false,
   onTransitionExited,
+  closeLabel = "Close",
+  lang,
 }: BaseModalProps) => {
   const handleClose = (_: unknown, reason?: "backdropClick" | "escapeKeyDown") => {
     if (reason === "backdropClick" && disableBackdropClick) {
@@ -66,7 +70,7 @@ export const BaseModal = ({
       fullWidth={fullWidth}
       disableRestoreFocus={true}
       disableAutoFocus={false}
-      slotProps={{ transition: { onExited: onTransitionExited } }}
+      slotProps={{ transition: { onExited: onTransitionExited }, paper: { lang } }}
     >
       <DialogTitle>
         <Stack direction="row" spacing={MODAL_TITLE_GAP} sx={{ alignItems: "baseline" }}>
@@ -88,7 +92,7 @@ export const BaseModal = ({
           )}
         </Stack>
 
-        <IconButton onClick={onClose} aria-label="Close">
+        <IconButton onClick={onClose} aria-label={closeLabel}>
           <CloseIcon fontSize="small" />
         </IconButton>
       </DialogTitle>

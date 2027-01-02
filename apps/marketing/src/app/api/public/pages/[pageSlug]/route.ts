@@ -1,17 +1,15 @@
 import { NextResponse } from "next/server";
-import { type ZodType } from "zod";
 
 import {
   parseQuery,
   parseRequest,
-  parseResponse,
   withPublicRoute,
   withRateLimit,
   RATE_LIMIT_TIER,
 } from "@repo/api-routes";
 import type { RouteContext } from "@repo/api-routes";
 import { cmsPagesPublicApi } from "@repo/api-server/cms";
-import { type LocaleCode, localeQuerySchema } from "@repo/contracts/cms/locale";
+import { localeQuerySchema } from "@repo/contracts/cms/locale";
 import {
   getPageBySlugParamsSchema,
   getHomePageResponseSchema,
@@ -25,33 +23,27 @@ import {
   PageSlug,
 } from "@repo/contracts/cms/pages";
 
-const PAGE_HANDLERS: Record<
-  PageSlug,
-  { fetch: (locale: LocaleCode) => Promise<unknown>; schema: ZodType }
-> = {
-  [PageSlug.HOME]: { fetch: cmsPagesPublicApi.getHomePage, schema: getHomePageResponseSchema },
-  [PageSlug.STOREFRONT]: {
-    fetch: cmsPagesPublicApi.getStorefrontProgramsPage,
-    schema: getStorefrontProgramsPageResponseSchema,
-  },
-  [PageSlug.ABOUT]: { fetch: cmsPagesPublicApi.getAboutPage, schema: getAboutPageResponseSchema },
-  [PageSlug.BLOG]: { fetch: cmsPagesPublicApi.getBlogPage, schema: getBlogPageResponseSchema },
-  [PageSlug.CONTACT]: {
-    fetch: cmsPagesPublicApi.getContactPage,
-    schema: getContactPageResponseSchema,
-  },
-  [PageSlug.FAQ]: { fetch: cmsPagesPublicApi.getFaqPage, schema: getFaqPageResponseSchema },
-  [PageSlug.OFFER]: { fetch: cmsPagesPublicApi.getOfferPage, schema: getOfferPageResponseSchema },
-  [PageSlug.SITE]: { fetch: cmsPagesPublicApi.getSitePage, schema: getSitePageResponseSchema },
+import { type PageHandler, pageHandler } from "./page-handler";
+
+const PAGE_HANDLERS: Record<PageSlug, PageHandler> = {
+  [PageSlug.HOME]: pageHandler(getHomePageResponseSchema, cmsPagesPublicApi.getHomePage),
+  [PageSlug.STOREFRONT]: pageHandler(
+    getStorefrontProgramsPageResponseSchema,
+    cmsPagesPublicApi.getStorefrontProgramsPage,
+  ),
+  [PageSlug.ABOUT]: pageHandler(getAboutPageResponseSchema, cmsPagesPublicApi.getAboutPage),
+  [PageSlug.BLOG]: pageHandler(getBlogPageResponseSchema, cmsPagesPublicApi.getBlogPage),
+  [PageSlug.CONTACT]: pageHandler(getContactPageResponseSchema, cmsPagesPublicApi.getContactPage),
+  [PageSlug.FAQ]: pageHandler(getFaqPageResponseSchema, cmsPagesPublicApi.getFaqPage),
+  [PageSlug.OFFER]: pageHandler(getOfferPageResponseSchema, cmsPagesPublicApi.getOfferPage),
+  [PageSlug.SITE]: pageHandler(getSitePageResponseSchema, cmsPagesPublicApi.getSitePage),
 };
 
 const handler = async (request: Request, context: RouteContext): Promise<Response> => {
   const { pageSlug } = parseRequest(getPageBySlugParamsSchema, await context.params);
   const { locale } = parseQuery(localeQuerySchema, request);
-  const config = PAGE_HANDLERS[pageSlug];
-  const data = await config.fetch(locale);
 
-  return NextResponse.json(parseResponse(config.schema, data));
+  return NextResponse.json(await PAGE_HANDLERS[pageSlug](locale));
 };
 
 export const GET = withPublicRoute(withRateLimit(handler, RATE_LIMIT_TIER.PUBLIC));

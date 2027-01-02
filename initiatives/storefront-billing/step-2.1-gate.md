@@ -53,5 +53,5 @@ What goes out is not asked: work branches and pull requests are pushed, document
 - The sign-in page honours a `callbackUrl` under the role's home only, the proxy drops its query, and a signed-in user who opens `/login` is sent home. The way to monobank needs a path of its own.
 - The public start of a purchase needs limits by address and by email, and it tells a stranger that an email has an account. D-33 accepts that; what the account has bought is never told without a sign-in.
 - Two people can pay for one address, and the coach can invite that address between the order and the payment. Whoever paid gets the period (D-28).
-- A soft-deleted account keeps its email in the unique index.
+- A soft-deleted account keeps its email in the unique index. (Wrong: the deletion renames it, `step-2.1a-gate.md`.)
 - The answer of a start can take longer than the web client waits (SB-143).

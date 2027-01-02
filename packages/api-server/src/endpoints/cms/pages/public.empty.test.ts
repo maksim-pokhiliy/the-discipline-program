@@ -114,14 +114,26 @@ describe("cmsPagesPublicApi — empty DB", () => {
     const data = await cmsPagesPublicApi.getOfferPage();
 
     expect(getOfferPageResponseSchema.safeParse(data).success).toBe(true);
-    expect(data).toEqual({ hero: null, requisites: null, terms: null, seo: null });
+    expect(data).toEqual({
+      hero: null,
+      requisites: null,
+      terms: null,
+      seo: null,
+      servedLocales: { hero: null, requisites: null, terms: null, seo: null },
+    });
   });
 
   it("getSitePage returns valid response with null sections on cold DB", async () => {
     const data = await cmsPagesPublicApi.getSitePage();
 
     expect(getSitePageResponseSchema.safeParse(data).success).toBe(true);
-    expect(data).toEqual({ navigation: null, footer: null, leadForm: null, errors: null });
+    expect(data).toEqual({
+      navigation: null,
+      footer: null,
+      leadForm: null,
+      errors: null,
+      servedLocales: { navigation: null, footer: null, leadForm: null, errors: null },
+    });
   });
 
   it("creates no page and no section row when it reads the site and the offer pages", async () => {

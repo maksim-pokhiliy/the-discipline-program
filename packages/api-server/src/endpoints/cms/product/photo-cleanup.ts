@@ -2,6 +2,14 @@ import { defaultMonitoring } from "../../../infrastructure/monitoring";
 
 export type DeleteImage = (url: string) => Promise<unknown>;
 
+export const reportUndeletedImage = (
+  error: unknown,
+  imageUrl: string,
+  tags: Record<string, string>,
+): void => {
+  defaultMonitoring.captureException(error, { level: "warning", tags, extra: { imageUrl } });
+};
+
 export const deleteDroppedPhoto = async (
   deleteImage: DeleteImage,
   productId: string,
@@ -15,10 +23,6 @@ export const deleteDroppedPhoto = async (
   try {
     await deleteImage(previous);
   } catch (error) {
-    defaultMonitoring.captureException(error, {
-      level: "warning",
-      tags: { area: "cms.product.photo", productId },
-      extra: { imageUrl: previous },
-    });
+    reportUndeletedImage(error, previous, { area: "cms.product.photo", productId });
   }
 };

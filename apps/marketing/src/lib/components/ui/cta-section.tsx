@@ -1,7 +1,8 @@
 "use client";
 
 import { alpha, Button, Stack, Typography } from "@mui/material";
-import Link from "next/link";
+
+import { SiteLink } from "@app/lib/site";
 
 type CtaSectionProps = {
   title?: string | undefined;
@@ -41,7 +42,7 @@ export const CTASection = ({ title, subtitle, buttonText, buttonHref }: CtaSecti
 
       {buttonText && buttonHref && (
         <Button
-          component={Link}
+          component={SiteLink}
           href={buttonHref}
           variant="contained"
           color="secondary"

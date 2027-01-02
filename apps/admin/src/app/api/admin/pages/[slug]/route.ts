@@ -8,11 +8,11 @@ import {
   type RouteContext,
   withAuthRateLimit,
 } from "@repo/api-routes";
-import { cmsPagesAdminApi } from "@repo/api-server/cms";
 import { localeQuerySchema } from "@repo/contracts/cms/locale";
 import { adminPageDetailsSchema, pageSlugRouteParamsSchema } from "@repo/contracts/cms/pages";
 
 import { withAdminAuth } from "@app/lib/server/auth";
+import { cmsPagesAdminApi } from "@app/lib/server/cms-pages-admin-api";
 
 const getPageDetails = async (request: Request, context: RouteContext): Promise<Response> => {
   const { slug } = parseRequest(pageSlugRouteParamsSchema, await context.params);

@@ -14,7 +14,7 @@ vi.mock("@app/lib/server/auth", async () => {
       withPublicRoute((request, context) => handler(request, context, "admin-1")),
   };
 });
-vi.mock("@repo/api-server/cms", () => ({ cmsPagesAdminApi: { getPages } }));
+vi.mock("@app/lib/server/cms-pages-admin-api", () => ({ cmsPagesAdminApi: { getPages } }));
 vi.mock("@repo/env/base", () => ({ baseEnv: {} }));
 
 import { GET } from "./route";
