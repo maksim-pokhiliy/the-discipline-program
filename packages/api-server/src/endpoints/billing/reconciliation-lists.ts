@@ -9,8 +9,9 @@ import { MISMATCH } from "./purchase-mismatch";
 import { CLAIMED_CHARGE, latePageWhere } from "./renewal-rules";
 
 const CHARGE_ASKED_AFTER_MS = 5 * 60_000;
-const ASKED_AGAIN_AFTER_MS = 23 * 60 * 60_000;
-const DOUBT_LIFE_MS = 30 * MS_PER_DAY;
+
+export const ASKED_AGAIN_AFTER_MS = 23 * 60 * 60_000;
+export const DOUBT_LIFE_MS = 30 * MS_PER_DAY;
 
 const WAITING_SELECT = {
   id: true,
@@ -53,6 +54,15 @@ export const questionSince = ({ kind, createdAt, expiresAt, deliveredAt }: Waiti
 
 export const isOldQuestion = (record: WaitingRecord, now: Date): boolean =>
   questionSince(record) <= before(now, MS_PER_DAY);
+
+const daysBetween = (since: Date, instant: Date): number =>
+  Math.floor((instant.getTime() - since.getTime()) / MS_PER_DAY);
+
+export const isFirstOfItsDay = (since: Date, checkedAt: Date | null, now: Date): boolean => {
+  const age = daysBetween(since, now);
+
+  return age > 0 && (checkedAt === null || daysBetween(since, checkedAt) < age);
+};
 
 export const isAskedEveryRun = ({ kind, stage, createdAt }: WaitingRecord, now: Date): boolean =>
   createdAt > before(now, MS_PER_DAY) ||

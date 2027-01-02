@@ -1,4 +1,4 @@
-import { type Subscription } from "@prisma/client";
+import { type BillingEmail, type Subscription } from "@prisma/client";
 
 import { type TxClient } from "../../db/tx";
 import { findOrThrow, toInputJson } from "../../utils";
@@ -91,6 +91,29 @@ const readProductTitle = async (tx: TxClient, id: string): Promise<string> => {
   return product.title;
 };
 
+export type LetterToOwe = Pick<BillingEmail, "eventKey" | "kind" | "lapsesAt"> & {
+  facts: BillingEmailEvent["facts"];
+};
+
+export const writeOwedEmail = async (
+  tx: TxClient,
+  subscriptionId: string,
+  { facts, ...letter }: LetterToOwe,
+  now: Date,
+): Promise<void> => {
+  const productTitle = await readProductTitle(tx, subscriptionId);
+
+  await tx.billingEmail.createMany({
+    data: {
+      ...letter,
+      subscriptionId,
+      facts: toInputJson({ ...facts, productTitle }),
+      createdAt: now,
+    },
+    skipDuplicates: true,
+  });
+};
+
 export const oweEmail = async (
   tx: TxClient,
   { id: subscriptionId, userId, provider }: Subscription,
@@ -101,17 +124,13 @@ export const oweEmail = async (
     return;
   }
 
-  const productTitle = await readProductTitle(tx, subscriptionId);
+  const { kind, facts } = event;
+  const eventKey = eventKeyOf(subscriptionId, event);
 
-  await tx.billingEmail.createMany({
-    data: {
-      eventKey: eventKeyOf(subscriptionId, event),
-      kind: event.kind,
-      subscriptionId,
-      facts: toInputJson({ ...event.facts, productTitle }),
-      createdAt: now,
-      lapsesAt: lapseOf(event, now),
-    },
-    skipDuplicates: true,
-  });
+  await writeOwedEmail(
+    tx,
+    subscriptionId,
+    { eventKey, kind, facts, lapsesAt: lapseOf(event, now) },
+    now,
+  );
 };

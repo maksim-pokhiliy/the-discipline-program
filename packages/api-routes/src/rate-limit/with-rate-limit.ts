@@ -26,8 +26,14 @@ const denyIfExceeded = (result: RateLimitResult): void => {
   }
 };
 
+const DEFAULT_CALLER_KEY_PREFIX = "ip:";
+
 export const withRateLimit =
-  (handler: RouteHandler, tier: RateLimitTierValue): RouteHandler =>
+  (
+    handler: RouteHandler,
+    tier: RateLimitTierValue,
+    callerKeyPrefix = DEFAULT_CALLER_KEY_PREFIX,
+  ): RouteHandler =>
   async (request, context) => {
     const limiter = getRateLimiter();
 
@@ -40,7 +46,7 @@ export const withRateLimit =
     try {
       const ip = getClientIp(request);
 
-      result = await limiter.check(`ip:${ip}`, tier.limit, tier.windowMs);
+      result = await limiter.check(`${callerKeyPrefix}${ip}`, tier.limit, tier.windowMs);
     } catch (error) {
       getMonitoring()?.captureException(error, {
         tags: { component: "rate-limiter" },
@@ -106,6 +112,7 @@ export type CredentialsRateLimitConfig = {
   identifierFields: readonly string[];
   identifierParse?: CredentialIdentifierParse;
   identifierKeyPrefix?: string;
+  callerKeyPrefix?: string;
 };
 
 const reportRateLimiterFault = (error: unknown): void => {
@@ -154,7 +161,11 @@ export const withCredentialsRateLimit =
     try {
       const ip = getClientIp(request);
 
-      ipResult = await limiter.check(`ip:${ip}`, config.ipTier.limit, config.ipTier.windowMs);
+      ipResult = await limiter.check(
+        `${config.callerKeyPrefix ?? DEFAULT_CALLER_KEY_PREFIX}${ip}`,
+        config.ipTier.limit,
+        config.ipTier.windowMs,
+      );
     } catch (error) {
       reportRateLimiterFault(error);
 

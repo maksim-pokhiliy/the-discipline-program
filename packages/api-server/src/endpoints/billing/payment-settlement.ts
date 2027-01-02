@@ -1,17 +1,23 @@
 import { type Purchase } from "@prisma/client";
 
-import { BadGatewayError, TimeoutError } from "@repo/errors";
-
 import { prisma } from "../../db/client";
-import type { PaymentPort, PurchaseState, PurchaseStatus } from "../../infrastructure/payment";
+import type { PurchaseState } from "../../infrastructure/payment";
 import { withMappedErrors } from "../../utils";
 
-import { failureCodeOf } from "./billing-report";
-import { CHALLENGE } from "./charge-verdict";
-import { recordPayment } from "./payment-record";
-import { readRefund } from "./payment-refund";
+import { CHALLENGE, NO_CODE } from "./charge-verdict";
+import { noteDecline } from "./order-record";
+import { isOrderEndedByDecline, settleOrder } from "./order-settlement";
+import {
+  applyMoney,
+  finishIncludedEvents,
+  readStatus,
+  requireShown,
+  type SettlementDeps,
+  type SettlementOutcome,
+  type SettlementTarget,
+  type StatusReading,
+} from "./payment-confirmation";
 import { closeOpenPurchase } from "./purchase-claim";
-import { deliverPurchase } from "./purchase-delivery";
 import { isPastItsLife } from "./purchase-invoice";
 import { findMismatch, refuseInvoice } from "./purchase-mismatch";
 import { declineChallengedCharge } from "./renewal-decline";
@@ -21,47 +27,7 @@ import {
   isChargeAwaited,
   settleFailedCharge,
 } from "./renewal-outcome";
-import { finishEventsOfPurchase, readUnfinishedMessages } from "./webhook-ledger";
-
-export const NOT_CONFIRMED = "NOT_CONFIRMED";
-
-const PROGRESS: Record<PurchaseStatus, number> = {
-  AWAITING_PAYMENT: 0,
-  PROCESSING: 1,
-  HELD: 1,
-  FAILED: 2,
-  EXPIRED: 2,
-  SUCCEEDED: 3,
-  REFUNDED: 4,
-};
-
-export type SettlementDeps = {
-  payment: PaymentPort;
-  now: () => Date;
-};
-
-export type SettlementTarget = {
-  purchaseId: string;
-  providerRef: string;
-  toldStatus: PurchaseStatus | null;
-  toldReturnedCents: number;
-  isPageLeftOnMismatch?: boolean;
-};
-
-export type StatusReading = { state: PurchaseState; readAt: Date };
-
-export type SettlementOutcome =
-  | "APPLIED"
-  | "REFUNDED"
-  | "CLOSED"
-  | "NOTHING_DUE"
-  | "UNKNOWN_PURCHASE"
-  | "INVOICE_MISMATCH";
-
-export const settlementFailureCodeOf = (error: unknown): string =>
-  error instanceof BadGatewayError && error.details?.reason === NOT_CONFIRMED
-    ? NOT_CONFIRMED
-    : failureCodeOf(error);
+import { finishEventsOfPurchase } from "./webhook-ledger";
 
 const readRecord = (purchaseId: string): Promise<Purchase | null> =>
   withMappedErrors(prisma.purchase.findUnique({ where: { id: purchaseId } }), "Purchase");
@@ -93,13 +59,17 @@ const closeUnpaidCharge = async (
 const closeUnpaidPage = async (
   { now }: Pick<SettlementDeps, "now">,
   page: Purchase,
-  { status, providerRef }: PurchaseState,
+  { status, providerRef, failureCode }: PurchaseState,
 ): Promise<SettlementOutcome> => {
-  if (status === "EXPIRED" || (status === "FAILED" && isPastItsLife(page, now()))) {
+  const isDeclined = status === "FAILED";
+
+  if (status === "EXPIRED" || (isDeclined && isPastItsLife(page, now()))) {
     await closeOpenPurchase(page.id, providerRef);
 
     return "CLOSED";
   }
+
+  await noteDecline(page.id, isDeclined ? (failureCode ?? NO_CODE) : null);
 
   return "NOTHING_DUE";
 };
@@ -109,27 +79,15 @@ const applyState = async (
   purchase: Purchase,
   state: PurchaseState,
 ): Promise<SettlementOutcome> => {
-  const { now } = deps;
-  const { id: purchaseId, kind } = purchase;
   const { status } = state;
 
   if (status !== "SUCCEEDED" && status !== "REFUNDED") {
-    return kind === "RENEWAL"
+    return purchase.kind === "RENEWAL"
       ? closeUnpaidCharge(deps, purchase, state)
       : closeUnpaidPage(deps, purchase, state);
   }
 
-  const { hasPeriod, isNew } = await recordPayment({ purchaseId, state, now: now() });
-
-  if (hasPeriod && kind !== "RENEWAL") {
-    await deliverPurchase(purchaseId, now());
-  }
-
-  if (readRefund(state).kind === "FULL") {
-    return "REFUNDED";
-  }
-
-  return isNew ? "APPLIED" : "NOTHING_DUE";
+  return applyMoney(deps, purchase.id, state);
 };
 
 export const applyInvoiceState = async (
@@ -150,45 +108,6 @@ export const applyInvoiceState = async (
     : refuseInvoice(purchase, state, mismatch);
 };
 
-const isShownBy = (
-  state: PurchaseState,
-  { toldStatus, toldReturnedCents }: Pick<SettlementTarget, "toldStatus" | "toldReturnedCents">,
-): boolean => {
-  const refund = readRefund(state);
-  const returnedCents = refund.kind === "NONE" ? 0 : refund.returnedCents;
-  const isStatusShown = toldStatus === null || PROGRESS[state.status] >= PROGRESS[toldStatus];
-
-  return isStatusShown && returnedCents >= toldReturnedCents;
-};
-
-const finishIncludedEvents = async (
-  { id: purchaseId, userId }: Purchase,
-  { state, readAt }: StatusReading,
-  now: Date,
-): Promise<void> => {
-  const unfinished = await readUnfinishedMessages(userId);
-  const isEveryMessageShown = unfinished
-    .filter((told) => told.purchaseId === purchaseId && told.providerRef === state.providerRef)
-    .every((told) => isShownBy(state, told));
-
-  if (isEveryMessageShown) {
-    await finishEventsOfPurchase(purchaseId, readAt, now);
-  }
-};
-
-export const isOutage = (error: unknown): boolean =>
-  error instanceof TimeoutError ||
-  (error instanceof BadGatewayError && error.details?.issues === undefined);
-
-export const readStatus = async (
-  { payment, now }: SettlementDeps,
-  providerRef: string,
-): Promise<StatusReading> => {
-  const readAt = now();
-
-  return { state: await payment.fetchPurchase(providerRef), readAt };
-};
-
 export const settleReading = async (
   deps: SettlementDeps,
   purchase: Purchase,
@@ -207,16 +126,11 @@ export const settleReading = async (
     return outcome;
   }
 
-  if (!isShownBy(state, target)) {
-    throw new BadGatewayError("monobank does not confirm the payment yet", {
-      reason: NOT_CONFIRMED,
-      purchaseId,
-    });
-  }
+  requireShown(state, target);
 
   const outcome = await applyState(deps, purchase, state);
 
-  await finishIncludedEvents(purchase, reading, deps.now());
+  await finishIncludedEvents(purchaseId, reading, deps.now());
 
   return outcome;
 };
@@ -229,7 +143,7 @@ export const settlePayment = async (
   const purchase = await readRecord(purchaseId);
 
   if (purchase === null) {
-    return "UNKNOWN_PURCHASE";
+    return settleOrder(deps, target);
   }
 
   if (purchase.providerRef !== null && purchase.providerRef !== providerRef) {
@@ -255,8 +169,12 @@ export const settleDeclined = async (
   providerRef: string,
 ): Promise<SettlementOutcome> => {
   const purchase = await readRecord(purchaseId);
+  const isEnded =
+    purchase === null
+      ? await isOrderEndedByDecline(purchaseId, providerRef, deps.now())
+      : isEndedByDecline(purchase, providerRef, deps.now());
 
-  return purchase !== null && isEndedByDecline(purchase, providerRef, deps.now())
+  return isEnded
     ? settlePayment(deps, { purchaseId, providerRef, toldStatus: null, toldReturnedCents: 0 })
     : "NOTHING_DUE";
 };

@@ -27,6 +27,20 @@ type InvoiceReading = "PAYABLE" | "BEING_PAID" | "PAID" | "DECLINED" | "DEAD";
 
 export type InvoiceFate = Exclude<InvoiceReading, "DECLINED"> | "NOT_CLOSED";
 
+export type InvoiceSubject = Pick<
+  ClaimedPurchase,
+  | "id"
+  | "productId"
+  | "productTitle"
+  | "autoRenew"
+  | "amountCents"
+  | "currency"
+  | "periodCount"
+  | "periodUnit"
+>;
+
+type InvoicePage = { redirectUrl: string; walletId: string };
+
 export type SettledInvoice = { fate: InvoiceFate; state: PurchaseState };
 
 const READING_BY_STATUS: Record<PurchaseStatus, InvoiceReading> = {
@@ -39,12 +53,12 @@ const READING_BY_STATUS: Record<PurchaseStatus, InvoiceReading> = {
   EXPIRED: "DEAD",
 };
 
-const platformUrl = (path: string): string =>
+export const platformUrl = (path: string): string =>
   new URL(path, baseEnv.NEXT_PUBLIC_PLATFORM_URL).toString();
 
 export const athleteProfileUrl = (): string => platformUrl(PROFILE_PATH);
 
-const toPaymentInput = (purchase: ClaimedPurchase): Omit<ChargeStoredCardInput, "cardToken"> => {
+const toPaymentInput = (purchase: InvoiceSubject): Omit<ChargeStoredCardInput, "cardToken"> => {
   const { periodCount, periodUnit, productTitle } = purchase;
   const period = formatPeriod(periodSchema.parse({ periodCount, periodUnit }), DESCRIPTION_LOCALE);
 
@@ -58,11 +72,14 @@ const toPaymentInput = (purchase: ClaimedPurchase): Omit<ChargeStoredCardInput, 
   };
 };
 
-const toInvoiceInput = (purchase: ClaimedPurchase): CreatePurchaseInput => ({
+const toInvoiceInput = (
+  purchase: InvoiceSubject,
+  { redirectUrl, walletId }: InvoicePage,
+): CreatePurchaseInput => ({
   ...toPaymentInput(purchase),
-  redirectUrl: athleteProfileUrl(),
+  redirectUrl,
   validitySeconds: INVOICE_VALIDITY_SECONDS,
-  storeCard: purchase.autoRenew ? { walletId: purchase.userId } : null,
+  storeCard: purchase.autoRenew ? { walletId } : null,
 });
 
 export const toChargeInput = (
@@ -76,10 +93,11 @@ export const toChargeInput = (
 
 export const createInvoice = async (
   payment: PaymentPort,
-  purchase: ClaimedPurchase,
+  purchase: InvoiceSubject,
+  page: InvoicePage,
 ): Promise<CreatePurchaseResult> => {
   try {
-    return await payment.createPurchase(toInvoiceInput(purchase));
+    return await payment.createPurchase(toInvoiceInput(purchase, page));
   } catch (error) {
     logger.warn("billing.purchase.invoice_unconfirmed", {
       purchaseId: purchase.id,

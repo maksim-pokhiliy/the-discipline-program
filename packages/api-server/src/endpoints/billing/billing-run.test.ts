@@ -38,6 +38,7 @@ const EMPTY_REPORT: BillingRunReport = {
   questions: EMPTY_LIST,
   charges: { ...EMPTY_LIST, paid: 0, declined: 0, notTaken: 0, unanswered: 0, notCharged: 0 },
   refundChecks: EMPTY_LIST,
+  orders: EMPTY_LIST,
   notices: 0,
   reminders: 0,
   emails: EMPTY_LIST,

@@ -8,8 +8,9 @@ import { MS_PER_DAY } from "../../utils/date-helpers";
 import { failureCodeOf, reportBillingProblem } from "./billing-report";
 import { findChargeInStatement } from "./charge-question";
 import { endConfirmation } from "./confirmation-page";
-import { readStatus, type SettlementDeps } from "./payment-settlement";
+import { readStatus, type SettlementDeps } from "./payment-confirmation";
 import { movePurchase } from "./purchase-claim";
+import { NO_END } from "./purchase-mismatch";
 import {
   askMonobank,
   deliverPaid,
@@ -21,6 +22,7 @@ import {
 import {
   before,
   isAskedEveryRun,
+  isFirstOfItsDay,
   isOldQuestion,
   letAskAgain,
   questionSince,
@@ -36,13 +38,13 @@ import { isConfirmationOver } from "./renewal-rules";
 import {
   finishEventsOfPurchase,
   finishUnknownEvents,
+  passEventsToPurchases,
   readUnfinishedMessages,
   type UnfinishedMessage,
 } from "./webhook-ledger";
 
 const MAX_QUESTIONS = 100;
 const MAX_REFUND_CHECKS = 50;
-const NO_END = "NO_END";
 
 export type RunStop = "OUTAGE" | "REFUSED" | "LIMIT" | "TIME" | null;
 
@@ -170,9 +172,6 @@ const giveUpWhenOverdue = async (record: Purchase, answer: Answer, now: Date): P
   return true;
 };
 
-const daysOf = (waiting: WaitingRecord, instant: Date): number =>
-  Math.floor((instant.getTime() - questionSince(waiting).getTime()) / MS_PER_DAY);
-
 const reportFailure = (
   waiting: WaitingRecord,
   error: unknown,
@@ -180,10 +179,8 @@ const reportFailure = (
   isAlreadyTold = false,
 ): void => {
   const { id: purchaseId, checkedAt } = waiting;
-  const age = daysOf(waiting, now);
-  const isFirstToday = checkedAt === null || daysOf(waiting, checkedAt) < age;
 
-  if (age > 0 && isFirstToday && !isAlreadyTold) {
+  if (isFirstOfItsDay(questionSince(waiting), checkedAt, now) && !isAlreadyTold) {
     reportBillingProblem("billing.recovery.failed", { purchaseId }, error);
   } else {
     logger.warn("billing.recovery.failed", { purchaseId, code: failureCodeOf(error) });
@@ -271,6 +268,7 @@ export const askOpenQuestions = async (
   const now = deps.now();
 
   await finishUnknownEvents(before(now, MS_PER_DAY), now);
+  await passEventsToPurchases();
 
   return askAll(deps, budget, {
     where: questionsWhere(now),

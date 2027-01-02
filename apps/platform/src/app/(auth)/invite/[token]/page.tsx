@@ -1,7 +1,7 @@
 import { iamInviteTokenApi } from "@repo/api-server/iam";
 import { GoneError } from "@repo/errors";
 
-import { InviteInvalidView, InviteView } from "@app/modules/invite";
+import { InviteInvalidView, InviteView, LetterAgainView } from "@app/modules/invite";
 
 type InvitePageProps = {
   params: Promise<{ token: string }>;
@@ -16,7 +16,9 @@ const InvitePage = async ({ params }: InvitePageProps) => {
     return <InviteView token={token} invite={invite} />;
   } catch (error) {
     if (error instanceof GoneError) {
-      return <InviteInvalidView />;
+      const canAskForLetter = await iamInviteTokenApi.canAskForLetter(token);
+
+      return canAskForLetter ? <LetterAgainView token={token} /> : <InviteInvalidView />;
     }
 
     throw error;

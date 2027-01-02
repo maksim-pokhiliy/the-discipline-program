@@ -8,7 +8,7 @@ import { withMappedErrors } from "../../utils";
 
 import { isWaitingForAthlete, readEnd } from "./charge-call";
 import { type ChargeEnd, chargeVerdictOf } from "./charge-verdict";
-import { readStatus, type SettlementDeps, type StatusReading } from "./payment-settlement";
+import { readStatus, type SettlementDeps, type StatusReading } from "./payment-confirmation";
 import { removeInvoice } from "./purchase-invoice";
 import { askMonobank, findWork, settleAnswer, type WorkResult } from "./purchase-work";
 import { declineChallengedCharge } from "./renewal-decline";

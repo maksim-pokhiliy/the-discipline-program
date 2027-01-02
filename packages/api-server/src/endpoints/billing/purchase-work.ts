@@ -13,9 +13,9 @@ import {
   settlementFailureCodeOf,
   type SettlementOutcome,
   type SettlementTarget,
-  settleReading,
   type StatusReading,
-} from "./payment-settlement";
+} from "./payment-confirmation";
+import { settleReading } from "./payment-settlement";
 import { findPaymentOf } from "./purchase-claim";
 import { deliverPurchase } from "./purchase-delivery";
 import { type UnfinishedMessage } from "./webhook-ledger";
@@ -44,8 +44,8 @@ export type WorkResult =
 const tellsOfRefund = ({ toldStatus, toldReturnedCents }: UnfinishedMessage): boolean =>
   toldStatus === "REFUNDED" || toldReturnedCents > 0;
 
-const findToldMessage = (
-  { id, providerRef }: Purchase,
+export const findToldMessage = (
+  { id, providerRef }: Pick<Purchase, "id" | "providerRef">,
   unfinished: UnfinishedMessage[],
 ): UnfinishedMessage | undefined => {
   const told = unfinished
@@ -127,16 +127,20 @@ export const deliverPaid = async (
   }
 };
 
-export const settleAnswer = async (
-  deps: SettlementDeps,
-  { purchase, target }: SettleWork,
-  reading: StatusReading,
+export const tryToSettle = async (
+  settle: () => Promise<SettlementOutcome>,
 ): Promise<WorkResult> => {
   try {
-    return { kind: "SETTLED", outcome: await settleReading(deps, purchase, target, reading) };
+    return { kind: "SETTLED", outcome: await settle() };
   } catch (error) {
     const isBehind = settlementFailureCodeOf(error) === NOT_CONFIRMED;
 
     return { kind: isBehind ? "UNREADABLE" : "FAILED", error };
   }
 };
+
+export const settleAnswer = (
+  deps: SettlementDeps,
+  { purchase, target }: SettleWork,
+  reading: StatusReading,
+): Promise<WorkResult> => tryToSettle(() => settleReading(deps, purchase, target, reading));

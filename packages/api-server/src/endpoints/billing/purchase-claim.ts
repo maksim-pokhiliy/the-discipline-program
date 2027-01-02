@@ -1,7 +1,13 @@
-import { type Prisma, type Purchase, type Transaction, type TransactionKind } from "@prisma/client";
+import {
+  type Prisma,
+  type Purchase,
+  type PurchaseOrder,
+  type Transaction,
+  type TransactionKind,
+} from "@prisma/client";
 
 import { type AlreadyPaidPlan, type StartPurchaseRequest } from "@repo/contracts/billing/purchase";
-import { PaymentProcessingError, PurchaseInProgressError } from "@repo/errors";
+import { ConflictError, PaymentProcessingError, PurchaseInProgressError } from "@repo/errors";
 
 import { prisma } from "../../db/client";
 import { TX_BUDGET_DEFAULT } from "../../db/transaction-config";
@@ -10,6 +16,7 @@ import { handlePrismaError, withMappedErrors } from "../../utils";
 
 import { readGraceTerms } from "./grace-terms";
 import { type OpenPurchase, readPurchasesInTheWay, toOpenPurchase } from "./purchase-in-the-way";
+import { standingOf } from "./purchase-kept";
 import { isFreePrice } from "./purchase-rules";
 import { decideSale, type PurchaseTerms, readSaleInputs, TERM_FIELDS } from "./purchase-sale";
 
@@ -19,11 +26,12 @@ export const START_LOCK_WAIT_MS = 4_000;
 export const PAYMENT_LOCK_WAIT_MS = 30_000;
 
 export const INVOICE_VALIDITY_SECONDS = 3_600;
-
-const PAGE_LIFE_MS = INVOICE_VALIDITY_SECONDS * MS_PER_SECOND;
+export const PAGE_LIFE_MS = INVOICE_VALIDITY_SECONDS * MS_PER_SECOND;
 
 export type ClaimedPurchase = Pick<Purchase, "id" | "userId" | "expiresAt" | "startedBy"> &
   PurchaseTerms & { productTitle: string };
+
+export type OrderToLink = { id: string; secretHash: string };
 
 type PagesInTheWay = {
   confirmations: Purchase[];
@@ -36,14 +44,27 @@ export type ClaimOutcome = { alreadyPaid: AlreadyPaidPlan[] } & (
   | ({ kind: "open-in-the-way" } & PagesInTheWay)
 );
 
-export const lockAthletePurchases = async (
+const limitLockWait = async (
   tx: Pick<Prisma.TransactionClient, "$executeRaw">,
-  userId: string,
   waitMs: number,
 ): Promise<void> => {
   await tx.$executeRaw`SELECT set_config('lock_timeout', ${String(waitMs)}, true)`;
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`billing-purchase:${userId}`}))`;
 };
+
+export const takeLock = async (
+  tx: Pick<Prisma.TransactionClient, "$executeRaw">,
+  name: string,
+  waitMs: number,
+): Promise<void> => {
+  await limitLockWait(tx, waitMs);
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${name}))`;
+};
+
+export const lockAthletePurchases = (
+  tx: Pick<Prisma.TransactionClient, "$executeRaw">,
+  userId: string,
+  waitMs: number,
+): Promise<void> => takeLock(tx, `billing-purchase:${userId}`, waitMs);
 
 export const sortInTheWay = (
   inTheWay: Purchase[],
@@ -77,12 +98,12 @@ const splitInTheWay = (inTheWay: Purchase[], terms: PurchaseTerms): PagesInTheWa
   };
 };
 
-const hasUndeliveredPayment = async (
-  tx: TxClient,
+export const hasUndeliveredPayment = async (
+  client: Pick<TxClient, "purchase">,
   userId: string,
   productId: string,
 ): Promise<boolean> => {
-  const undelivered = await tx.purchase.findFirst({
+  const undelivered = await client.purchase.findFirst({
     where: { userId, productId, stage: "PAID", deliveredAt: null },
     select: { id: true },
   });
@@ -107,12 +128,53 @@ export const insertClaim = (
     },
   });
 
+const holdOrder = async (
+  tx: TxClient,
+  id: string,
+  userId: string,
+): Promise<Pick<PurchaseOrder, "purchaseId">> => {
+  await limitLockWait(tx, START_LOCK_WAIT_MS);
+  await tx.$executeRaw`SELECT 1 FROM app_purchase_orders WHERE id = ${id} FOR UPDATE`;
+
+  const order = await tx.purchaseOrder.findUnique({ where: { id }, include: { purchase: true } });
+
+  if (order === null || (await standingOf(tx, order, userId)) !== "OPENABLE") {
+    throw new ConflictError("The order cannot be opened any more", { orderId: id });
+  }
+
+  return order;
+};
+
+export const linkOpenPage = (
+  { id }: Pick<OrderToLink, "id">,
+  userId: string,
+  purchaseId: string,
+): Promise<void> =>
+  withMappedErrors(
+    prisma.$transaction(async (tx) => {
+      const order = await holdOrder(tx, id, userId);
+
+      if (order.purchaseId !== purchaseId) {
+        await tx.purchaseOrder.update({
+          where: { id },
+          data: { purchaseId, secretHash: null },
+        });
+      }
+    }, TX_BUDGET_DEFAULT),
+    "Purchase order",
+  );
+
 const claimInTx = async (
   tx: TxClient,
   userId: string,
   { priceId, autoRenew }: StartPurchaseRequest,
   now: () => Date,
+  order: OrderToLink | undefined,
 ): Promise<ClaimOutcome> => {
+  if (order !== undefined) {
+    await holdOrder(tx, order.id, userId);
+  }
+
   await lockAthletePurchases(tx, userId, START_LOCK_WAIT_MS);
 
   const decidedAt = now();
@@ -138,6 +200,15 @@ const claimInTx = async (
 
   const purchase = await insertClaim(tx, userId, terms, decidedAt, PAGE_LIFE_MS);
 
+  if (order !== undefined) {
+    const { id, secretHash } = order;
+
+    await tx.purchaseOrder.update({
+      where: { id },
+      data: { purchaseId: purchase.id, secretHash, failureCode: null },
+    });
+  }
+
   return {
     kind: "claimed",
     alreadyPaid,
@@ -149,10 +220,11 @@ export const claimPurchase = async (
   userId: string,
   request: StartPurchaseRequest,
   now: () => Date,
+  order?: OrderToLink,
 ): Promise<ClaimOutcome> => {
   try {
     return await prisma.$transaction(
-      (tx) => claimInTx(tx, userId, request, now),
+      (tx) => claimInTx(tx, userId, request, now, order),
       TX_BUDGET_DEFAULT,
     );
   } catch (error) {

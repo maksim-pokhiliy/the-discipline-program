@@ -1,4 +1,4 @@
-import { type Purchase } from "@prisma/client";
+import { type Purchase, type PurchaseOrder } from "@prisma/client";
 
 import { InternalServerError } from "@repo/errors";
 
@@ -10,13 +10,19 @@ import { withMappedErrors } from "../../utils";
 import { reportBillingProblem } from "./billing-report";
 
 export const MISMATCH = "MISMATCH";
+export const NO_END = "NO_END";
 
 type RefusedInvoice = { providerRef: string; isPageLeftOnMismatch?: boolean };
 
 type InvoiceField = "invoice" | "reference" | "amount" | "currency";
 
 export const findMismatch = (
-  { id, providerRef, amountCents, currency }: Purchase,
+  {
+    id,
+    providerRef,
+    amountCents,
+    currency,
+  }: Pick<Purchase, "id" | "providerRef" | "amountCents" | "currency">,
   state: PurchaseState,
 ): InvoiceField | null => {
   if (providerRef !== null && providerRef !== state.providerRef) {
@@ -50,6 +56,13 @@ const leaveMismatchToPerson = async ({ id }: Purchase): Promise<boolean> => {
   return count === 1;
 };
 
+const reportMismatch = (ids: Record<string, string>): void =>
+  reportBillingProblem(
+    "billing.webhook.mismatch",
+    ids,
+    new InternalServerError("An invoice does not match its purchase"),
+  );
+
 export const refuseInvoice = async (
   purchase: Purchase,
   { providerRef, isPageLeftOnMismatch = false }: RefusedInvoice,
@@ -62,11 +75,35 @@ export const refuseInvoice = async (
     (kind === "RENEWAL" ? field !== "invoice" : isPageLeftOnMismatch);
 
   if (!isLeftToPerson || (await leaveMismatchToPerson(purchase))) {
-    reportBillingProblem(
-      "billing.webhook.mismatch",
-      { purchaseId: purchase.id, providerRef, field },
-      new InternalServerError("An invoice does not match its purchase"),
-    );
+    reportMismatch({ purchaseId: purchase.id, providerRef, field });
+  }
+
+  return "INVOICE_MISMATCH";
+};
+
+const leaveOrderToPerson = async (id: string): Promise<boolean> => {
+  const { count } = await withMappedErrors(
+    prisma.purchaseOrder.updateMany({
+      where: {
+        id,
+        stage: { notIn: ["PAID", "REFUNDED"] },
+        OR: [{ failureCode: null }, { failureCode: { not: MISMATCH } }],
+      },
+      data: { stage: "UNCONFIRMED", failureCode: MISMATCH },
+    }),
+    "Purchase order",
+  );
+
+  return count === 1;
+};
+
+export const refuseOrderInvoice = async (
+  { id: orderId }: Pick<PurchaseOrder, "id">,
+  providerRef: string,
+  field: InvoiceField,
+): Promise<"INVOICE_MISMATCH"> => {
+  if (field === "invoice" || (await leaveOrderToPerson(orderId))) {
+    reportMismatch({ orderId, providerRef, field });
   }
 
   return "INVOICE_MISMATCH";

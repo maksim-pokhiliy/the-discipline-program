@@ -6,6 +6,7 @@ import { createBillingRunApi } from "./billing-run";
 import { requireCardTokenKey } from "./card-token-cipher";
 import { sendBillingEmail } from "./email-sender-lazy";
 import { createBillingEmailApi } from "./email-sending";
+import { createBillingOrderApi } from "./order";
 import { createBillingRetryApi } from "./own-charge";
 import { createBillingPurchaseApi } from "./purchase";
 import { createBillingSubscriptionApi } from "./subscription";
@@ -22,6 +23,8 @@ const getPayment = (): PaymentPort => {
 export const billingRunApi = createBillingRunApi({ getPayment, sendEmail: sendBillingEmail });
 
 export const billingPurchaseApi = createBillingPurchaseApi({ getPayment });
+
+export const billingOrderApi = createBillingOrderApi({ getPayment });
 
 export const billingSubscriptionApi = createBillingSubscriptionApi();
 

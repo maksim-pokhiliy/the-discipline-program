@@ -1,4 +1,4 @@
-import { UserRole } from "@repo/contracts/iam/auth";
+import { type UserRole } from "@repo/contracts/iam/auth";
 import { type User } from "@repo/contracts/iam/user";
 
 import { type TxClient } from "../../db/tx";
@@ -6,6 +6,7 @@ import { mapToUser, ROLE_TO_PRISMA_MAP } from "../../mappers/iam";
 
 import { iamInviteTokenApi } from "./invite-token";
 import { sendInvitationEmail } from "./send-invitation-email";
+import { applyRoleEnter } from "./users-admin-role-lifecycle";
 
 const MS_PER_HOUR = 3_600_000;
 
@@ -29,32 +30,7 @@ export const iamUserCreationApi = {
       },
     });
 
-    switch (data.role) {
-      case UserRole.ATHLETE: {
-        await tx.athleteProfile.upsert({
-          where: { userId: row.id },
-          create: { userId: row.id },
-          update: {},
-        });
-        break;
-      }
-      case UserRole.COACH:
-      case UserRole.HEAD_COACH: {
-        await tx.coachProfile.upsert({
-          where: { userId: row.id },
-          create: { userId: row.id },
-          update: { deletedAt: null },
-        });
-        break;
-      }
-      case UserRole.ADMIN:
-        break;
-      default: {
-        const exhaustive: never = data.role;
-
-        return exhaustive;
-      }
-    }
+    await applyRoleEnter(tx, row.id, data.role, undefined);
 
     return mapToUser(row);
   },

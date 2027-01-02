@@ -7,7 +7,7 @@ import {
   type UpdateUserRoleData,
   type User,
 } from "@repo/contracts/iam/user";
-import { BadRequestError, ConflictError, ForbiddenError, TooManyRequestsError } from "@repo/errors";
+import { BadRequestError, ConflictError, ForbiddenError } from "@repo/errors";
 
 import { requireAdminStrict } from "../../authz/guards";
 import { prisma } from "../../db/client";
@@ -15,7 +15,7 @@ import { mapToAdminUserListItem, mapToUser, ROLE_MAP, ROLE_TO_PRISMA_MAP } from 
 import { findOrThrow, handlePrismaError } from "../../utils";
 
 import { assertCoachesExist, syncAthleteAssignments } from "./assignment-sync";
-import { iamInviteTokenApi } from "./invite-token";
+import { iamInviteTokenApi, lockAccountLinks } from "./invite-token";
 import { resolveInviteEmailConfig, sendInvitationEmail } from "./send-invitation-email";
 import { iamUserCreationApi } from "./user-creation";
 import {
@@ -26,8 +26,6 @@ import {
 import { updateUserImpl } from "./users-admin-update";
 
 const MS_PER_HOUR = 3_600_000;
-const HOURS_PER_DAY = 24;
-const MAX_RESENDS_PER_DAY = 3;
 
 const dedupe = <T>(xs: T[]): T[] => Array.from(new Set(xs));
 
@@ -179,27 +177,23 @@ export const iamUserAdminApi = {
   },
 
   resendInvite: async (actorId: string, userId: string): Promise<{ expiresAt: Date }> => {
-    const user = await findOrThrow(prisma.user.findUnique({ where: { id: userId } }), "User");
+    const { user, plainToken, expiresAt } = await prisma.$transaction(async (tx) => {
+      await lockAccountLinks(tx, userId);
 
-    if (user.password !== null) {
-      throw new ConflictError("User has already set a password — invite cannot be resent");
-    }
+      const invitee = await findOrThrow(tx.user.findUnique({ where: { id: userId } }), "User");
 
-    resolveInviteEmailConfig();
-
-    const { plainToken, expiresAt } = await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`resend:${userId}`}))`;
-
-      const since = new Date(Date.now() - HOURS_PER_DAY * MS_PER_HOUR);
-      const recentTokenCount = await tx.userInviteToken.count({
-        where: { userId, createdAt: { gte: since } },
-      });
-
-      if (recentTokenCount >= MAX_RESENDS_PER_DAY) {
-        throw new TooManyRequestsError("Too many resends in 24 hours");
+      if (invitee.password !== null) {
+        throw new ConflictError("User has already set a password — invite cannot be resent");
       }
 
-      return iamInviteTokenApi.issueInTx(tx, { userId, createdByAdminId: actorId });
+      resolveInviteEmailConfig();
+
+      const issued = await iamInviteTokenApi.issueWithinLimitInTx(tx, {
+        userId,
+        createdByAdminId: actorId,
+      });
+
+      return { user: invitee, ...issued };
     });
 
     const expiresInHours = Math.max(

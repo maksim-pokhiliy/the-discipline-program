@@ -20,17 +20,21 @@ import {
   invoiceStateOf,
   type LedgerInvoice,
   payInvoice,
+  refundInvoice,
 } from "./fake-payment";
 import { toWireBody } from "./fake-payment-wire";
 import { jsonReply, type StubReply, type StubRequest } from "./local-ports";
 import {
   isPayable,
   type NextCharge,
+  type NextPage,
   pageReply,
   readChargeInput,
   readInvoiceInput,
   readNextCharge,
+  readNextPage,
   readPageOutcome,
+  readRefundedReference,
   readRemovedInvoiceId,
   redirectReply,
   refusal,
@@ -47,6 +51,7 @@ type BankState = {
   privateKey: KeyObject;
   publicKey: KeyObject;
   nextCharge: NextCharge;
+  nextPage: NextPage;
 };
 
 type Handler = (
@@ -57,7 +62,11 @@ type Handler = (
 const STATEMENT_PATH = "/api/merchant/statement";
 const PAGE_PATH = "/pay";
 const NEXT_CHARGE_PATH = "/stub/next-charge";
+const NEXT_PAGE_PATH = "/stub/next-page";
+const REFUND_PATH = "/stub/refund";
 const DEFAULT_CHARGE: NextCharge = { kind: "PAID" };
+const DEFAULT_PAGE: NextPage = { kind: "PAID" };
+const WRONG_AMOUNT_EXCESS_CENTS = 100;
 const PAGE_DECLINE_CODE = "59";
 const STUB_CARD = { maskedPan: "424242******4242", paymentSystem: "visa" };
 const BAD_REQUEST = 400;
@@ -93,15 +102,21 @@ const tell = (bank: BankState, invoice: LedgerInvoice): void => {
   void sendMessage(bank, invoice, JSON.stringify(wireBodyOf(invoice)));
 };
 
+const replyAbout = (
+  invoice: LedgerInvoice | undefined,
+  toReply: (invoice: LedgerInvoice) => StubReply | Promise<StubReply>,
+): StubReply | Promise<StubReply> =>
+  invoice === undefined ? refusal(NOT_FOUND, "invoice not found") : toReply(invoice);
+
 const withInvoice = (
   { ledger }: BankState,
   invoiceId: string | null,
   toReply: (invoice: LedgerInvoice) => StubReply | Promise<StubReply>,
-): StubReply | Promise<StubReply> => {
-  const invoice = ledger.invoices.find(({ providerRef }) => providerRef === invoiceId);
-
-  return invoice === undefined ? refusal(NOT_FOUND, "invoice not found") : toReply(invoice);
-};
+): StubReply | Promise<StubReply> =>
+  replyAbout(
+    ledger.invoices.find(({ providerRef }) => providerRef === invoiceId),
+    toReply,
+  );
 
 const createInvoice: Handler = (bank, request) => {
   const invoice = bank.ledger.addInvoice(readInvoiceInput(request.body));
@@ -175,22 +190,62 @@ const payOnPage = (invoice: LedgerInvoice): void => {
   );
 };
 
+const settlePaidPage = (bank: BankState, invoice: LedgerInvoice): void => {
+  const { kind } = bank.nextPage;
+
+  bank.nextPage = DEFAULT_PAGE;
+
+  if (kind === "WRONG_AMOUNT") {
+    const amountCents = invoice.input.amountCents + WRONG_AMOUNT_EXCESS_CENTS;
+
+    invoice.input = { ...invoice.input, amountCents };
+  }
+
+  if (kind === "HELD") {
+    invoice.status = "HELD";
+    invoice.facts = { ...invoice.facts, modifiedAt: new Date() };
+  } else {
+    payOnPage(invoice);
+  }
+
+  if (kind !== "PAID_MESSAGE_LOST") {
+    tell(bank, invoice);
+  }
+};
+
 const settlePage: Handler = (bank, request) =>
   withInvoice(bank, request.url.searchParams.get("invoiceId"), (invoice) => {
     const outcome = readPageOutcome(request);
 
     if (isPayable(invoice)) {
       if (outcome === "paid") {
-        payOnPage(invoice);
+        settlePaidPage(bank, invoice);
       } else {
         failInvoice(invoice, new Date(), PAGE_DECLINE_CODE);
+        tell(bank, invoice);
       }
-
-      tell(bank, invoice);
     }
 
     return redirectReply(invoice.input.redirectUrl || pageUrlOf(request, invoice));
   });
+
+const refundPayment: Handler = (bank, { body }) => {
+  const reference = readRefundedReference(body);
+
+  return replyAbout(
+    bank.ledger.invoices.find(({ input }) => input.reference === reference),
+    (invoice) => {
+      if (invoice.status !== "SUCCEEDED") {
+        return refusal(BAD_REQUEST, "invoice is not paid");
+      }
+
+      refundInvoice(invoice, new Date());
+      tell(bank, invoice);
+
+      return jsonReply(wireBodyOf(invoice));
+    },
+  );
+};
 
 const HANDLERS: Record<string, Handler> = {
   [`POST ${INVOICE_CREATE_PATH}`]: createInvoice,
@@ -206,6 +261,12 @@ const HANDLERS: Record<string, Handler> = {
 
     return jsonReply(bank.nextCharge);
   },
+  [`POST ${NEXT_PAGE_PATH}`]: (bank, { body }) => {
+    bank.nextPage = readNextPage(body);
+
+    return jsonReply(bank.nextPage);
+  },
+  [`POST ${REFUND_PATH}`]: refundPayment,
 };
 
 export const createStubBank = (): StubBank => {
@@ -213,6 +274,7 @@ export const createStubBank = (): StubBank => {
     ledger: createFakePayment(() => new Date()),
     ...generateSigningKey(),
     nextCharge: DEFAULT_CHARGE,
+    nextPage: DEFAULT_PAGE,
   };
 
   return {

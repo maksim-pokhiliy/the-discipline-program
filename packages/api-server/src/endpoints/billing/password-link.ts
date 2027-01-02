@@ -1,0 +1,177 @@
+import crypto from "node:crypto";
+
+import { type Purchase, type Subscription } from "@prisma/client";
+
+import { billingEnv } from "@repo/env/billing";
+import { PaymentsUnavailableError } from "@repo/errors";
+
+import { prisma } from "../../db/client";
+import { type TxClient } from "../../db/tx";
+import { findOrThrow, withMappedErrors } from "../../utils";
+import { iamInviteTokenApi, lockAccountLinks } from "../iam/invite-token";
+import { hashPlainToken } from "../iam/plain-token";
+
+import { eventKeyOf, writeOwedEmail } from "./owed-email";
+import { paidFactsOf } from "./owed-email-facts";
+import { type ClaimedEmail, type LetterLink, type PasswordLink } from "./owed-email-truth";
+import { platformUrl } from "./purchase-invoice";
+import { isReturnedInFull } from "./purchase-kept";
+
+const LINK_KEY_INFO = "tdp:billing:password-link:v1";
+const LINK_KEY_BYTES = 32;
+const MS_PER_HOUR = 3_600_000;
+const AGAIN = "again";
+
+type LetterOfPurchase = Pick<Purchase, "id" | "amountCents" | "currency">;
+
+const derivePlainToken = (eventKey: string): string => {
+  const key = billingEnv.BILLING_ENCRYPTION_KEY;
+
+  if (key === undefined) {
+    throw new PaymentsUnavailableError();
+  }
+
+  const linkKey = crypto.hkdfSync(
+    "sha256",
+    Buffer.from(key, "base64"),
+    "",
+    LINK_KEY_INFO,
+    LINK_KEY_BYTES,
+  );
+
+  return crypto.createHmac("sha256", Buffer.from(linkKey)).update(eventKey).digest("base64url");
+};
+
+const readLetterName = (eventKey: string): { purchaseId: string; isAgain: boolean } => {
+  const [, purchaseId = "", word] = eventKey.split(":");
+
+  return { purchaseId, isAgain: word === AGAIN };
+};
+
+export const hasNoPassword = async (
+  client: Pick<TxClient, "user">,
+  userId: string,
+): Promise<boolean> =>
+  (await client.user.findFirst({
+    where: { id: userId, password: null, deletedAt: null },
+    select: { id: true },
+  })) !== null;
+
+export const oweLetterWithLinkInTx = async (
+  tx: TxClient,
+  subscription: Subscription,
+  purchase: LetterOfPurchase,
+  now: Date,
+): Promise<void> => {
+  const { id: subscriptionId, userId } = subscription;
+  const eventKey = eventKeyOf(subscriptionId, { kind: "ACTIVE", purchaseId: purchase.id });
+
+  await lockAccountLinks(tx, userId);
+
+  if ((await tx.billingEmail.findUnique({ where: { eventKey }, select: { id: true } })) !== null) {
+    return;
+  }
+
+  const { expiresAt: lapsesAt } = await iamInviteTokenApi.issueInTx(tx, {
+    userId,
+    createdByAdminId: null,
+    plainToken: derivePlainToken(eventKey),
+    now,
+  });
+  const facts = paidFactsOf(subscription, purchase);
+
+  await writeOwedEmail(tx, subscriptionId, { eventKey, kind: "ACTIVE", facts, lapsesAt }, now);
+};
+
+export const oweLetterAgainInTx = async (
+  tx: TxClient,
+  purchaseId: string,
+  now: Date,
+  { keepsLastLink = false }: { keepsLastLink?: boolean } = {},
+): Promise<void> => {
+  const purchase = await findOrThrow(
+    tx.purchase.findUnique({ where: { id: purchaseId } }),
+    "Purchase",
+  );
+  const { userId, productId } = purchase;
+  const subscription = await findOrThrow(
+    tx.subscription.findUnique({ where: { userId_productId: { userId, productId } } }),
+    "Subscription",
+  );
+  const firstKey = eventKeyOf(subscription.id, { kind: "ACTIVE", purchaseId });
+  const eventKey = `${firstKey}:${AGAIN}:${crypto.randomUUID()}`;
+
+  const { expiresAt: lapsesAt } = await iamInviteTokenApi.issueWithinLimitInTx(tx, {
+    userId,
+    createdByAdminId: null,
+    plainToken: derivePlainToken(eventKey),
+    now,
+    keepsLastLink,
+  });
+  const facts = paidFactsOf(subscription, purchase);
+
+  await tx.billingEmail.updateMany({
+    where: { kind: "ACTIVE", settledAt: null, subscription: { userId } },
+    data: { settledAt: now, outcome: "LAPSED" },
+  });
+  await writeOwedEmail(tx, subscription.id, { eventKey, kind: "ACTIVE", facts, lapsesAt }, now);
+};
+
+const findLiveLink = async (eventKey: string, now: Date): Promise<PasswordLink | null> => {
+  if (billingEnv.BILLING_ENCRYPTION_KEY === undefined) {
+    return null;
+  }
+
+  const plainToken = derivePlainToken(eventKey);
+  const link = await prisma.userInviteToken.findFirst({
+    where: {
+      tokenHash: hashPlainToken(plainToken),
+      consumedAt: null,
+      expiresAt: { gt: now },
+      user: { password: null },
+    },
+    select: { createdAt: true, expiresAt: true },
+  });
+
+  if (link === null) {
+    return null;
+  }
+
+  const { createdAt, expiresAt } = link;
+
+  return {
+    url: platformUrl(`/invite/${plainToken}`),
+    expiresInHours: Math.round((expiresAt.getTime() - createdAt.getTime()) / MS_PER_HOUR),
+    expiresAt,
+  };
+};
+
+const isPaymentReturned = async (purchaseId: string): Promise<boolean> => {
+  const purchase = await prisma.purchase.findUnique({
+    where: { id: purchaseId },
+    select: { providerRef: true, amountCents: true },
+  });
+
+  return purchase !== null && isReturnedInFull(prisma, purchase);
+};
+
+const lookUpLink = async (
+  { eventKey, kind, subscription: { userId } }: ClaimedEmail,
+  now: Date,
+): Promise<LetterLink> => {
+  if (kind !== "ACTIVE") {
+    return { kind: "NONE" };
+  }
+
+  const { purchaseId, isAgain } = readLetterName(eventKey);
+  const passwordLink = await findLiveLink(eventKey, now);
+
+  if (passwordLink === null) {
+    return { kind: isAgain && !(await hasNoPassword(prisma, userId)) ? "DEAD" : "NONE" };
+  }
+
+  return (await isPaymentReturned(purchaseId)) ? { kind: "DEAD" } : { kind: "LIVE", passwordLink };
+};
+
+export const readLetterLink = (email: ClaimedEmail, now: Date): Promise<LetterLink> =>
+  withMappedErrors(lookUpLink(email, now), "Password link");

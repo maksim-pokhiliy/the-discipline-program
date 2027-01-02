@@ -40,6 +40,7 @@ const REPORT: BillingRunReport = {
     notCharged: 1,
   },
   refundChecks: { done: 0, failed: 0, stoppedBy: "OUTAGE" },
+  orders: { done: 6, failed: 2, stoppedBy: "LIMIT" },
   notices: 1,
   reminders: 2,
   emails: { done: 4, failed: 1, stoppedBy: null },

@@ -13,6 +13,7 @@ import { findOrThrow } from "../../utils";
 
 import { reportBillingProblem, throwServerError } from "./billing-report";
 import { moveEnrollmentsToRenewed } from "./enrollment-cover";
+import { type BecomePurchase, becomePurchaseInTx, reportBecamePurchase } from "./order-conversion";
 import { owePaid } from "./owed-email-events";
 import { type AppliedPayment, applyPayment, type Payment } from "./paid-period";
 import { findDueRefund, readRefund, recordRefund, type RefundReading } from "./payment-refund";
@@ -35,6 +36,7 @@ export type RecordPaymentInput = {
 export type PaymentRecordOutcome = {
   hasPeriod: boolean;
   isNew: boolean;
+  isRenewal: boolean;
   productId: string;
 };
 
@@ -46,7 +48,7 @@ type BoughtPeriod = { subscription: Subscription; isCardMissing: boolean } & Pic
 type FirstSight = { hasPeriod: boolean; isCardMissing: boolean; isPeriodOver: boolean };
 
 type RecordedPayment = PaymentRecordOutcome & {
-  isRenewal: boolean;
+  became: BecomePurchase | null;
   isCardMissing: boolean;
   isPeriodOver: boolean;
   refund: RefundReading["kind"];
@@ -160,8 +162,8 @@ const recordFirstSight = async (
 
   const isPeriodOver = bought !== null && bought.periodEnd <= now;
 
-  if (bought !== null && !isPeriodOver) {
-    await owePaid(tx, bought.subscription, purchase, now);
+  if (bought !== null) {
+    await owePaid(tx, bought.subscription, purchase, isPeriodOver, now);
   }
 
   return {
@@ -171,16 +173,39 @@ const recordFirstSight = async (
   };
 };
 
+const readRecord = (tx: TxClient, id: string): Promise<Purchase> =>
+  findOrThrow(tx.purchase.findUnique({ where: { id } }), "Purchase");
+
+const readBuyer = async (
+  tx: TxClient,
+  input: RecordPaymentInput,
+): Promise<{ userId: string; became: BecomePurchase | null }> => {
+  const { purchaseId, state, now } = input;
+  const known = await tx.purchase.findUnique({ where: { id: purchaseId } });
+
+  if (known !== null) {
+    return { userId: known.userId, became: null };
+  }
+
+  const became = await becomePurchaseInTx(tx, {
+    orderId: purchaseId,
+    providerRef: state.providerRef,
+    now,
+    readPaidAt: () => paymentInstantOf(tx, input),
+  });
+  const { userId } = became ?? (await readRecord(tx, purchaseId));
+
+  return { userId, became };
+};
+
 const recordInTx = async (tx: TxClient, input: RecordPaymentInput): Promise<RecordedPayment> => {
   const { purchaseId, state } = input;
-  const readPurchase = () =>
-    findOrThrow(tx.purchase.findUnique({ where: { id: purchaseId } }), "Purchase");
-  const { userId } = await readPurchase();
+  const { userId, became } = await readBuyer(tx, input);
 
   await lockAthletePurchases(tx, userId, PAYMENT_LOCK_WAIT_MS);
 
   const { providerRef } = state;
-  const purchase = await readPurchase();
+  const purchase = await readRecord(tx, purchaseId);
 
   if (purchase.providerRef !== null && purchase.providerRef !== providerRef) {
     throw new InternalServerError("The purchase holds another invoice", { purchaseId });
@@ -210,6 +235,7 @@ const recordInTx = async (tx: TxClient, input: RecordPaymentInput): Promise<Reco
     isRenewal: purchase.kind === "RENEWAL",
     productId,
     refund: refund?.kind ?? "NONE",
+    became,
   };
 };
 
@@ -244,11 +270,15 @@ const logRecorded = (
 export const recordPayment = async (input: RecordPaymentInput): Promise<PaymentRecordOutcome> => {
   try {
     const recorded = await prisma.$transaction((tx) => recordInTx(tx, input), TX_BUDGET_LONG);
-    const { hasPeriod, isNew, productId } = recorded;
+    const { hasPeriod, isNew, isRenewal, productId, became } = recorded;
+
+    if (became !== null) {
+      reportBecamePurchase(became);
+    }
 
     logRecorded(input.purchaseId, recorded);
 
-    return { hasPeriod, isNew, productId };
+    return { hasPeriod, isNew, isRenewal, productId };
   } catch (error) {
     return throwServerError(error, "Payment");
   }

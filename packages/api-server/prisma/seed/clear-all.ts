@@ -4,6 +4,7 @@ import { DEFAULT_LOCALE_CODE } from "@repo/contracts/cms/locale";
 
 export const clearAll = async (db: PrismaClient): Promise<void> => {
   await db.billingWebhookEvent.deleteMany();
+  await db.purchaseOrder.deleteMany();
   await db.transaction.deleteMany();
   await db.subscription.deleteMany();
   await db.purchase.deleteMany();

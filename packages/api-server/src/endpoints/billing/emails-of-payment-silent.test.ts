@@ -4,6 +4,7 @@ import { cleanupBillingFixtures, createBillingFixtureIds } from "../../test/bill
 import { observeBilling } from "../../test/billing-observers";
 import { payInvoice, refundInvoice } from "../../test/fake-payment";
 import { cleanupRaw } from "../../test/helpers";
+import { setPassword } from "../../test/order-fixtures";
 import { listOwedKinds } from "../../test/owed-email-reads";
 import { createInvoicedPurchase, readSubscriptionTo } from "../../test/payment-fixtures";
 import { createPurchaseStand, MS_PER_DAY, type PurchaseStand } from "../../test/purchase-stand";
@@ -44,6 +45,7 @@ const kindsOf = ({ buyer }: PurchaseStand) => listOwedKinds(buyer.id);
 const learnOfADayAfter = async (ms: number) => {
   const { stand, paid } = await createPaidPage({ periodCount: 1, periodUnit: "DAY" });
 
+  await setPassword(stand.buyer.id);
   stand.clock.advance(ms);
   await settleByMessage(stand, paid);
 

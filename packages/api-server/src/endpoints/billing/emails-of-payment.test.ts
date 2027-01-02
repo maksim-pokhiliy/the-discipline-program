@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupBillingFixtures, createBillingFixtureIds } from "../../test/billing-helpers";
 import { observeBilling } from "../../test/billing-observers";
 import { payInvoice } from "../../test/fake-payment";
+import { setPassword } from "../../test/order-fixtures";
 import { LAPSE_MS, listOwedEmails } from "../../test/owed-email-reads";
 import { createInvoicedPurchase, storedCardOf } from "../../test/payment-fixtures";
 import { createPurchaseStand, MS_PER_DAY } from "../../test/purchase-stand";
@@ -121,6 +122,9 @@ describe("the email of an applied purchase", () => {
 
   it("lapses with the access when that ends sooner than three days", async () => {
     const stand = await createPurchaseStand(ids);
+
+    await setPassword(stand.buyer.id);
+
     const accessEndsAt = after(stand.clock.now(), MS_PER_DAY);
     const paid = await createInvoicedPurchase(stand, { periodCount: 1, periodUnit: "DAY" });
 

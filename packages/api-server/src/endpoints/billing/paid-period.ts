@@ -40,6 +40,21 @@ export const accessEndOf = (state: SubscriptionState): Date | null => {
   }
 };
 
+export const accessNowOf = (
+  state: SubscriptionState,
+  now: Date,
+): { settled: SubscriptionState; endsAt: Date; nextChargeAt: Date | null } => {
+  const settled = settleSubscription(state, now);
+  const { currentPeriodEnd } = settled;
+  const accessEnd = accessEndOf(settled);
+
+  return {
+    settled,
+    endsAt: accessEnd ?? currentPeriodEnd,
+    nextChargeAt: accessEnd === null ? currentPeriodEnd : null,
+  };
+};
+
 export const isEndingLater = (state: SubscriptionState, other: SubscriptionState): boolean => {
   const end = accessEndOf(state);
   const otherEnd = accessEndOf(other);

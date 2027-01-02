@@ -1,29 +1,33 @@
-import crypto from "node:crypto";
-
 import { type UserInviteToken } from "@prisma/client";
 
 import { ROLE_HOMES, type UserRole } from "@repo/contracts/iam/auth";
 import { type ConsumeInviteResponse, type InviteToken } from "@repo/contracts/iam/invite-token";
 import { baseEnv } from "@repo/env/base";
-import { GoneError } from "@repo/errors";
+import { GoneError, TooManyRequestsError } from "@repo/errors";
 import { logger } from "@repo/shared";
 
 import { prisma } from "../../db/client";
 import { type TxClient } from "../../db/tx";
 import { mapToInviteToken, ROLE_MAP } from "../../mappers/iam";
-import { sha256Hex } from "../../utils";
 
 import { iamAuthService } from "./auth-service";
+import { generatePlainToken, hashPlainToken } from "./plain-token";
 
-const TOKEN_BYTES = 32;
 const MS_PER_HOUR = 3_600_000;
+const LIMIT_WINDOW_MS = 24 * MS_PER_HOUR;
+const MAX_LINKS_PER_WINDOW = 3;
+const MAX_LINKS_KEEPING_LAST = 2;
 const GENERIC_GONE_MESSAGE = "This invite link is no longer valid";
 
 type IssueInviteTokenInput = {
   userId: string;
-  createdByAdminId: string;
+  createdByAdminId: string | null;
   ttlHours?: number;
+  plainToken?: string;
+  now?: Date;
 };
+
+type IssueWithinLimitInput = IssueInviteTokenInput & { keepsLastLink?: boolean };
 
 type IssueInviteTokenResult = {
   plainToken: string;
@@ -36,10 +40,6 @@ type ConsumeInviteInput = {
   password: string;
   timezone?: string;
 };
-
-const hashToken = (plainToken: string): string => sha256Hex(plainToken);
-
-const generatePlainToken = (): string => crypto.randomBytes(TOKEN_BYTES).toString("base64url");
 
 const resolveTtlHours = (ttlHours?: number): number => ttlHours ?? baseEnv.INVITE_TOKEN_TTL_HOURS;
 
@@ -67,30 +67,62 @@ const throwGenericGone = (reason: InvalidationReason, context: Record<string, un
 
 const resolveRedirectTo = (role: UserRole): string => ROLE_HOMES[role];
 
+export const lockAccountLinks = async (
+  tx: Pick<TxClient, "$executeRaw">,
+  userId: string,
+): Promise<void> => {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`resend:${userId}`}))`;
+};
+
 const issueInTx = async (
   tx: TxClient,
-  input: IssueInviteTokenInput,
+  {
+    userId,
+    createdByAdminId,
+    ttlHours,
+    plainToken = generatePlainToken(),
+    now = new Date(),
+  }: IssueInviteTokenInput,
 ): Promise<IssueInviteTokenResult> => {
-  const plainToken = generatePlainToken();
-  const tokenHash = hashToken(plainToken);
-  const ttlHours = resolveTtlHours(input.ttlHours);
-  const expiresAt = new Date(Date.now() + ttlHours * MS_PER_HOUR);
+  const expiresAt = new Date(now.getTime() + resolveTtlHours(ttlHours) * MS_PER_HOUR);
 
   await tx.userInviteToken.updateMany({
-    where: { userId: input.userId, consumedAt: null },
-    data: { consumedAt: new Date() },
+    where: { userId, consumedAt: null },
+    data: { consumedAt: now },
   });
 
   await tx.userInviteToken.create({
     data: {
-      userId: input.userId,
-      tokenHash,
+      userId,
+      tokenHash: hashPlainToken(plainToken),
       expiresAt,
-      createdByAdminId: input.createdByAdminId,
+      createdByAdminId,
+      createdAt: now,
     },
   });
 
   return { plainToken, expiresAt };
+};
+
+const issueWithinLimitInTx = async (
+  tx: TxClient,
+  { keepsLastLink = false, ...input }: IssueWithinLimitInput,
+): Promise<IssueInviteTokenResult> => {
+  await lockAccountLinks(tx, input.userId);
+
+  const now = input.now ?? new Date();
+  const recentLinkCount = await tx.userInviteToken.count({
+    where: {
+      userId: input.userId,
+      createdAt: { gte: new Date(now.getTime() - LIMIT_WINDOW_MS) },
+    },
+  });
+
+  if (recentLinkCount >= (keepsLastLink ? MAX_LINKS_KEEPING_LAST : MAX_LINKS_PER_WINDOW)) {
+    throw new TooManyRequestsError("Too many resends in 24 hours");
+  }
+
+  return issueInTx(tx, { ...input, now });
 };
 
 export const iamInviteTokenApi = {
@@ -99,8 +131,31 @@ export const iamInviteTokenApi = {
 
   issueInTx,
 
+  issueWithinLimitInTx,
+
+  canAskForLetter: async (plainToken: string): Promise<boolean> => {
+    const row = await prisma.userInviteToken.findUnique({
+      where: { tokenHash: hashPlainToken(plainToken) },
+    });
+
+    if (row === null || checkTokenValidity(row, new Date()) === null) {
+      return false;
+    }
+
+    const buyer = await prisma.user.findFirst({
+      where: {
+        id: row.userId,
+        password: null,
+        inviteTokensReceived: { some: { createdByAdminId: null } },
+      },
+      select: { id: true },
+    });
+
+    return buyer !== null;
+  },
+
   validate: async (plainToken: string): Promise<InviteToken> => {
-    const tokenHash = hashToken(plainToken);
+    const tokenHash = hashPlainToken(plainToken);
 
     const row = await prisma.userInviteToken.findUnique({ where: { tokenHash } });
 
@@ -123,7 +178,7 @@ export const iamInviteTokenApi = {
     plainToken: string,
     input: ConsumeInviteInput,
   ): Promise<ConsumeInviteResponse> => {
-    const tokenHash = hashToken(plainToken);
+    const tokenHash = hashPlainToken(plainToken);
     const passwordHash = await iamAuthService.hashPassword(input.password);
 
     return prisma.$transaction(async (tx) => {

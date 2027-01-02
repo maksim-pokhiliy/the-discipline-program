@@ -20,16 +20,18 @@ import type { CreatePurchaseResult, PaymentPort } from "../../infrastructure/pay
 import { withMappedErrors } from "../../utils";
 
 import { readGraceTerms } from "./grace-terms";
-import { type SettlementDeps } from "./payment-settlement";
+import { type SettlementDeps } from "./payment-confirmation";
 import {
   type ClaimedPurchase,
   type ClaimOutcome,
   claimPurchase,
+  linkOpenPage,
   movePurchase,
+  type OrderToLink,
 } from "./purchase-claim";
 import { grantFreeProduct } from "./purchase-free";
 import { readOpenPurchasesInTheWay } from "./purchase-in-the-way";
-import { createInvoice, removeInvoice } from "./purchase-invoice";
+import { athleteProfileUrl, createInvoice, removeInvoice } from "./purchase-invoice";
 import { settlePages, settlePurchasesInTheWay } from "./purchase-page-settlement";
 import { recoverUnappliedPurchases } from "./purchase-recovery";
 import { isFreePrice } from "./purchase-rules";
@@ -41,16 +43,26 @@ export type BillingPurchaseDeps = {
   now?: (() => Date) | undefined;
 };
 
+type OrderToOpen = OrderToLink & { redirectUrl: string };
+
 export type BillingPurchaseApi = {
-  start(userId: string, request: StartPurchaseRequest): Promise<StartPurchaseResponse>;
+  start(
+    userId: string,
+    request: StartPurchaseRequest,
+    order?: OrderToOpen,
+  ): Promise<StartPurchaseResponse>;
 };
 
 const openInvoice = async (
   payment: PaymentPort,
   purchase: ClaimedPurchase,
+  redirectUrl: string,
 ): Promise<CreatePurchaseResult> => {
   try {
-    return await createInvoice(payment, purchase);
+    return await createInvoice(payment, purchase, {
+      redirectUrl,
+      walletId: purchase.userId,
+    });
   } catch (error) {
     await movePurchase(purchase.id, { from: "CLAIMED", to: { stage: "UNCONFIRMED" } });
 
@@ -62,9 +74,10 @@ const openPage = async (
   payment: PaymentPort,
   purchase: ClaimedPurchase,
   alreadyPaid: AlreadyPaidPlan[],
+  returnUrl: string,
 ): Promise<StartPurchaseResponse> => {
   const { id, productId, kind, expiresAt } = purchase;
-  const { providerRef, redirectUrl: pageUrl } = await openInvoice(payment, purchase);
+  const { providerRef, redirectUrl: pageUrl } = await openInvoice(payment, purchase, returnUrl);
   const isPublished = await movePurchase(id, {
     from: "CLAIMED",
     to: { stage: "OPEN", providerRef, pageUrl },
@@ -116,9 +129,10 @@ const claimOrSettle = async (
   userId: string,
   productId: string,
   request: StartPurchaseRequest,
+  order: OrderToOpen | undefined,
 ): Promise<ClaimOutcome> => {
   try {
-    return await claimPurchase(userId, request, deps.now);
+    return await claimPurchase(userId, request, deps.now, order);
   } catch (error) {
     if (isSaleRefusal(error)) {
       await settleBehindRefusal(deps, userId, productId);
@@ -156,18 +170,25 @@ const startPricedPurchase = async (
   userId: string,
   productId: string,
   request: StartPurchaseRequest,
+  order: OrderToOpen | undefined,
 ): Promise<StartPurchaseResponse> => {
   for (let round = 0; round < MAX_ROUNDS; round++) {
-    const claim = await claimOrSettle(deps, userId, productId, request);
+    const claim = await claimOrSettle(deps, userId, productId, request, order);
 
     if (claim.kind === "claimed") {
-      return openPage(deps.payment, claim.purchase, claim.alreadyPaid);
+      const returnUrl = order?.redirectUrl ?? athleteProfileUrl();
+
+      return openPage(deps.payment, claim.purchase, claim.alreadyPaid, returnUrl);
     }
 
     const { isSamePayable } = await settlePurchasesInTheWay(deps, claim);
 
     if (claim.same !== null && isSamePayable) {
-      const { pageUrl, expiresAt } = claim.same;
+      const { id, pageUrl, expiresAt } = claim.same;
+
+      if (order !== undefined) {
+        await linkOpenPage(order, userId, id);
+      }
 
       return { pageUrl, expiresAt, alreadyPaid: claim.alreadyPaid };
     }
@@ -180,7 +201,7 @@ export const createBillingPurchaseApi = ({
   getPayment,
   now = () => new Date(),
 }: BillingPurchaseDeps): BillingPurchaseApi => ({
-  start: async (userId, request) => {
+  start: async (userId, request, order) => {
     const price = await readPrice(request.priceId);
 
     if (price !== null && (await isGranted(userId, price, now()))) {
@@ -200,6 +221,6 @@ export const createBillingPurchaseApi = ({
       throw new PaymentProcessingError();
     }
 
-    return startPricedPurchase(deps, userId, productId, request);
+    return startPricedPurchase(deps, userId, productId, request, order);
   },
 });

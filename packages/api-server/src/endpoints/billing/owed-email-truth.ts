@@ -1,10 +1,15 @@
 import { type BillingEmail, type Prisma } from "@prisma/client";
 
 import { SubscriptionStatus } from "@repo/contracts/billing/subscription";
+import {
+  type NewcomerNoticeFacts,
+  type PaidNoticeFacts,
+  type SubscriptionNotice,
+} from "@repo/email";
 
 import { eventKeyOf } from "./owed-email";
 import { type CanceledFacts, type OwedContent, readOwedContent } from "./owed-email-facts";
-import { accessEndOf } from "./paid-period";
+import { accessEndOf, accessNowOf } from "./paid-period";
 import { before } from "./reconciliation-lists";
 import { settleSubscription, toSubscriptionState } from "./subscription-now";
 import { type SubscriptionState } from "./subscription-state-machine.types";
@@ -19,8 +24,19 @@ export const claimedEmailInclude = {
 
 export type ClaimedEmail = Prisma.BillingEmailGetPayload<{ include: typeof claimedEmailInclude }>;
 
+export type PasswordLink = NonNullable<SubscriptionNotice["passwordLink"]>;
+
+export type LetterLink =
+  | { kind: "NONE" }
+  | { kind: "DEAD" }
+  | { kind: "LIVE"; passwordLink: PasswordLink };
+
+export type LetterContent =
+  | OwedContent
+  | { kind: "NEWCOMER"; facts: NewcomerNoticeFacts; passwordLink: PasswordLink };
+
 type EmailVerdict =
-  | { kind: "SEND"; content: OwedContent }
+  | { kind: "SEND"; content: LetterContent }
   | { kind: "LAPSED" }
   | { kind: "GIVEN_UP"; failureCode: string };
 
@@ -39,7 +55,7 @@ const isEndStillAsTold = (
 };
 
 const isStillTrue = (
-  { kind, facts }: OwedContent,
+  { kind, facts }: LetterContent,
   { eventKey, subscription }: ClaimedEmail,
   now: Date,
 ): boolean => {
@@ -48,6 +64,8 @@ const isStillTrue = (
   const isRenewing = autoRenew && canceledAt === null;
 
   switch (kind) {
+    case "NEWCOMER":
+      return true;
     case "ACTIVE":
     case "RENEWED":
       return periodEnd >= facts.accessEndsAt && isRenewing === (facts.nextChargeAt !== null);
@@ -81,30 +99,75 @@ const isStillTrue = (
   }
 };
 
+const isPastItsMoment = (
+  { kind, facts }: LetterContent,
+  { lapsesAt }: ClaimedEmail,
+  now: Date,
+): boolean => now >= lapsesAt || (kind === "ACTIVE" && now >= facts.accessEndsAt);
+
+const newcomerFactsOf = (
+  { productTitle, amountCents, currency }: PaidNoticeFacts,
+  { subscription }: ClaimedEmail,
+  now: Date,
+): NewcomerNoticeFacts => {
+  const {
+    settled: { status },
+    endsAt: accessEndsAt,
+    nextChargeAt,
+  } = accessNowOf(toSubscriptionState(subscription), now);
+
+  return {
+    productTitle,
+    amountCents,
+    currency,
+    accessEndsAt,
+    nextChargeAt,
+    isCanceled: status === SubscriptionStatus.CANCELED,
+    isInGrace: status === SubscriptionStatus.PAST_DUE,
+    isAccessOver: accessEndsAt <= now,
+  };
+};
+
+const contentNow = (
+  content: OwedContent,
+  email: ClaimedEmail,
+  link: LetterLink,
+  now: Date,
+): LetterContent =>
+  content.kind === "ACTIVE" && link.kind === "LIVE"
+    ? {
+        kind: "NEWCOMER",
+        facts: newcomerFactsOf(content.facts, email, now),
+        passwordLink: link.passwordLink,
+      }
+    : content;
+
 export const judgeEmail = (
   email: ClaimedEmail,
+  link: LetterLink,
   firstTriedAt: BillingEmail["firstTriedAt"],
   now: Date,
 ): EmailVerdict => {
-  if (email.subscription.user.deletedAt !== null) {
+  if (email.subscription.user.deletedAt !== null || link.kind === "DEAD") {
     return { kind: "LAPSED" };
   }
 
-  const content = readOwedContent(email);
+  const owed = readOwedContent(email);
 
-  if (content === null) {
+  if (owed === null) {
     return { kind: "GIVEN_UP", failureCode: FACTS_UNREADABLE };
   }
 
-  const isPastItsMoment = now >= email.lapsesAt;
+  const content = contentNow(owed, email, link, now);
+  const isPast = isPastItsMoment(content, email, now);
 
-  if (!isStillTrue(content, email, now) || (isPastItsMoment && firstTriedAt === null)) {
+  if (!isStillTrue(content, email, now) || (isPast && firstTriedAt === null)) {
     return { kind: "LAPSED" };
   }
 
   const isKeyOver = firstTriedAt !== null && firstTriedAt < before(now, KEY_IS_SAFE_MS);
 
-  return isPastItsMoment || isKeyOver
+  return isPast || isKeyOver
     ? { kind: "GIVEN_UP", failureCode: email.failureCode ?? NO_ANSWER }
     : { kind: "SEND", content };
 };

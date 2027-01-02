@@ -4,7 +4,8 @@ import { BadGatewayError, PaymentProcessingError } from "@repo/errors";
 
 import { reportBillingProblem } from "./billing-report";
 import { endConfirmation } from "./confirmation-page";
-import { applyInvoiceState, isOutage, type SettlementDeps } from "./payment-settlement";
+import { isOutage, type SettlementDeps } from "./payment-confirmation";
+import { applyInvoiceState } from "./payment-settlement";
 import { closeOpenPurchase } from "./purchase-claim";
 import { type OpenPurchase } from "./purchase-in-the-way";
 import { type SettledInvoice, settleInvoice } from "./purchase-invoice";
