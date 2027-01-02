@@ -43,34 +43,37 @@ describe("createLeadSubmissionSchema — lead field-rule divergence from contact
     ).toBe(false);
   });
 
-  it("strips HTML and control chars from text fields on output", () => {
+  it("keeps markup in text fields as text and strips control chars on output", () => {
     const result = createLeadSubmissionSchema.safeParse({
       name: "<i>Sam</i>",
       contact: "tg:@x",
-      program: "<b>p</b>x",
+      program: "<b>p</b>x\u0007",
       message: "<script>alert(1)</script>hello",
     });
 
     expect(result.success).toBe(true);
 
     if (result.success) {
-      expect(result.data.program).toBe("px");
-      expect(result.data.name).toBe("Sam");
-      expect(result.data.message).toBe("hello");
+      expect(result.data.program).toBe("<b>p</b>x");
+      expect(result.data.name).toBe("<i>Sam</i>");
+      expect(result.data.message).toBe("<script>alert(1)</script>hello");
     }
   });
 
-  it("rejects a required field that strips to empty (all-HTML or formatting-only)", () => {
+  it("rejects a required field that strips to empty (formatting-only)", () => {
     expect(
-      createLeadSubmissionSchema.safeParse({ contact: "tg:@x", program: "<b></b>" }).success,
+      createLeadSubmissionSchema.safeParse({ contact: "tg:@x", program: "\u200b\u200d" }).success,
     ).toBe(false);
     expect(
-      createLeadSubmissionSchema.safeParse({ contact: "tg:@x", program: "<script>x</script>" })
+      createLeadSubmissionSchema.safeParse({ contact: "\u200b\u200d", program: "strength-base" })
         .success,
     ).toBe(false);
+  });
+
+  it("accepts a required field that holds markup alone", () => {
     expect(
-      createLeadSubmissionSchema.safeParse({ contact: "<span></span>", program: "strength-base" })
+      createLeadSubmissionSchema.safeParse({ contact: "<span></span>", program: "<b></b>" })
         .success,
-    ).toBe(false);
+    ).toBe(true);
   });
 });

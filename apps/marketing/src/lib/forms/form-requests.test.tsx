@@ -139,4 +139,17 @@ describe.each(FORMS)("the requests of the $form", (formCase) => {
     expect(bodies).toEqual([expect.objectContaining(typed)]);
     expect(bodies.every(isAccepted)).toBe(true);
   });
+
+  it("carry a contact in angle brackets as typed", async () => {
+    renderOnSite(ui, UKRAINIAN_SITE);
+    fill();
+    type(contact, "<olena@example.com>");
+    fireEvent.click(await readyButton(submit));
+
+    await waitFor(() => {
+      expect(readSentRequests().map(({ body }) => body)).toEqual([
+        expect.objectContaining({ contact: "<olena@example.com>" }),
+      ]);
+    });
+  });
 });

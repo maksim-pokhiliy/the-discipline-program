@@ -27,15 +27,10 @@ const isUnicodeFormattingChar = (code: number): boolean => {
   return false;
 };
 
-const stripHtmlAndControlChars = (value: string): string => {
-  const normalized = value.normalize("NFKC");
-  const withoutScripts = normalized
-    .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, "")
-    .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "");
-  const withoutTags = withoutScripts.replace(/<[^>]*>/g, "");
+const normalizeAndStripControlChars = (value: string): string => {
   let result = "";
 
-  for (const char of withoutTags) {
+  for (const char of value.normalize("NFKC")) {
     const code = char.charCodeAt(0);
 
     if (isControlChar(code) || isUnicodeFormattingChar(code)) {
@@ -65,43 +60,43 @@ export const createContactSubmissionSchema = z.object({
     .string()
     .min(1, "Name is required")
     .max(CONTACT_CONSTANTS.MAX_NAME_LENGTH)
-    .transform(stripHtmlAndControlChars),
+    .transform(normalizeAndStripControlChars),
   contact: z
     .string()
     .max(CONTACT_CONSTANTS.MAX_CONTACT_LENGTH)
-    .transform(stripHtmlAndControlChars)
-    .pipe(z.string().min(1, "Phone, Telegram, or other contact is required")),
+    .transform(normalizeAndStripControlChars)
+    .pipe(z.string().trim().min(1, "Phone, Telegram, or other contact is required")),
   program: z
     .string()
     .max(CONTACT_CONSTANTS.MAX_PROGRAM_LENGTH)
-    .transform(stripHtmlAndControlChars)
+    .transform(normalizeAndStripControlChars)
     .optional(),
   message: z
     .string()
     .min(1, "Message is required")
     .max(CONTACT_CONSTANTS.MAX_MESSAGE_LENGTH)
-    .transform(stripHtmlAndControlChars),
+    .transform(normalizeAndStripControlChars),
 });
 
 export const createLeadSubmissionSchema = z.object({
   name: z
     .string()
     .max(CONTACT_CONSTANTS.MAX_NAME_LENGTH)
-    .transform(stripHtmlAndControlChars)
+    .transform(normalizeAndStripControlChars)
     .optional(),
   contact: z
     .string()
     .max(CONTACT_CONSTANTS.MAX_CONTACT_LENGTH)
-    .transform(stripHtmlAndControlChars)
-    .pipe(z.string().min(1, "Phone, Telegram, or other contact is required")),
+    .transform(normalizeAndStripControlChars)
+    .pipe(z.string().trim().min(1, "Phone, Telegram, or other contact is required")),
   program: z
     .string()
     .max(CONTACT_CONSTANTS.MAX_PROGRAM_LENGTH)
-    .transform(stripHtmlAndControlChars)
+    .transform(normalizeAndStripControlChars)
     .pipe(z.string().min(1, "Program is required")),
   message: z
     .string()
     .max(CONTACT_CONSTANTS.MAX_MESSAGE_LENGTH)
-    .transform(stripHtmlAndControlChars)
+    .transform(normalizeAndStripControlChars)
     .optional(),
 });
