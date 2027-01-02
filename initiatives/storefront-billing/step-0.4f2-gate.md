@@ -74,3 +74,5 @@ Pull request [#551](https://github.com/maksim-pokhiliy/the-discipline-program/pu
 - [x] The language switched off (item 11)
 
 **His check, 2027-01-02.** «чек-лист прошёл, всё работает идеально, можем релизить» (10:01 UTC); asked whether he had walked both checklists, this one and the one of 2.1, he answered «прошёл оба», and to the list of what the release does, the merge of #551 and the script on the production database among it, «да, всё верно» (10:04 UTC). The merges and the release are run in one place with those of 2.1. The contact that loses its address (SB-221) is repaired before the sales open, in a pull request of its own: «починить до открытия продаж».
+
+**Merged** on that word on 2027-01-02, squash `665ac178`.

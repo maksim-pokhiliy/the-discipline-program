@@ -1293,3 +1293,10 @@ The owner asked for the next step in the same session, on top of #512, with the 
 - **Measured.** The scripts of the home page: 688,916 bytes (gzip) before the step, 697,572 after it. Requests to the public route per view of a page: one, as before.
 - **The first run on GitHub was red in one test file.** The test looked for the name of the database as a piece of text, and there it is called `test`. It looks for whole words now. The local databases are called `tdp_…`, so no run here could show it.
 - **Next:** his check, then the merge on his word.
+
+## 2027-01-02 — the site in two languages checked and merged, the lost contact repaired (claude)
+
+- **0.4f2** passed his hand check («прошёл оба», both checklists) and is merged as `665ac178`; the words are in `step-0.4f2-gate.md`. The release is run together with that of 2.1.
+- **SB-221, PR #555.** The public forms cut everything between angle brackets, so `Name <address>` lost the address. The cutting came in as a guard against injected markup; the admin and the letters escape what they show and nothing else reads the texts, so the forms keep a text as typed now. Reviewed by two readers and a breaker: no defect, three small additions to tests and the README.
+- **Dropped:** a contact made only of rare invisible characters (a soft hyphen, a Hangul filler) is still accepted, as before: nobody types one by mistake. Contacts stored without their address stay as they are, the text is gone.
+- **Next:** his word for the merge of #555. Both forms have to be repaired before the sales open.
