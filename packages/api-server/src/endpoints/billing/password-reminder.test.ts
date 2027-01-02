@@ -12,7 +12,7 @@ import {
   listLinksOf,
   listLiveLinksOf,
 } from "../../test/order-fixtures";
-import { listEmailsOf } from "../../test/owed-email-fixtures";
+import { keysSentBy, listEmailsOf } from "../../test/owed-email-fixtures";
 import { listOwedEmails, listOwedKinds } from "../../test/owed-email-reads";
 import {
   addSubscription,
@@ -153,6 +153,20 @@ describe("the reminder to a buyer without a password", () => {
     expect(await listOwedKinds(stand.buyer.id)).toEqual([REMINDER]);
     expect(await listOwedKinds(other.buyer.id)).toEqual(["ENDS_SOON"]);
     expect((await listOwedKinds(both.buyer.id)).sort()).toEqual(["ENDS_SOON", REMINDER]);
+  });
+
+  it("does not silence the notice of the same end once the renewal is off", async () => {
+    const { stand, subscription } = await createNewcomer(ids);
+    const mail = createFakeEmail();
+
+    await runAt(stand, REMINDED_AT, mail);
+    await cleanupRaw.subscription.update({ where: { id: subscription.id }, data: ONE_OFF });
+    await runAt(stand, after(REMINDED_AT, MS_PER_HOUR), mail);
+
+    expect(keysSentBy(mail)).toEqual([
+      reminderKeyOf(subscription.id, ENDS_AT),
+      `ends-soon:${subscription.id}:${ENDS_AT.toISOString()}`,
+    ]);
   });
 });
 

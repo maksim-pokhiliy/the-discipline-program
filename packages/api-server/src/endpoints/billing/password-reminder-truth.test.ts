@@ -9,6 +9,8 @@ import {
   cleanupOrderFixtures,
   createLink,
   deleteAccount,
+  LINK_LIFE_MS,
+  listLiveLinksOf,
   setPassword,
 } from "../../test/order-fixtures";
 import { buyAsAthlete, LINK_IN_LETTER, sendLetters } from "../../test/order-flows";
@@ -94,6 +96,24 @@ describe("a reminder that is no longer true when it is to leave", () => {
 
     expect(await listReminders(stand.buyer.id)).toMatchObject([{ outcome: "LAPSED" }]);
     expect(mail.sent).toEqual([]);
+    expect(observers.lines.filter(({ level }) => level === "error")).toEqual([]);
+    expect(observers.reports).toEqual([]);
+  });
+
+  it("lapses at the end of the period while its link still lives", async () => {
+    const { stand } = await createNewcomer(ids);
+    const mail = createFakeEmail();
+    const owedAt = after(ENDS_AT, -2 * MS_PER_DAY);
+
+    await oweReminder(stand, owedAt);
+    stand.clock.set(ENDS_AT);
+    await sendLetters(stand, mail);
+
+    expect(await listReminders(stand.buyer.id)).toMatchObject([{ outcome: "LAPSED" }]);
+    expect(mail.sent).toEqual([]);
+    expect(await listLiveLinksOf(stand.buyer.id)).toMatchObject([
+      { expiresAt: after(owedAt, LINK_LIFE_MS) },
+    ]);
     expect(observers.lines.filter(({ level }) => level === "error")).toEqual([]);
     expect(observers.reports).toEqual([]);
   });
