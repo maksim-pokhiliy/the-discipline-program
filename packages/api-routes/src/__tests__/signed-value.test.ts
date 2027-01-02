@@ -35,6 +35,9 @@ const replaceAt = (text: string, index: number): string => {
   return `${text.slice(0, index)}${neighbour}${text.slice(index + 1)}`;
 };
 
+const swapCase = (letter: string): string =>
+  letter === letter.toUpperCase() ? letter.toLowerCase() : letter.toUpperCase();
+
 const digestOf = (encoding: "hex" | "base64url"): string =>
   createHash("sha256").update(SECRET).digest(encoding);
 
@@ -102,6 +105,23 @@ describe("a signed value that is refused", () => {
 
     expect(accepted).toEqual([]);
     expect(signed.charAt(signed.length - 1 - MAC_LENGTH)).toBe(".");
+  });
+
+  it("is not read with the case of any one letter of its signature changed, nor of all", () => {
+    const signed = sign();
+    const start = signed.length - MAC_LENGTH;
+    const signature = signed.slice(start);
+    const letters = [...signature.matchAll(/[a-z]/gi)].map(({ index }) => start + index);
+    const accepted = letters.filter((index) => {
+      const swapped = swapCase(signed.charAt(index));
+
+      return read(`${signed.slice(0, index)}${swapped}${signed.slice(index + 1)}`) !== null;
+    });
+
+    expect(read(signed)).toBe(VALUE);
+    expect(letters.length).toBeGreaterThan(0);
+    expect(accepted).toEqual([]);
+    expect(read(`${signed.slice(0, start)}${signature.replace(/[a-z]/gi, swapCase)}`)).toBeNull();
   });
 
   it.each<[name: string, proof: string]>([

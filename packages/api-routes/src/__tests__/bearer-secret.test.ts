@@ -33,6 +33,17 @@ describe("the check of a shared secret", () => {
     expect(isBearerAuthorized(`Bearer ${SECRET}`, SECRET)).toBe(true);
   });
 
+  it("refuses a bearer that differs from the secret by the case of its letters alone", () => {
+    const inCapitals = SECRET.toUpperCase();
+    const withOneCapital = `${SECRET.charAt(0).toUpperCase()}${SECRET.slice(1)}`;
+
+    expect(isBearerAuthorized(`Bearer ${SECRET}`, SECRET)).toBe(true);
+    expect([inCapitals, withOneCapital]).not.toContain(SECRET);
+    expect(isBearerAuthorized(`Bearer ${inCapitals}`, SECRET)).toBe(false);
+    expect(isBearerAuthorized(`Bearer ${withOneCapital}`, SECRET)).toBe(false);
+    expect(isBearerAuthorized(`Bearer ${SECRET}`, inCapitals)).toBe(false);
+  });
+
   it.each(REFUSALS)("refuses %s", (_name, header, secret) => {
     expect(isBearerAuthorized(header, secret)).toBe(false);
   });
