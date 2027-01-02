@@ -61,7 +61,7 @@ export const PreviewStrip = ({ language, locale }: PreviewStripProps): ReactNode
           {TAG_WORD}
         </Typography>
 
-        <Typography variant="body2" sx={{ fontWeight: 500 }}>
+        <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: "anywhere" }}>
           {language} {MESSAGE_AFTER_LANGUAGE}
         </Typography>
       </Stack>

@@ -15,9 +15,10 @@ const UNDER_THE_STRIP_SX = {
   [`& .${appBarClasses.root}, & a[href="#main-content"]`]: { top: "auto" },
 };
 
-const PORTALS_UNDER_THE_STRIP = (
+const WINDOW_UNDER_THE_STRIP = (
   <GlobalStyles
     styles={{
+      html: { scrollPaddingTop: STRIP_HEIGHT },
       [`body .${drawerClasses.paper}`]: {
         top: STRIP_HEIGHT,
         height: `calc(100% - ${STRIP_HEIGHT})`,
@@ -35,7 +36,7 @@ export type PreviewFrameProps = {
 
 export const PreviewFrame = ({ language, locale, children }: PreviewFrameProps): ReactNode => (
   <Box sx={UNDER_THE_STRIP_SX}>
-    {PORTALS_UNDER_THE_STRIP}
+    {WINDOW_UNDER_THE_STRIP}
 
     <PreviewStrip language={language} locale={locale} />
 
