@@ -17,10 +17,12 @@ const ENTITIES: [entity: string, sign: string][] = [
   ["&amp;", "&"],
 ];
 
+const without = (html: string, mark: RegExp): string => html.split(mark).join("");
+
 const plain = (html: string): string =>
   ENTITIES.reduce(
     (words, [entity, sign]) => words.split(entity).join(sign),
-    html.replace(MSO_ONLY, "").replace(COMMENT, "").replace(TAG, ""),
+    [MSO_ONLY, COMMENT, TAG].reduce(without, html),
   ).trim();
 
 const wordsIn = (html: string, tag: string): string[] =>
