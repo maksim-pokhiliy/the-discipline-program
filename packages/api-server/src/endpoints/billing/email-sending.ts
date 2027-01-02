@@ -97,7 +97,7 @@ const addressesOf = (
   language: string,
 ): Pick<SubscriptionNotice, "profileUrl" | "programsUrl" | "passwordLink"> => ({
   profileUrl: athleteProfileUrl(language),
-  ...(content.kind === "NEWCOMER" ? { passwordLink: content.passwordLink } : {}),
+  ...("passwordLink" in content ? { passwordLink: content.passwordLink } : {}),
   ...(content.kind === "NO_PASSWORD" ? { programsUrl: programsUrlOf(language) } : {}),
 });
 

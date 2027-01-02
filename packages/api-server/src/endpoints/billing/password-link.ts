@@ -69,16 +69,15 @@ export const holdPasswordInTx = async (tx: TxClient, userId: string): Promise<vo
   await holdLiveLinksInTx(tx, userId);
 };
 
+const lapseWithLinkOf = (event: LinkedEmailEvent, linkEndsAt: Date): Date =>
+  event.kind === "PASSWORD_REMINDER" && event.periodEnd < linkEndsAt ? event.periodEnd : linkEndsAt;
+
 export const oweLetterWithLinkInTx = async (
   tx: TxClient,
   subscription: Pick<Subscription, "id" | "userId">,
   event: LinkedEmailEvent,
   now: Date,
 ): Promise<void> => {
-  if (event.kind === "PASSWORD_REMINDER") {
-    throw new Error("oweLetterWithLinkInTx: PASSWORD_REMINDER is not implemented");
-  }
-
   const { id: subscriptionId, userId } = subscription;
   const { kind, facts } = event;
   const eventKey = eventKeyOf(subscriptionId, event);
@@ -89,12 +88,13 @@ export const oweLetterWithLinkInTx = async (
     return;
   }
 
-  const { expiresAt: lapsesAt } = await iamInviteTokenApi.issueInTx(tx, {
+  const { expiresAt } = await iamInviteTokenApi.issueInTx(tx, {
     userId,
     createdByAdminId: null,
     plainToken: derivePlainToken(eventKey),
     now,
   });
+  const lapsesAt = lapseWithLinkOf(event, expiresAt);
 
   await writeOwedEmail(tx, subscriptionId, { eventKey, kind, facts, lapsesAt }, now);
 };
@@ -181,12 +181,17 @@ const lookUpLink = async (email: ClaimedEmail, now: Date): Promise<LetterLink> =
     subscription: { userId },
   } = email;
 
-  if (kind !== "ACTIVE") {
+  if (kind !== "ACTIVE" && kind !== "PASSWORD_REMINDER") {
     return { kind: "NONE" };
   }
 
-  const { purchaseId, isAgain } = readLetterName(eventKey);
   const passwordLink = await findLiveLink(email, now);
+
+  if (kind === "PASSWORD_REMINDER") {
+    return passwordLink === null ? { kind: "DEAD" } : { kind: "LIVE", passwordLink };
+  }
+
+  const { purchaseId, isAgain } = readLetterName(eventKey);
 
   if (passwordLink === null) {
     if (await hasNoPassword(prisma, userId)) {

@@ -106,7 +106,11 @@ const isStillTrue = (
         eventKey === eventKeyOf(subscription.id, { kind, periodEnd })
       );
     case "PASSWORD_REMINDER":
-      throw new Error("isStillTrue: PASSWORD_REMINDER is not implemented");
+      return (
+        status === SubscriptionStatus.ACTIVE &&
+        isRenewing &&
+        eventKey === eventKeyOf(subscription.id, { kind, periodEnd })
+      );
   }
 };
 
@@ -144,9 +148,9 @@ const contentNow = (
   email: ClaimedEmail,
   link: LetterLink,
   now: Date,
-): LetterContent => {
+): LetterContent | null => {
   if (content.kind === "PASSWORD_REMINDER") {
-    throw new Error("contentNow: PASSWORD_REMINDER is not implemented");
+    return link.kind === "LIVE" ? { ...content, passwordLink: link.passwordLink } : null;
   }
 
   if (content.kind !== "ACTIVE") {
@@ -185,6 +189,11 @@ export const judgeEmail = (
   }
 
   const content = contentNow(owed, email, link, now);
+
+  if (content === null) {
+    return { kind: "LAPSED" };
+  }
+
   const isPast = isPastItsMoment(content, email, now);
 
   if (!isStillTrue(content, email, now) || (isPast && firstTriedAt === null)) {

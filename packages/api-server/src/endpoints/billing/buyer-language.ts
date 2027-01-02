@@ -1,8 +1,8 @@
 import { type Purchase } from "@prisma/client";
 
 import { type TxClient } from "../../db/tx";
-import { holdLiveLinksInTx } from "../iam/account-by-email";
-import { lockAccountLinks } from "../iam/invite-token";
+
+import { holdPasswordInTx } from "./password-link";
 
 export const rememberBuyerLanguage = async (
   tx: TxClient,
@@ -20,8 +20,7 @@ export const rememberBuyerLanguage = async (
 
   const { locale } = order;
 
-  await lockAccountLinks(tx, userId);
-  await holdLiveLinksInTx(tx, userId);
+  await holdPasswordInTx(tx, userId);
   await tx.user.updateMany({
     where: { id: userId, deletedAt: null, OR: [{ locale: null }, { locale: { not: locale } }] },
     data: { locale },

@@ -101,12 +101,20 @@ export const oweEndsSoon = async (
   await oweEmail(tx, subscription, { kind: "ENDS_SOON", periodEnd, facts }, now);
 };
 
-export const owePasswordReminder: (
+export const owePasswordReminder = async (
   tx: TxClient,
   subscription: Subscription,
   now: Date,
-) => Promise<void> = async () => {
-  throw new Error("owePasswordReminder is not implemented");
+): Promise<void> => {
+  const { currentPeriodEnd: periodEnd } = subscription;
+  const facts = { accessEndsAt: periodEnd };
+
+  await oweLetterWithLinkInTx(
+    tx,
+    subscription,
+    { kind: "PASSWORD_REMINDER", periodEnd, facts },
+    now,
+  );
 };
 
 const accessAfterStopOf = (
