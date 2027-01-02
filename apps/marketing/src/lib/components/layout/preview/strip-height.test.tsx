@@ -1,0 +1,62 @@
+import { act, screen } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+
+import { setMockAddress } from "@app/test/mocks";
+import { renderOnSite } from "@app/test/render";
+
+import { PreviewFrame } from "./index";
+
+vi.mock("@repo/env/base", async () => (await import("@app/test/mocks")).buildBaseEnvMock());
+vi.mock("next/navigation", async () => (await import("@app/test/mocks")).buildNextNavigationMock());
+
+const readHeight = (): string =>
+  document.documentElement.style.getPropertyValue("--preview-strip-height");
+
+const observers: { report: () => void; disconnect: () => void }[] = [];
+
+class ReportingResizeObserver implements ResizeObserver {
+  readonly disconnect = vi.fn<() => void>();
+
+  constructor(report: ResizeObserverCallback) {
+    observers.push({ report: () => report([], this), disconnect: this.disconnect });
+  }
+
+  observe(): void {
+    return undefined;
+  }
+
+  unobserve(): void {
+    return undefined;
+  }
+}
+
+beforeEach(() => {
+  observers.length = 0;
+  setMockAddress("/uk");
+});
+
+it("the page knows the height of the strip while the strip is there, and no longer", () => {
+  const { rerender, unmount } = renderOnSite(<p>The site itself</p>);
+
+  vi.stubGlobal("ResizeObserver", ReportingResizeObserver);
+  rerender(
+    <PreviewFrame language="Ukrainian" locale="uk">
+      <p>The site itself</p>
+    </PreviewFrame>,
+  );
+
+  const strip = screen.getByRole("region", { name: "Language preview" });
+
+  for (const height of [40, 75.5]) {
+    vi.spyOn(strip, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 320, height));
+    act(() => observers.forEach(({ report }) => report()));
+
+    expect(readHeight()).toBe(`${height}px`);
+  }
+
+  unmount();
+
+  expect(readHeight()).toBe("");
+  expect(observers).toHaveLength(1);
+  expect(observers[0]?.disconnect).toHaveBeenCalledOnce();
+});
