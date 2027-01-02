@@ -26,7 +26,6 @@ async function triggerMarketingRevalidation(target: MarketingRevalidationTarget)
   }
 
   const query = new URLSearchParams({
-    secret,
     path: target.path,
     ...(target.type !== undefined && { type: target.type }),
   });
@@ -36,7 +35,11 @@ async function triggerMarketingRevalidation(target: MarketingRevalidationTarget)
   const timeout = setTimeout(() => controller.abort(), REVALIDATE_TIMEOUT_MS);
 
   try {
-    const response = await fetch(url, { cache: "no-store", signal: controller.signal });
+    const response = await fetch(url, {
+      cache: "no-store",
+      headers: { Authorization: `Bearer ${secret}` },
+      signal: controller.signal,
+    });
 
     if (!response.ok) {
       const body = await response.text().catch(() => "");
@@ -48,7 +51,10 @@ async function triggerMarketingRevalidation(target: MarketingRevalidationTarget)
       });
     }
   } catch (err) {
-    logger.error("failed to revalidate marketing page", { ...target, err });
+    logger.error("failed to revalidate marketing page", {
+      ...target,
+      error: err instanceof Error ? err.name : "unknown",
+    });
   } finally {
     clearTimeout(timeout);
   }

@@ -40,7 +40,8 @@
     "MONOBANK_MERCHANT_TOKEN",
     "MONOBANK_WEBHOOK_PUBLIC_KEY",
     "BILLING_ENCRYPTION_KEY",
-    "CRON_SECRET"
+    "CRON_SECRET",
+    "REVALIDATE_SECRET"
   ],
   "tasks": {
     "build": {
