@@ -6,13 +6,20 @@ import {
   type User,
 } from "@prisma/client";
 
+import { prisma } from "../db/client";
 import { encryptCardToken } from "../endpoints/billing/card-token-cipher";
 import { sendOwedEmails } from "../endpoints/billing/email-sending";
+import { passwordReminderFactsSchema } from "../endpoints/billing/owed-email-facts";
+import { oweLetterWithLinkInTx } from "../endpoints/billing/password-link";
 import { type ListResult } from "../endpoints/billing/reconciliation";
 import { MS_PER_DAY } from "../utils/date-helpers";
 import { toInputJson } from "../utils/to-input-json";
 
-import { type BillingFixtureIds, createTrackedBuyer } from "./billing-helpers";
+import {
+  type BillingFixtureIds,
+  createTrackedBuyer,
+  createTrackedBuyerWithoutPassword,
+} from "./billing-helpers";
 import { type Clock } from "./concurrency";
 import { type FakeEmail } from "./fake-email";
 import { cleanupRaw } from "./helpers";
@@ -155,6 +162,12 @@ export const OWED_FORMS: Record<BillingEmailKind, OwedForm> = {
     lapsesAt: THREE_DAYS_ON,
     toKey: keyOfPeriod("no-password"),
   },
+  PASSWORD_REMINDER: {
+    row: { ...RENEWING_ROW, currentPeriodEnd: SOON_ENDS_AT },
+    facts: { accessEndsAt: SOON_ENDS_AT },
+    lapsesAt: SOON_ENDS_AT,
+    toKey: keyOfPeriod("password-reminder"),
+  },
 };
 
 export const EMAIL_KINDS = Object.keys(OWED_FORMS) as BillingEmailKind[];
@@ -176,13 +189,45 @@ type OwedEmailOptions = {
 const asStored = (facts: Record<string, unknown>): Prisma.InputJsonValue =>
   toInputJson(JSON.parse(JSON.stringify(facts)));
 
+type LetterOverrides = Required<Pick<OwedEmailOptions, "facts" | "email">>;
+
+const oweWithLink = async (
+  subscription: Subscription,
+  eventKey: string,
+  { facts, email }: LetterOverrides,
+): Promise<BillingEmail> => {
+  const { currentPeriodEnd: periodEnd } = subscription;
+
+  await prisma.$transaction((tx) =>
+    oweLetterWithLinkInTx(
+      tx,
+      subscription,
+      { kind: "PASSWORD_REMINDER", periodEnd, facts: { accessEndsAt: periodEnd } },
+      PURCHASE_NOW,
+    ),
+  );
+
+  const { facts: written } = await cleanupRaw.billingEmail.findUniqueOrThrow({
+    where: { eventKey },
+  });
+
+  return cleanupRaw.billingEmail.update({
+    where: { eventKey },
+    data: {
+      facts: asStored({ ...passwordReminderFactsSchema.parse(written), ...facts }),
+      ...email,
+    },
+  });
+};
+
 export const createOwedEmail = async (
   ids: BillingFixtureIds,
   kind: BillingEmailKind,
   { onSale: given, row = {}, facts = {}, email = {} }: OwedEmailOptions = {},
 ): Promise<OwedEmail> => {
   const form = OWED_FORMS[kind];
-  const buyer = await createTrackedBuyer(ids);
+  const isWithLink = kind === "PASSWORD_REMINDER";
+  const buyer = await (isWithLink ? createTrackedBuyerWithoutPassword : createTrackedBuyer)(ids);
   const onSale = given ?? (await createProductOnSale(ids));
   const hasCard = form.row.autoRenew === true && !CARDLESS_STATUSES.has(form.row.status);
   const subscription = await createPaidSubscription(buyer.id, onSale, {
@@ -191,22 +236,22 @@ export const createOwedEmail = async (
     ...row,
   });
 
-  return {
-    buyer,
-    onSale,
-    subscription,
-    email: await cleanupRaw.billingEmail.create({
-      data: {
-        eventKey: form.toKey(subscription),
-        kind,
-        subscriptionId: subscription.id,
-        facts: asStored({ productTitle: onSale.product.title, ...form.facts, ...facts }),
-        createdAt: PURCHASE_NOW,
-        lapsesAt: form.lapsesAt,
-        ...email,
-      },
-    }),
-  };
+  const eventKey = form.toKey(subscription);
+  const owed = isWithLink
+    ? await oweWithLink(subscription, eventKey, { facts, email })
+    : await cleanupRaw.billingEmail.create({
+        data: {
+          eventKey,
+          kind,
+          subscriptionId: subscription.id,
+          facts: asStored({ productTitle: onSale.product.title, ...form.facts, ...facts }),
+          createdAt: PURCHASE_NOW,
+          lapsesAt: form.lapsesAt,
+          ...email,
+        },
+      });
+
+  return { buyer, onSale, subscription, email: owed };
 };
 
 export const createOwedCrowd = async (
