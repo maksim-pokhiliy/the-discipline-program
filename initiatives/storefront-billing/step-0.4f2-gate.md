@@ -61,14 +61,18 @@ The design and the plan are ratified: one pull request, no migration, no new var
 
 Pull request [#551](https://github.com/maksim-pokhiliy/the-discipline-program/pull/551) against `main`, pushed at `c4e3fd9f` on 2027-01-01, open and not merged. That head is the verified `9737fe45` and one repaired test: the database of GitHub's run is called `test`, and a check that the script prints no database name found those letters inside "attested". No code of the site changed. The checklist is `step-0.4f2-hand-check.md`; an item is ticked here when he says that it passed. The merge waits for his word. It deploys nothing and applies no migration.
 
-- [ ] The switch (item 1)
-- [ ] The menu stays in the language, the blog is English (item 2)
-- [ ] An address that does not exist (item 3)
-- [ ] A lead for a program (item 4)
-- [ ] The form of a second program is empty (item 5)
-- [ ] The contact page (item 6)
-- [ ] The English site as before (item 7)
-- [ ] A phone (item 8)
-- [ ] A word of the menu (item 9)
-- [ ] A section without a translation (item 10)
-- [ ] The language switched off (item 11)
+- [x] The switch (item 1)
+- [x] The menu stays in the language, the blog is English (item 2)
+- [x] An address that does not exist (item 3)
+- [x] A lead for a program (item 4)
+- [x] The form of a second program is empty (item 5)
+- [x] The contact page (item 6)
+- [x] The English site as before (item 7)
+- [x] A phone (item 8)
+- [x] A word of the menu (item 9)
+- [x] A section without a translation (item 10)
+- [x] The language switched off (item 11)
+
+**His check, 2027-01-02.** «чек-лист прошёл, всё работает идеально, можем релизить» (10:01 UTC); asked whether he had walked both checklists, this one and the one of 2.1, he answered «прошёл оба», and to the list of what the release does, the merge of #551 and the script on the production database among it, «да, всё верно» (10:04 UTC). The merges and the release are run in one place with those of 2.1. The contact that loses its address (SB-221) is repaired before the sales open, in a pull request of its own: «починить до открытия продаж».
+
+**Merged** on that word on 2027-01-02, squash `665ac178`.
