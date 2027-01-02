@@ -377,9 +377,10 @@ cross-initiative architecture calls go to `docs/adr/` (ADR-0044 is this initiati
 
 ### D-36 — The cabinet shows the subscription in the language of the letters
 
-- **Status:** RATIFIED (owner 2027-01-02, the decision card: «Как в письмах»).
+- **Status:** RATIFIED (owner 2027-01-02, the decision card: «Как в письмах», and a few seconds later: «язык как в письмах, только если это можно реализовать без костылей»).
 - **Fork.** (a) The language of the letters. (b) English, like the rest of the cabinet.
 - **Decision.** (a). Who bought in Ukrainian reads in Ukrainian the subscription card, the dialog about cancelling and the closed program. The rest of the cabinet stays English for now.
+- **His condition, read against the code the same day: it holds.** The base of 2.1b (ADR 0047) does this on the sign-in pages already: a page picks the set on the server and hands its words down as props. The three screens, the profile, the timetable and the workout, are client views under a server page, so they take the same way; `User.locale` is stored since 2.1b. New are the strings in the two sets of `apps/platform/src/lib/words/`, the reading of the account's language in the three pages, which are rendered per request from then on, and `lang` on the translated part. No library, no second store of words, no change of the data. If the plan gate of 2.3 finds that it takes a workaround after all, the fork goes back to him, and (b) is the way out.
 - **The planner's reading.** The line about an overdue payment on the timetable goes with them. The language is `User.locale`, read by the rule of the letters (`letterLanguageOf`), so an athlete who never bought reads English.
 - **Rationale.** These screens are about money and cancelling, and our letters lead to them. A Ukrainian letter about a failed payment should not end on an English screen.
 - **Links.** D-33.7, ADR 0047; `design-2.3-subscription-answer.md` holds every string in both languages; plan 2.3.
