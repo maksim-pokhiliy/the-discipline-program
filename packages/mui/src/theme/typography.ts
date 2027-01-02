@@ -20,7 +20,9 @@ declare module "@mui/material/Typography" {
   }
 }
 
-const DISPLAY_LINE_HEIGHT = 1.1;
+const HERO_LINE_HEIGHT = 1.1;
+const HEADING_LINE_HEIGHT = 1.15;
+const SMALL_HEADING_LINE_HEIGHT = 1.2;
 
 export const typography = (baseTheme: Theme): NonNullable<ThemeOptions["typography"]> => {
   const pxToRem = baseTheme.typography.pxToRem;
@@ -32,7 +34,7 @@ export const typography = (baseTheme: Theme): NonNullable<ThemeOptions["typograp
       fontFamily: FONT_STACK_DISPLAY,
       fontWeight: 800,
       fontSize: "clamp(40px, 5.5vw, 68px)",
-      lineHeight: DISPLAY_LINE_HEIGHT,
+      lineHeight: HERO_LINE_HEIGHT,
       letterSpacing: "-0.02em",
       textTransform: "uppercase" as const,
     },
@@ -41,7 +43,7 @@ export const typography = (baseTheme: Theme): NonNullable<ThemeOptions["typograp
       fontFamily: FONT_STACK_DISPLAY,
       fontWeight: 700,
       fontSize: pxToRem(36),
-      lineHeight: DISPLAY_LINE_HEIGHT,
+      lineHeight: HEADING_LINE_HEIGHT,
       letterSpacing: "-0.01em",
       textTransform: "uppercase" as const,
     },
@@ -50,7 +52,7 @@ export const typography = (baseTheme: Theme): NonNullable<ThemeOptions["typograp
       fontFamily: FONT_STACK_DISPLAY,
       fontWeight: 700,
       fontSize: pxToRem(28),
-      lineHeight: DISPLAY_LINE_HEIGHT,
+      lineHeight: HEADING_LINE_HEIGHT,
       letterSpacing: "-0.005em",
       textTransform: "uppercase" as const,
     },
@@ -59,7 +61,7 @@ export const typography = (baseTheme: Theme): NonNullable<ThemeOptions["typograp
       fontFamily: FONT_STACK_DISPLAY,
       fontWeight: 700,
       fontSize: pxToRem(22),
-      lineHeight: DISPLAY_LINE_HEIGHT,
+      lineHeight: HEADING_LINE_HEIGHT,
       letterSpacing: "-0.005em",
       textTransform: "uppercase" as const,
     },
@@ -68,7 +70,7 @@ export const typography = (baseTheme: Theme): NonNullable<ThemeOptions["typograp
       fontFamily: FONT_STACK_DISPLAY,
       fontWeight: 700,
       fontSize: pxToRem(18),
-      lineHeight: DISPLAY_LINE_HEIGHT,
+      lineHeight: SMALL_HEADING_LINE_HEIGHT,
       letterSpacing: "-0.005em",
       textTransform: "uppercase" as const,
     },
@@ -77,7 +79,7 @@ export const typography = (baseTheme: Theme): NonNullable<ThemeOptions["typograp
       fontFamily: FONT_STACK_DISPLAY,
       fontWeight: 700,
       fontSize: pxToRem(16),
-      lineHeight: 1.2,
+      lineHeight: SMALL_HEADING_LINE_HEIGHT,
       letterSpacing: "-0.005em",
       textTransform: "uppercase" as const,
     },
@@ -86,7 +88,7 @@ export const typography = (baseTheme: Theme): NonNullable<ThemeOptions["typograp
       fontFamily: FONT_STACK_DISPLAY,
       fontWeight: 700,
       fontSize: pxToRem(14),
-      lineHeight: 1.2,
+      lineHeight: SMALL_HEADING_LINE_HEIGHT,
       letterSpacing: "-0.005em",
       textTransform: "uppercase" as const,
     },
