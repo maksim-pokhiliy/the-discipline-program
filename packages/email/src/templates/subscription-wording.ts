@@ -243,11 +243,24 @@ export const endsSoonWording = (
   };
 };
 
-export const passwordReminderWording: (
-  facts: PasswordReminderNoticeFacts,
+export const passwordReminderWording = (
+  { productTitle: program, accessEndsAt }: PasswordReminderNoticeFacts,
   language?: string,
-) => SubscriptionWording = () => {
-  throw new Error("passwordReminderWording is not implemented");
+): SubscriptionWording => {
+  const set = letterSetOf(language);
+  const { lines, subjects } = set.texts;
+  const date = formatKyivDay(accessEndsAt, set);
+
+  return {
+    subject: fillWords(subjects.passwordReminder, { date, program }),
+    paragraphs: [
+      paragraphOf(
+        fillWords(lines.paidUntil, { program, moment: formatKyivMoment(accessEndsAt, set) }),
+        fillWords(lines.noPasswordNoRenewal, { date }),
+      ),
+      lines.setPassword,
+    ],
+  };
 };
 
 export const programClosedWording = (
